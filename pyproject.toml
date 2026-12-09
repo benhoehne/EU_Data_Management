@@ -19,7 +19,8 @@ dependencies = [
 
 [project.optional-dependencies]
 browser = ["playwright>=1.40"]
-dev = ["pytest>=8", "ruff>=0.4"]
+ui = ["fastapi>=0.110", "uvicorn>=0.29", "tzdata>=2024.1"]
+dev = ["pytest>=8", "ruff>=0.4", "fastapi>=0.110", "uvicorn>=0.29", "tzdata>=2024.1"]
 
 [project.scripts]
 portal-sync = "portal_sync.cli:app"
@@ -28,7 +29,7 @@ portal-sync = "portal_sync.cli:app"
 where = ["src"]
 
 [tool.setuptools.package-data]
-portal_sync = ["persistence/migrations/*.mako"]
+portal_sync = ["persistence/migrations/*.mako", "web/static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

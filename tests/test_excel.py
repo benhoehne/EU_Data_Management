@@ -114,3 +114,19 @@ def test_repeated_delta_is_empty_but_successfully_checkpointed(session, tmp_path
     assert workbook["Changes"].max_row == 1
     workbook.close()
     assert session.scalar(select(func.count()).select_from(ExportRun)) == 3
+
+
+def test_snapshot_expands_classification_json_and_epoch_dates(session, tmp_path):
+    records = _records(EntityType.PROJECTS)
+    records[0]["call"] = {"abbreviation": "CALL-X", "description": "The X call", "classId": "Call", "id": "9"}
+    records[0]["program"] = {"abbreviation": "HORIZON", "description": "Horizon Europe", "id": "1"}
+    records[0]["startDate"] = 1704063600000  # 2023-12-31T23:00:00Z
+    import_records(session, EntityType.PROJECTS, records, ORG)
+    export_excel(session, tmp_path / "snapshot.xlsx", organisation_key=ORG)
+    sheet = load_workbook(tmp_path / "snapshot.xlsx")["Projects"]
+    header = [c.value for c in sheet[1]]
+    row = {name: cell.value for name, cell in zip(header, sheet[2])}
+    assert row["call_identifier"] == "CALL-X" and row["call_title"] == "The X call"
+    assert row["program_code"] == "HORIZON" and row["program_name"] == "Horizon Europe"
+    assert row["start_date"] == "2023-12-31"
+    assert not any(isinstance(v, str) and v.startswith("{") for v in row.values())

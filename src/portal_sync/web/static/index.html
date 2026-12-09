@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>portal-sync explorer</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>portal-sync explorer</h1>
+    <nav id="tabs" class="tabs" role="tablist"></nav>
+    <div class="spacer"></div>
+    <span id="freshness" class="muted"></span>
+  </header>
+
+  <div class="layout">
+    <aside id="filters" class="filters" aria-label="Filters">
+      <div class="filters-head">
+        <strong>Filters</strong>
+        <button id="reset" type="button" class="link">Reset all</button>
+      </div>
+      <label class="field">Search
+        <input id="search" type="search" placeholder="title, acronym, number, call, partner, PIC&hellip;">
+      </label>
+      <div id="filter-groups"></div>
+    </aside>
+
+    <main class="main">
+      <div class="toolbar">
+        <div id="summary" class="summary" aria-live="polite"></div>
+        <div class="spacer"></div>
+        <details class="colpicker">
+          <summary>Columns</summary>
+          <div id="colpicker" class="colpicker-body"></div>
+        </details>
+        <button id="export" type="button" class="primary">Export filtered data (.xlsx)</button>
+      </div>
+      <div id="chips" class="chips"></div>
+      <div id="error" class="error" role="alert" hidden></div>
+      <div class="tablewrap">
+        <table id="grid">
+          <thead id="grid-head"></thead>
+          <tbody id="grid-body"></tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <button id="prev" type="button">&larr; Previous</button>
+        <span id="pageinfo"></span>
+        <button id="next" type="button">Next &rarr;</button>
+        <label>Rows per page
+          <select id="pagesize">
+            <option>25</option><option>50</option><option>100</option><option>250</option>
+          </select>
+        </label>
+      </div>
+    </main>
+  </div>
+
+  <aside id="drawer" class="drawer" hidden aria-label="Record details">
+    <div class="drawer-head">
+      <strong id="drawer-title">Record</strong>
+      <button id="drawer-close" type="button" class="link">Close</button>
+    </div>
+    <div id="drawer-body"></div>
+  </aside>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

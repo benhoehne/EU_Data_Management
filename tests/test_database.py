@@ -22,7 +22,7 @@ def test_new_database_uses_versioned_migrations(tmp_path):
     database.upgrade_db(engine)
     assert inspect(engine).has_table("excel_export_states")
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0002"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0003"
 
 
 def test_legacy_create_all_database_is_stamped_and_upgraded(tmp_path):
@@ -34,6 +34,11 @@ def test_legacy_create_all_database_is_stamped_and_upgraded(tmp_path):
         if table.name not in {"export_runs", "excel_export_states"}:
             table.to_metadata(legacy_metadata)
     legacy_metadata.create_all(engine)
+    # The original MVP schema predates the derived partner columns (migration 0003).
+    with engine.begin() as connection:
+        for table in ("proposal_partners", "project_partners"):
+            for column in ("partner_status", "country", "total_cost", "requested_ec_contribution"):
+                connection.execute(text(f"ALTER TABLE {table} DROP COLUMN {column}"))
     factory = database.make_session_factory(engine)
     with factory() as session:
         _add_row(session)
@@ -41,7 +46,7 @@ def test_legacy_create_all_database_is_stamped_and_upgraded(tmp_path):
     database.upgrade_db(engine)
     assert inspect(engine).has_table("export_runs")
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0002"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0003"
         assert connection.scalar(text("SELECT COUNT(*) FROM proposals")) == 1
 
 

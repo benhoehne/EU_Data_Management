@@ -227,6 +227,111 @@ Possible live issues: the page may need longer than 30 s to render the table
 (raise `step_timeout_seconds`), or the Download button may be disabled until the
 list has loaded.
 
+### Data explorer UI (session 4)
+
+`portal-sync ui` → local read-only web UI (FastAPI + dependency-free static JS/CSS,
+`pip install -e '.[ui]'`), bound to 127.0.0.1, strict Host check, read-only SQLite
+(`mode=ro`), CSP `script-src 'self'`, no write endpoints, no `innerHTML`. Modules:
+`services/explore.py` (whitelisted columns, bound parameters, facets, paging),
+`adapters/excel_query.py` (filtered export), `web/app.py`, `web/static/*`.
+
+Design decisions, each driven by what the real data looks like (checked on the live DB,
+shapes/counts only):
+- **Dates** are epoch-ms text; shown/filtered as calendar days in `[ui].timezone`
+  (Europe/Brussels). Start dates sit at 22:00/23:00 UTC = local midnight, so UTC day
+  logic would be off by one — covered by tests (local midnight inside its own day,
+  23:30 UTC rolling into the next local day).
+- **Money** is decimal text; compared as REAL, never as text; `0` is a value, NULL is
+  blank (82 projects have total cost 0).
+- **Status/phase** contain a literal `' '` for 304 proposals → treated as `(blank)`.
+- **Programme/funding scheme** are stored as the portal's classification JSON → the
+  UI uses the `abbreviation` (`HORIZON`, `HORIZON-RIA`).
+- **Filters never get ignored:** unknown/malformed params → HTTP 400 and a visible error,
+  so a typo cannot silently widen an export. Export refuses > 100 000 rows.
+- Facet counts respect all *other* active filters; selected values with 0 hits stay visible.
+- Export = all filtered rows (not the page) + `Filter` sheet (filters, row count, import
+  freshness, time zone); real numbers/dates, literal text for strings (formula-safe).
+  It is an ad-hoc export: no checkpoint state, independent of `export excel`.
+
+Prerequisite fixed on the way — **partner rows were mapped wrongly**: the real structure
+is `organisation.pic / legalName / address.country`, `partnerRole`,
+`partnerProjectStatus`; my earlier mapping read flat keys, so `name`/`role` were NULL on
+all 7 179 rows and `source_key` was the partner-internal id (NULL for proposals). Now
+mapped (migration `0003` adds status/country/money columns); `db rebuild-partners`
+re-derived all rows from retained payloads without touching hashes/versions (backup taken
+first: `runtime/backup/before_partner_rebuild.sqlite3`). Needs `retain_raw_exports`,
+which is on, so no re-fetch was needed.
+
+New facts about the data (from the DB, to be confirmed with the business side):
+- **We appear in 2033 of 2038 proposals and 444 of 446 projects** as a partner (PIC match),
+  never twice per record. Our roles: proposals COORDINATOR 883 / BENEFICIARY 1056 /
+  ASSOCIATED 94; projects COORDINATOR 152 / BENEFICIARY 292. 5 proposals and 2 projects
+  have no row for us → `Our role = (blank)`.
+- **The proposal export lists only ONE partner row per proposal** (2038 rows for 2038
+  proposals, max 1 per proposal) although 1327 proposals report `numberOfPartners > 1`
+  (the portal's own count; mapped to the "Partners" column). For 2033 proposals that one row
+  is our own organisation; for 5 it is another PIC. So for proposals the drawer shows our
+  participation only, never the consortium. Projects, in contrast, list the whole
+  consortium (up to 155 partners per project, 5141 rows for 446 projects).
+  (An intermediate note in this log claiming the proposal export holds full consortium
+  lists was wrong and has been corrected here.)
+- **Entity `totalCost` is not uniformly the consortium sum.** For projects: 262 equal the
+  sum of all partner shares, 91 are single-partner records, **93 match neither**; for
+  proposals 1009 are ambiguous and 547 have no cost at all. Hence the UI shows entity
+  cost *and* "Our total cost / Our EC contribution" (from our partner row) as separate
+  columns instead of pretending one number is authoritative. Open §15 decision.
+- Not in the export (so not available as columns): project `end_date`,
+  `effective_closure_date`, `summary`, keywords are all NULL/empty for all 446 projects
+  (columns exist but are hidden by default); `number_of_partners` is NULL on projects →
+  the UI offers "Partners (listed)" counted from partner rows instead.
+
+Verification: 73 new tests (query layer incl. org isolation, local-day boundaries, blank
+vs 0, wildcard escaping, SQL-injection attempt, facets, stable paging, invalid params,
+FastAPI endpoints, host-header/CSP/read-only checks, path traversal, export content +
+formula safety, partner rebuild) — whole suite green, ruff clean. End-to-end in real
+Chromium against a copy of the real database: load 2 038 rows, tick a status facet →
+958 rows + chip + URL state, export download = 958 data rows with Filter sheet, sort,
+detail drawer with partners, tab switch, reload restores state, bad URL state shows an
+error box. **Not verified:** usability with a human (layout on small screens, column
+widths); first-time experience of `portal-sync ui` outside the test harness.
+
+### Call/topic sub-fields (session 4, from the user's screenshots)
+
+The screenshots showed raw JSON in the **Call** and **Topic** columns. Cause: the portal
+sends `call` and `topic` as classification objects exactly like `program` and
+`fundingScheme` (`abbreviation, description, id, classId, context`), but only the latter
+two had been unwrapped. Checked on the live DB: in all 2038 proposals / 446 projects the
+values are objects of that one shape (NULL: topic on 3 proposals / 141 projects, funding
+scheme on 9 projects); `abbreviation` and `description` are never empty; one abbreviation
+never maps to two descriptions (so the code is a safe filter key); `context` equals the
+programme in all but 3 projects (not exposed).
+
+What changed:
+- New columns `Call title`, `Topic title`, `Programme name`, `Funding scheme name`
+  (hidden by default); `Call`/`Topic` show the code only. `id`/`classId`/`context` are
+  deliberately not exposed (internal markers).
+- Filters: code and title are separate `contains` filters; free-text search covers both.
+  Before this fix, the call/topic filters and the search matched against the JSON text, so
+  e.g. searching for "classId" or "description" returned every record - now covered by tests.
+- One extraction rule, two implementations: `domain/classification.py` (Python, used by the
+  checkpointed Excel export) and `services/explore.classification_expr` (SQL, used by the
+  explorer). A test feeds 16 odd values (blank, plain text, numbers, arrays, invalid JSON,
+  booleans, nested objects) through both and requires identical results; on the real
+  database they agree on all 2 484 records x 8 columns (0 mismatches).
+- Plain-text (non-JSON) values are treated as the code itself, never guessed otherwise.
+- The checkpointed `export excel` snapshot/delta had the same raw-JSON flaw (programme and
+  call as JSON text) and also wrote project start dates as raw epoch milliseconds. It now
+  writes code + title columns and `YYYY-MM-DD` (UTC day) dates. **Side effect:** the Excel
+  delta hash covers these exported values, so the first delta after this upgrade lists
+  every entity once (their exported representation changed). Run a fresh `--mode snapshot`
+  first to avoid that.
+- Layout: text columns no longer break mid-word, the title columns get a minimum width.
+
+Verification: 114 tests green (7 new), ruff clean; real-Chromium run on a copy of the real
+database: no JSON-looking cell in the table, "Call title contains synergy" -> 9 of 446
+projects, drawer shows Call/Call title/Topic/Topic title, Excel download has the same
+split columns and a Filter sheet entry; no JS errors.
+
 ### Live test 2 (real imports, repeat, Excel)
 
 Facts read from the local database (metadata/counts only, no project content):
@@ -248,12 +353,11 @@ Observations to resolve (not guessed at):
    the export is triggered, hashes will flip between variants and cause spurious
    versions. Mitigation: always trigger the same organisation-wide export; any such
    flip will show as `source:projectPartnerRole` in `changes`.
-2. **Exactly 2038 proposal partner rows for 2038 proposals** (one each). This is
-   consistent with the organisation-wide proposal export listing only the own
-   organisation's participation per proposal, not the full consortium — unverified.
-   It matters for the open §15 decision on consortium vs. organisation-level data;
-   check one proposal's partner list in the UI against the stored row before
-   building partner-based reports.
+2. **Exactly 2038 proposal partner rows for 2038 proposals** (one each) — confirmed after
+   fixing the partner mapping: the proposal export carries only one partner entry per
+   proposal (ours in 2033 cases) while `numberOfPartners` gives the consortium size. The
+   consortium composition of proposals is therefore not in this export. Open question for
+   §15: whether another endpoint/field provides it.
 3. Unknown fields now: proposals `actions, draftId, iamProgramAbbreviation, iamRdg,
    odsInternalType, owningSystem, source, subFundingScheme`; projects `actions, dg,
    iamProgramAbbreviation, iamRdg, minidashboardMessagesCount, odsInternalType,

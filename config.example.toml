@@ -35,6 +35,12 @@ browser_profile = "runtime/browser_profile"
 timeout_seconds = 120
 interactive_timeout_seconds = 900
 
+[ui]
+# Local read-only data explorer (`portal-sync ui`); always bound to 127.0.0.1.
+port = 8765
+timezone = "Europe/Brussels"
+default_page_size = 50
+
 [import]
 allow_physical_deletes = false
 retain_raw_exports = false

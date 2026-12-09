@@ -51,7 +51,7 @@ def _summarize(record: dict) -> str:
     return "(no identifier)"
 
 
-def _replace_partners(
+def replace_partners(
     session: Session,
     entity_type: EntityType,
     entity_id: str,
@@ -223,7 +223,7 @@ def import_records(
                 **build_mapped_values(record, identity),
             )
             session.add(entity)
-            _replace_partners(
+            replace_partners(
                 session,
                 entity_type,
                 entity_id,
@@ -271,7 +271,7 @@ def import_records(
             current.source_changed_at = now
             if retain_raw_exports:
                 current.source_payload_json = _dump(record)
-            _replace_partners(
+            replace_partners(
                 session,
                 entity_type,
                 current.id,

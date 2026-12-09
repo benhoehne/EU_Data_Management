@@ -126,19 +126,32 @@ def build_partner_values(
             raise SourceSchemaChangedError(
                 f"{entity_type}: every {field_name} entry must be an object"
             )
+        organisation = partner.get("organisation")
+        if not isinstance(organisation, Mapping):
+            organisation = {}
+        address = organisation.get("address")
+        if not isinstance(address, Mapping):
+            address = {}
+        # Observed live structure: organisation.pic / organisation.legalName / partnerRole.
+        # Flat keys remain as fallback for other shapes.
+        candidates = (organisation.get("pic"),) + tuple(partner.get(k) for k in PARTNER_ID_FIELDS)
         source_key = next(
-            (
-                str(partner[key]).strip()
-                for key in PARTNER_ID_FIELDS
-                if partner.get(key) is not None and str(partner[key]).strip()
-            ),
-            None,
+            (str(c).strip() for c in candidates if c is not None and str(c).strip()), None
+        )
+        name = (
+            organisation.get("legalName")
+            or organisation.get("businessName")
+            or partner.get("name")
         )
         values.append(
             {
                 "source_key": source_key,
-                "name": _scalar(partner.get("name")),
-                "role": _scalar(partner.get("role")),
+                "name": _scalar(name),
+                "role": _scalar(partner.get("partnerRole") or partner.get("role")),
+                "partner_status": _scalar(partner.get("partnerProjectStatus")),
+                "country": _scalar(address.get("country")),
+                "total_cost": _scalar(partner.get("totalCost")),
+                "requested_ec_contribution": _scalar(partner.get("requestedEcContribution")),
                 "data_json": (
                     json.dumps(partner, sort_keys=True, ensure_ascii=False)
                     if retain_raw_exports

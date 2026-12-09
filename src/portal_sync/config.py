@@ -85,6 +85,15 @@ class ImportConfig(BaseModel):
     shrink_ratio: float = 0.5
 
 
+class UiConfig(BaseModel):
+    """Local data-explorer UI (read-only; always bound to the loopback interface)."""
+
+    port: int = 8765
+    # Portal dates are epoch milliseconds; day boundaries are interpreted in this zone.
+    timezone: str = "Europe/Brussels"
+    default_page_size: int = 50
+
+
 class AppConfig(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
@@ -92,6 +101,7 @@ class AppConfig(BaseModel):
     response_roots: ResponseRoots = Field(default_factory=ResponseRoots)
     database: DatabaseConfig = Field(default_factory=DatabaseConfig)
     acquisition: AcquisitionConfig = Field(default_factory=AcquisitionConfig)
+    ui: UiConfig = Field(default_factory=UiConfig)
     import_: ImportConfig = Field(default_factory=ImportConfig, alias="import")
 
     def database_path(self) -> Path:

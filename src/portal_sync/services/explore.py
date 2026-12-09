@@ -1,0 +1,586 @@
+"""Read-only query layer for the data explorer: filters, sorting, facets, export rows.
+
+Design rules:
+- Only whitelisted columns/filters exist. Unknown or malformed parameters raise
+  ``FilterError`` (never ignored), so a typo cannot silently widen an export.
+- All values are bound parameters; user text never reaches SQL as code.
+- Portal dates are epoch milliseconds (text); day boundaries use the configured zone.
+- Money is decimal text, cast to REAL only for comparing/sorting.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, time, timedelta
+from decimal import Decimal, InvalidOperation
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import (
+    Float,
+    Integer,
+    case,
+    cast,
+    desc,
+    exists,
+    func,
+    or_,
+    select,
+)
+from sqlalchemy.orm import Session
+
+from ..domain.entities import EntityType
+from ..persistence.models import (
+    ImportRun,
+    Project,
+    ProjectPartner,
+    Proposal,
+    ProposalPartner,
+    RecordPresence,
+)
+
+BLANK = "(blank)"
+MAX_PAGE_SIZE = 500
+MAX_EXPORT_ROWS = 100_000
+RESERVED = frozenset({"sort", "dir", "page", "page_size", "columns"})
+
+MODELS = {EntityType.PROPOSALS: Proposal, EntityType.PROJECTS: Project}
+PARTNERS = {
+    EntityType.PROPOSALS: (ProposalPartner, "proposal_id"),
+    EntityType.PROJECTS: (ProjectPartner, "project_id"),
+}
+SEARCH_ATTRS = (
+    "acronym", "title", "source_number", "business_identifier", "internal_id", "summary",
+)
+# Classification objects are stored as JSON; each column key maps to the part it shows.
+CLASSIFICATION_PARTS = {
+    "program_code": "abbreviation", "program_name": "description",
+    "funding_scheme": "abbreviation", "funding_scheme_name": "description",
+    "call_identifier": "abbreviation", "call_title": "description",
+    "topic": "abbreviation", "topic_title": "description",
+}
+
+
+class FilterError(ValueError):
+    """Invalid or unknown filter/sort/column parameter."""
+
+
+@dataclass(frozen=True)
+class Column:
+    key: str
+    label: str
+    kind: str  # text | enum | date_ms | date_iso | money | int | flag
+    attr: str | None = None  # model attribute; None = derived
+    filter: str | None = None  # None | multi | contains | range
+    default: bool = True
+
+
+def _c(key, label, kind, attr="same", filter=None, default=True):
+    return Column(key, label, kind, key if attr == "same" else attr, filter, default)
+
+
+COMMON_TAIL = (
+    _c("own_total_cost", "Our total cost", "money", None, "range", default=False),
+    _c("own_requested_ec", "Our EC contribution", "money", None, "range", default=False),
+    _c("own_role", "Our role", "enum", None, "multi"),
+    _c("in_latest_import", "In latest import", "flag", None, "multi"),
+    _c("first_imported_at", "First imported", "date_iso", filter="range", default=False),
+    _c("source_changed_at", "Changed (imported)", "date_iso", filter="range", default=False),
+    _c("record_version", "Version", "int", default=False),
+    _c("internal_id", "Internal ID", "text", default=False),
+)
+COLUMNS: dict[EntityType, tuple[Column, ...]] = {
+    EntityType.PROPOSALS: (
+        _c("source_number", "Number", "text"),
+        _c("acronym", "Acronym", "text"),
+        _c("title", "Title", "text"),
+        _c("status_code", "Status", "enum", filter="multi"),
+        _c("phase", "Phase", "enum", filter="multi"),
+        _c("program_code", "Programme", "enum", filter="multi"),
+        _c("program_name", "Programme name", "text", "program_code", "contains", False),
+        _c("funding_scheme", "Funding scheme", "enum", filter="multi"),
+        _c("funding_scheme_name", "Funding scheme name", "text", "funding_scheme",
+           "contains", False),
+        _c("call_identifier", "Call", "text", filter="contains"),
+        _c("call_title", "Call title", "text", "call_identifier", "contains", False),
+        _c("topic", "Topic", "text", filter="contains"),
+        _c("topic_title", "Topic title", "text", "topic", "contains", False),
+        _c("submission_date", "Submitted", "date_ms", filter="range"),
+        _c("call_closure_date", "Call closure", "date_ms", filter="range"),
+        _c("requested_ec_contribution", "Requested EC contribution", "money", filter="range"),
+        _c("total_cost", "Total cost", "money", filter="range"),
+        _c("duration", "Duration", "int", filter="range", default=False),
+        _c("number_of_partners", "Partners", "int", filter="range", default=False),
+    ) + COMMON_TAIL,
+    EntityType.PROJECTS: (
+        _c("source_number", "Number", "text"),
+        _c("acronym", "Acronym", "text"),
+        _c("title", "Title", "text"),
+        _c("status_code", "Status", "enum", filter="multi"),
+        _c("phase", "Phase", "enum", filter="multi"),
+        _c("program_code", "Programme", "enum", filter="multi"),
+        _c("program_name", "Programme name", "text", "program_code", "contains", False),
+        _c("funding_scheme", "Funding scheme", "enum", filter="multi"),
+        _c("funding_scheme_name", "Funding scheme name", "text", "funding_scheme",
+           "contains", False),
+        _c("call_identifier", "Call", "text", filter="contains"),
+        _c("call_title", "Call title", "text", "call_identifier", "contains", False),
+        _c("topic", "Topic", "text", filter="contains"),
+        _c("topic_title", "Topic title", "text", "topic", "contains", False),
+        _c("start_date", "Start", "date_ms", filter="range"),
+        _c("end_date", "End", "date_ms", filter="range", default=False),
+        _c("effective_closure_date", "Effective closure", "date_ms", filter="range",
+           default=False),
+        _c("requested_ec_contribution", "Requested EC contribution", "money", filter="range"),
+        _c("total_cost", "Total cost", "money", filter="range"),
+        _c("duration", "Duration", "int", filter="range", default=False),
+        _c("partner_rows", "Partners (listed)", "int", None, "range"),
+    ) + COMMON_TAIL,
+}
+
+
+def columns_for(entity: EntityType) -> tuple[Column, ...]:
+    return COLUMNS[entity]
+
+
+def column_map(entity: EntityType) -> dict[str, Column]:
+    return {column.key: column for column in COLUMNS[entity]}
+
+
+@dataclass
+class Context:
+    entity: EntityType
+    organisation_key: str
+    tz: ZoneInfo
+    latest_run_id: str | None = None
+    latest_finished_at: str | None = None
+
+    @property
+    def model(self):
+        return MODELS[self.entity]
+
+
+def make_context(
+    session: Session, entity: EntityType, organisation_key: str, timezone: str
+) -> Context:
+    try:
+        tz = ZoneInfo(timezone)
+    except Exception as exc:
+        raise FilterError(f"Unknown timezone {timezone!r}") from exc
+    run = session.execute(
+        select(ImportRun.id, ImportRun.finished_at)
+        .where(
+            ImportRun.entity_type == entity.value,
+            ImportRun.organisation_key == organisation_key,
+            ImportRun.status == "success",
+        )
+        .order_by(ImportRun.finished_at.desc())
+        .limit(1)
+    ).first()
+    return Context(entity, organisation_key, tz, run[0] if run else None, run[1] if run else None)
+
+
+# ----------------------------------------------------------------------------- expressions
+
+
+def _own_partner_value(ctx: Context, column: str):
+    partner, fk = PARTNERS[ctx.entity]
+    return (
+        select(getattr(partner, column))
+        .where(getattr(partner, fk) == ctx.model.id, partner.source_key == ctx.organisation_key)
+        .limit(1)
+        .scalar_subquery()
+    )
+
+
+def raw_expr(column: Column, ctx: Context):
+    """Display-level SQL expression (text stays text, numbers stay raw text)."""
+    model = ctx.model
+    key = column.key
+    if key == "own_role":
+        return func.upper(_own_partner_value(ctx, "role"))
+    if key == "own_total_cost":
+        return _own_partner_value(ctx, "total_cost")
+    if key == "own_requested_ec":
+        return _own_partner_value(ctx, "requested_ec_contribution")
+    if key == "partner_rows":
+        partner, fk = PARTNERS[ctx.entity]
+        return select(func.count()).where(getattr(partner, fk) == model.id).scalar_subquery()
+    if key == "in_latest_import":
+        if ctx.latest_run_id is None:
+            return literal_unknown()
+        present = exists(
+            select(RecordPresence.id).where(
+                RecordPresence.run_id == ctx.latest_run_id,
+                RecordPresence.entity_type == ctx.entity.value,
+                RecordPresence.entity_id == model.id,
+                RecordPresence.seen.is_(True),
+            )
+        )
+        return case((present, "yes"), else_="no")
+    attr = getattr(model, column.attr)
+    if key in CLASSIFICATION_PARTS:
+        return classification_expr(attr, CLASSIFICATION_PARTS[key])
+    if column.kind in ("text", "enum"):
+        return func.nullif(func.trim(attr), "")
+    return attr
+
+
+def classification_expr(attr, part: str):
+    """SQL twin of ``domain.classification.classification_parts`` for one part.
+
+    JSON object -> its ``abbreviation``/``description``; anything else is the code itself
+    (description NULL). ``json_type`` is only evaluated for valid JSON (CASE short-circuits).
+    """
+    fallback = attr if part == "abbreviation" else None
+    path = f"$.{part}"
+    # Only scalar text/number parts count (booleans, nested objects and arrays are not codes).
+    scalar = func.json_type(attr, path).in_(("text", "integer", "real"))
+    extracted = case((scalar, func.json_extract(attr, path)), else_=None)
+    as_object = case((func.json_type(attr) == "object", extracted), else_=fallback)
+    inner = case((func.json_valid(attr) == 1, as_object), else_=fallback)
+    return func.nullif(func.trim(inner), "")
+
+
+def literal_unknown():
+    from sqlalchemy import literal
+
+    return literal("unknown")
+
+
+def sort_expr(column: Column, ctx: Context):
+    base = raw_expr(column, ctx)
+    if column.kind == "date_ms" or column.kind == "int":
+        return cast(base, Integer)
+    if column.kind == "money":
+        return cast(base, Float)
+    if column.kind in ("text", "enum", "flag"):
+        return func.lower(base)
+    return base
+
+
+def filter_expr(column: Column, ctx: Context):
+    base = raw_expr(column, ctx)
+    if column.kind in ("date_ms", "int"):
+        return cast(base, Integer)
+    if column.kind == "money":
+        return cast(base, Float)
+    return base
+
+
+# ----------------------------------------------------------------------------- parsing
+
+
+@dataclass
+class Query:
+    entity: EntityType
+    search: str = ""
+    multi: dict[str, list[str]] = field(default_factory=dict)
+    contains: dict[str, str] = field(default_factory=dict)
+    ranges: dict[str, tuple[str | None, str | None]] = field(default_factory=dict)
+    sort: str | None = None
+    direction: str = "asc"
+    page: int = 1
+    page_size: int = 50
+    columns: list[str] = field(default_factory=list)
+
+
+def default_sort(entity: EntityType) -> tuple[str, str]:
+    return ("call_closure_date", "desc") if entity is EntityType.PROPOSALS else ("start_date", "desc")
+
+
+def _parse_int(name: str, raw: str, low: int, high: int) -> int:
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise FilterError(f"{name} must be an integer") from exc
+    if not low <= value <= high:
+        raise FilterError(f"{name} must be between {low} and {high}")
+    return value
+
+
+def parse_query(
+    entity: EntityType, params: list[tuple[str, str]], default_page_size: int = 50
+) -> Query:
+    columns = column_map(entity)
+    query = Query(entity=entity, page_size=default_page_size)
+    query.sort, query.direction = default_sort(entity)
+    query.columns = [c.key for c in COLUMNS[entity] if c.default]
+    for key, value in params:
+        value = value.strip()
+        if key == "q":
+            query.search = value[:200]
+        elif key == "sort":
+            if value not in columns:
+                raise FilterError(f"Unknown sort column {value!r}")
+            query.sort = value
+        elif key == "dir":
+            if value not in ("asc", "desc"):
+                raise FilterError("dir must be asc or desc")
+            query.direction = value
+        elif key == "page":
+            query.page = _parse_int("page", value, 1, 1_000_000)
+        elif key == "page_size":
+            query.page_size = _parse_int("page_size", value, 1, MAX_PAGE_SIZE)
+        elif key == "columns":
+            requested = [item for item in value.split(",") if item]
+            unknown = [item for item in requested if item not in columns]
+            if unknown or not requested:
+                raise FilterError(f"Unknown or empty columns: {', '.join(unknown) or '(none)'}")
+            query.columns = list(dict.fromkeys(requested))
+        elif key.endswith("_contains") and key[: -len("_contains")] in columns:
+            base = columns[key[: -len("_contains")]]
+            if base.filter != "contains":
+                raise FilterError(f"Column {base.key!r} does not support a contains filter")
+            if value:
+                query.contains[base.key] = value[:200]
+        elif key.endswith(("_min", "_max")) and key[:-4] in columns:
+            base = columns[key[:-4]]
+            if base.filter != "range":
+                raise FilterError(f"Column {base.key!r} does not support a range filter")
+            low, high = query.ranges.get(base.key, (None, None))
+            if value:
+                if key.endswith("_min"):
+                    low = value
+                else:
+                    high = value
+            query.ranges[base.key] = (low, high)
+        elif key in columns:
+            if columns[key].filter != "multi":
+                raise FilterError(f"Column {key!r} cannot be filtered this way")
+            if value:
+                query.multi.setdefault(key, []).append(value)
+        else:
+            raise FilterError(f"Unknown parameter {key!r}")
+    return query
+
+# ----------------------------------------------------------------------------- filtering
+
+
+def _parse_day(name: str, raw: str) -> date:
+    try:
+        return date.fromisoformat(raw)
+    except ValueError as exc:
+        raise FilterError(f"{name}: expected a date as YYYY-MM-DD, got {raw!r}") from exc
+
+
+def _day_start_ms(day: date, tz: ZoneInfo) -> int:
+    return int(datetime.combine(day, time.min, tzinfo=tz).timestamp() * 1000)
+
+
+def _day_start_utc_iso(day: date, tz: ZoneInfo) -> str:
+    moment = datetime.combine(day, time.min, tzinfo=tz).astimezone(UTC)
+    return moment.strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def _range_clauses(column: Column, ctx: Context, low: str | None, high: str | None) -> list:
+    clauses = []
+    if column.kind == "date_ms":
+        expr = filter_expr(column, ctx)
+        if low:
+            clauses.append(expr >= _day_start_ms(_parse_day(column.key, low), ctx.tz))
+        if high:  # inclusive day -> strictly before the next day's start
+            clauses.append(expr < _day_start_ms(_parse_day(column.key, high) + timedelta(days=1), ctx.tz))
+    elif column.kind == "date_iso":
+        expr = func.substr(raw_expr(column, ctx), 1, 19)
+        if low:
+            clauses.append(expr >= _day_start_utc_iso(_parse_day(column.key, low), ctx.tz))
+        if high:
+            nxt = _parse_day(column.key, high) + timedelta(days=1)
+            clauses.append(expr < _day_start_utc_iso(nxt, ctx.tz))
+    elif column.kind == "money":
+        expr = filter_expr(column, ctx)
+        for raw, op in ((low, "ge"), (high, "le")):
+            if not raw:
+                continue
+            try:
+                number = float(Decimal(raw))
+            except InvalidOperation as exc:
+                raise FilterError(f"{column.key}: not a number: {raw!r}") from exc
+            clauses.append(expr >= number if op == "ge" else expr <= number)
+    else:  # int
+        expr = filter_expr(column, ctx)
+        for raw, op in ((low, "ge"), (high, "le")):
+            if not raw:
+                continue
+            try:
+                number = int(raw)
+            except ValueError as exc:
+                raise FilterError(f"{column.key}: not an integer: {raw!r}") from exc
+            clauses.append(expr >= number if op == "ge" else expr <= number)
+    return clauses
+
+
+def _search_clause(ctx: Context, term: str):
+    needle = term.lower()
+    model = ctx.model
+    parts = [
+        func.lower(getattr(model, attr)).contains(needle, autoescape=True)
+        for attr in SEARCH_ATTRS
+        if hasattr(model, attr)
+    ]
+    by_key = column_map(ctx.entity)
+    parts.extend(
+        func.lower(raw_expr(by_key[key], ctx)).contains(needle, autoescape=True)
+        for key in CLASSIFICATION_PARTS
+    )
+    partner, fk = PARTNERS[ctx.entity]
+    parts.append(
+        exists(
+            select(partner.id).where(
+                getattr(partner, fk) == model.id,
+                or_(
+                    func.lower(partner.name).contains(needle, autoescape=True),
+                    partner.source_key == term,
+                ),
+            )
+        )
+    )
+    return or_(*parts)
+
+
+def build_where(query: Query, ctx: Context, *, skip_multi: str | None = None) -> list:
+    columns = column_map(query.entity)
+    clauses: list = [ctx.model.organisation_key == ctx.organisation_key]
+    if query.search:
+        clauses.append(_search_clause(ctx, query.search))
+    for key, values in query.multi.items():
+        if key == skip_multi:
+            continue
+        expr = raw_expr(columns[key], ctx)
+        concrete = [v for v in values if v != BLANK]
+        options = []
+        if concrete:
+            options.append(expr.in_(concrete))
+        if BLANK in values:
+            options.append(expr.is_(None))
+        clauses.append(or_(*options))
+    for key, text_value in query.contains.items():
+        expr = raw_expr(columns[key], ctx)
+        clauses.append(func.lower(expr).contains(text_value.lower(), autoescape=True))
+    for key, (low, high) in query.ranges.items():
+        clauses.extend(_range_clauses(columns[key], ctx, low, high))
+    return clauses
+
+
+# ----------------------------------------------------------------------------- execution
+
+
+@dataclass
+class Page:
+    total: int
+    rows: list[dict[str, Any]]
+    page: int
+    page_size: int
+    columns: list[str]
+
+
+def _ms_to_local(raw: Any, tz: ZoneInfo) -> str | None:
+    if raw in (None, ""):
+        return None
+    try:
+        return datetime.fromtimestamp(int(raw) / 1000, UTC).astimezone(tz).strftime("%Y-%m-%d")
+    except (ValueError, OverflowError, OSError):
+        return str(raw)
+
+
+def _iso_to_local(raw: Any, tz: ZoneInfo) -> str | None:
+    if not raw:
+        return None
+    try:
+        return datetime.fromisoformat(raw).astimezone(tz).strftime("%Y-%m-%d %H:%M")
+    except ValueError:
+        return str(raw)
+
+
+def display_value(column: Column, raw: Any, tz: ZoneInfo) -> Any:
+    """Typed display value: dates as local text, money/int as numbers, rest as text."""
+    if raw is None:
+        return None
+    if column.kind == "date_ms":
+        return _ms_to_local(raw, tz)
+    if column.kind == "date_iso":
+        return _iso_to_local(raw, tz)
+    if column.kind == "money":
+        try:
+            return float(Decimal(str(raw)))
+        except InvalidOperation:
+            return None
+    if column.kind == "int":
+        try:
+            return int(raw)
+        except (TypeError, ValueError):
+            return None
+    return str(raw)
+
+
+def _select_columns(query: Query, ctx: Context, keys: list[str]):
+    columns = column_map(query.entity)
+    return [ctx.model.id.label("_id")] + [
+        raw_expr(columns[key], ctx).label(f"c_{index}") for index, key in enumerate(keys)
+    ]
+
+
+def _order(query: Query, ctx: Context):
+    columns = column_map(query.entity)
+    sort_key, direction = (query.sort, query.direction)
+    expr = sort_expr(columns[sort_key], ctx)
+    ordering = desc(expr) if direction == "desc" else expr
+    # NULLs always last; ties broken by source key so pages are stable.
+    return [case((expr.is_(None), 1), else_=0), ordering, ctx.model.source_key, ctx.model.id]
+
+
+def run_query(session: Session, query: Query, ctx: Context, *, limit_all: bool = False) -> Page:
+    columns = column_map(query.entity)
+    keys = query.columns
+    where = build_where(query, ctx)
+    total = session.scalar(select(func.count()).select_from(ctx.model).where(*where)) or 0
+    statement = select(*_select_columns(query, ctx, keys)).where(*where).order_by(*_order(query, ctx))
+    if limit_all:
+        if total > MAX_EXPORT_ROWS:
+            raise FilterError(f"Too many rows to export ({total}); narrow the filter")
+    else:
+        statement = statement.limit(query.page_size).offset((query.page - 1) * query.page_size)
+    rows = []
+    for record in session.execute(statement):
+        row = {"_id": record[0]}
+        for index, key in enumerate(keys):
+            row[key] = display_value(columns[key], record[index + 1], ctx.tz)
+        rows.append(row)
+    return Page(total, rows, query.page, query.page_size, keys)
+
+
+def facets(session: Session, query: Query, ctx: Context) -> dict[str, list[dict[str, Any]]]:
+    """Value counts per multi-select column, respecting all *other* active filters."""
+    result: dict[str, list[dict[str, Any]]] = {}
+    for column in COLUMNS[query.entity]:
+        if column.filter != "multi":
+            continue
+        expr = raw_expr(column, ctx)
+        statement = (
+            select(expr.label("v"), func.count().label("n"))
+            .where(*build_where(query, ctx, skip_multi=column.key))
+            .group_by(expr)
+        )
+        items = [
+            {"value": BLANK if value is None else str(value), "count": count}
+            for value, count in session.execute(statement)
+        ]
+        items.sort(key=lambda item: (item["value"] == BLANK, -item["count"], item["value"].lower()))
+        result[column.key] = items
+    return result
+
+
+def describe_filters(query: Query) -> list[tuple[str, str]]:
+    """Human-readable filter list (used in the export's Filter sheet)."""
+    labels = {c.key: c.label for c in COLUMNS[query.entity]}
+    lines: list[tuple[str, str]] = []
+    if query.search:
+        lines.append(("Search", query.search))
+    for key, values in query.multi.items():
+        lines.append((labels[key], " | ".join(values)))
+    for key, value in query.contains.items():
+        lines.append((labels[key], f"contains {value!r}"))
+    for key, (low, high) in query.ranges.items():
+        if low or high:
+            lines.append((labels[key], f"{low or '…'} to {high or '…'}"))
+    return lines

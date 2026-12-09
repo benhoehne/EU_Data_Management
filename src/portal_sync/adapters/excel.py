@@ -6,6 +6,7 @@ import json
 import os
 import tempfile
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,7 @@ from openpyxl import Workbook
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..domain.classification import classification_parts
 from ..domain.entities import ALL_ENTITY_TYPES, EntityType
 from ..errors import ConfigurationError
 from ..persistence.models import (
@@ -27,9 +29,19 @@ from ..persistence.models import (
 
 COLUMNS = (
     "id", "organisation_key", "source_key", "source_number", "acronym", "title",
-    "status_code", "program_code", "call_identifier", "start_date", "end_date",
-    "record_version", "source_changed_at",
+    "status_code", "program_code", "program_name", "funding_scheme", "funding_scheme_name",
+    "call_identifier", "call_title", "topic", "topic_title",
+    "start_date", "end_date", "record_version", "source_changed_at",
 )
+# Stored as the portal's classification JSON; exported as code + readable name.
+CLASSIFICATION_COLUMNS = {
+    "program_code": ("program_code", 0), "program_name": ("program_code", 1),
+    "funding_scheme": ("funding_scheme", 0), "funding_scheme_name": ("funding_scheme", 1),
+    "call_identifier": ("call_identifier", 0), "call_title": ("call_identifier", 1),
+    "topic": ("topic", 0), "topic_title": ("topic", 1),
+}
+# The portal sends dates as epoch milliseconds; the snapshot shows calendar days (UTC).
+EPOCH_MS_COLUMNS = frozenset({"start_date", "end_date"})
 CHANGE_COLUMNS = (
     "entity_type", "entity_id", "source_key", "change_type", "old_version",
     "new_version", "changed_fields", "occurred_at",
@@ -55,8 +67,26 @@ def _append_text_row(sheet, values) -> None:
         cell.number_format = "@"
 
 
+def _epoch_ms_to_day(raw: Any) -> str | None:
+    if raw in (None, ""):
+        return None
+    try:
+        return datetime.fromtimestamp(int(raw) / 1000, UTC).strftime("%Y-%m-%d")
+    except (ValueError, OverflowError, OSError):
+        return str(raw)  # unknown format: keep the original rather than hide it
+
+
 def _business_values(entity) -> dict[str, Any]:
-    return {column: getattr(entity, column) for column in COLUMNS}
+    values: dict[str, Any] = {}
+    for column in COLUMNS:
+        if column in CLASSIFICATION_COLUMNS:
+            source, index = CLASSIFICATION_COLUMNS[column]
+            values[column] = classification_parts(getattr(entity, source))[index]
+        elif column in EPOCH_MS_COLUMNS:
+            values[column] = _epoch_ms_to_day(getattr(entity, column))
+        else:
+            values[column] = getattr(entity, column)
+    return values
 
 
 def _target_hash(values: dict[str, Any]) -> str:

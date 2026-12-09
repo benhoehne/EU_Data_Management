@@ -28,6 +28,8 @@ The full design is in
   are never deleted – they are only marked "not seen".
 - **Keeps history**: runs, change events (with changed fields) and record versions are
   stored. Internal annotations you add are never touched by imports.
+- **Explores** the data in a local web UI: search, filter, sort, inspect partners and
+  export the filtered view to Excel.
 - **Exports to Excel**: a full snapshot, or a delta with only what changed since the
   last export plus a `Changes` sheet. All cells are text, so IDs and formula-like values
   stay literal.
@@ -46,6 +48,8 @@ source .venv/bin/activate
 python -m pip install -e '.[dev]'
 # only for live fetching from the portal:
 python -m pip install -e '.[browser]'
+# only for the local data explorer:
+python -m pip install -e '.[ui]'
 python -m playwright install chromium
 ```
 
@@ -134,6 +138,50 @@ that are not plain routes (OAuth `#id_token=…`) are dropped. Review the file b
 it; `python scripts/scrub_recording.py <file>` removes such data from older recordings. Clicking is only automated once
 selectors have been verified against such a recording.
 
+### Data explorer (local web UI)
+
+```bash
+python -m pip install -e '.[ui]'
+portal-sync ui            # opens http://127.0.0.1:8765/ (port: [ui].port)
+```
+
+Browse **Proposals** and **Projects**, filter them and download exactly what you see:
+
+- **Filters:** free-text search (title, acronym, numbers, call, topic, partner name or PIC);
+  multi-select with live counts (status, phase, programme, funding scheme, our role, whether
+  the record was in the latest import); contains filters for call, topic and their titles; ranges for dates, money,
+  duration and partner count. Blank values are selectable as `(blank)`; zero is a value, not
+  blank. Active filters appear as removable chips.
+- **Table:** sortable columns, column picker, paging, and a detail drawer per record with
+  its partners (your own organisation highlighted) and the version history. Note: the
+  portal's proposal export lists only one partner entry per proposal, so for proposals the
+  consortium size is available ("Partners") but not its members.
+- **Export:** *Export N filtered rows (.xlsx)* downloads **all** rows matching the filters
+  (not just the current page), with the visible columns and sort order, real Excel numbers
+  and dates, text cells forced to literal text, and a `Filter` sheet documenting the filters,
+  row count, import freshness and time zone. This is an ad-hoc export; it does not touch the
+  checkpointed `export excel` snapshot/delta state.
+- **State in the URL:** the address bar holds the complete filter state, so a view can be
+  bookmarked or shared (it contains filter values, never records).
+- **Safety:** read-only database connection, bound to `127.0.0.1` only, `Host` header
+  checked (DNS-rebinding protection), no write endpoints, strict content-security policy,
+  invalid filter parameters are rejected with an error instead of being ignored.
+- **Call, topic, programme and funding scheme** arrive from the portal as objects (code,
+  title, internal ids). The explorer and both Excel exports split them into a short code
+  column (`Call`, `Topic`, `Programme`, `Funding scheme`) and a readable title column
+  (`Call title`, `Topic title`, `Programme name`, `Funding scheme name`); the title columns
+  are hidden by default (enable them under *Columns*). Internal ids and class markers are
+  not shown. Code and title can be filtered separately, and the search box matches both.
+- **Semantics worth knowing:** dates are stored by the portal as timestamps and shown/filtered
+  as calendar days in `[ui].timezone` (default `Europe/Brussels`); "Our role" and "Our
+  total cost/EC contribution" come from the partner row whose PIC equals
+  `portal.organisation_id`; entity-level `Total cost` is the portal's figure for the whole
+  record (consortium level for most projects, but not for all — see `progress.md`).
+
+After upgrading from an older version run `portal-sync db upgrade` (done automatically by
+`ui`) and, once, `portal-sync db rebuild-partners` to fill the partner details from the
+retained payloads.
+
 ### Import from a JSON file (offline)
 
 ```bash
@@ -172,7 +220,8 @@ src/portal_sync/
 ├── domain/        # entity types, identity, normalisation, hashing, field mapping
 ├── persistence/   # SQLAlchemy models, database lifecycle, Alembic migrations
 ├── services/      # parser, delta, importer, ingest pipeline, reports
-├── adapters/      # Excel (Microsoft Lists later)
+├── adapters/      # Excel snapshot/delta, filtered Excel export (Microsoft Lists later)
+├── web/           # local read-only explorer (FastAPI + static UI)
 ├── config.py
 ├── errors.py      # error classes with distinct CLI exit codes
 └── cli.py

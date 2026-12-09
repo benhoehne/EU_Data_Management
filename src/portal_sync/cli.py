@@ -107,6 +107,50 @@ def import_json(
 
 
 @app.command()
+def ui(
+    port: Annotated[int | None, typer.Option("--port", help="Override [ui].port")] = None,
+    open_browser: Annotated[
+        bool, typer.Option("--open/--no-open", help="Open the explorer in your browser")
+    ] = True,
+    config: ConfigOpt = None,
+) -> None:
+    """Start the local, read-only data explorer (bound to 127.0.0.1 only)."""
+    import importlib.util
+    import threading
+    import webbrowser
+
+    cfg = _load_config(config)
+    if importlib.util.find_spec("fastapi") is None or importlib.util.find_spec("uvicorn") is None:
+        typer.echo("error: the UI needs `pip install -e '.[ui]'`", err=True)
+        raise typer.Exit(code=22)
+    if port is not None:
+        cfg.ui.port = port
+    try:
+        engine = database.make_engine(cfg.database_path())
+        database.upgrade_db(engine)  # explorer reads partner columns added by migrations
+        engine.dispose()
+        from zoneinfo import ZoneInfo
+
+        ZoneInfo(cfg.ui.timezone)
+    except PortalSyncError as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(code=exc.exit_code) from exc
+    except Exception as exc:
+        typer.echo(f"error: cannot start the explorer: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    import uvicorn
+
+    from .web.app import create_app
+
+    url = f"http://127.0.0.1:{cfg.ui.port}/"
+    typer.echo(f"Explorer: {url}  (read-only, local only; Ctrl+C to stop)")
+    if open_browser:
+        threading.Timer(1.0, webbrowser.open, args=(url,)).start()
+    uvicorn.run(create_app(cfg), host="127.0.0.1", port=cfg.ui.port, log_level="warning")
+
+
+@app.command()
 def changes(run_id: str, config: ConfigOpt = None) -> None:
     """List change events recorded for an import run."""
     cfg = _load_config(config)
@@ -123,6 +167,32 @@ def upgrade(config: ConfigOpt = None) -> None:
     engine = database.make_engine(cfg.database_path())
     database.upgrade_db(engine)
     typer.echo(f"schema ready: {cfg.database_path()}")
+
+
+@db_app.command("rebuild-partners")
+def rebuild_partners_command(config: ConfigOpt = None) -> None:
+    """Re-derive partner rows from retained payloads (business data stays untouched).
+
+    Run after an update of the partner mapping. Needs `retain_raw_exports = true`
+    at the time of the original import; records without a payload are reported.
+    """
+    from .services.rebuild import rebuild_partners
+
+    cfg = _load_config(config)
+    engine = database.make_engine(cfg.database_path())
+    database.upgrade_db(engine)
+    factory = database.make_session_factory(engine)
+    with factory() as session:
+        results = rebuild_partners(
+            session,
+            cfg.portal.organisation_id,
+            retain_raw_exports=cfg.import_.retain_raw_exports,
+        )
+    for result in results:
+        typer.echo(
+            f"{result.entity_type.value}: rebuilt {result.rebuilt}, "
+            f"skipped (no retained payload) {result.skipped_no_payload}"
+        )
 
 
 @db_app.command("backup")

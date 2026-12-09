@@ -101,6 +101,10 @@ class ProposalPartner(Base):
     name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     role: Mapped[str | None] = mapped_column(String(255), nullable=True)
     data_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    partner_status: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    country: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    total_cost: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    requested_ec_contribution: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
 class ProjectPartner(Base):
@@ -114,6 +118,10 @@ class ProjectPartner(Base):
     name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     role: Mapped[str | None] = mapped_column(String(255), nullable=True)
     data_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    partner_status: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    country: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    total_cost: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    requested_ec_contribution: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
 class ProposalAnnotation(Base):

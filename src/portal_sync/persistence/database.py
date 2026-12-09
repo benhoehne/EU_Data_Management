@@ -41,6 +41,14 @@ def make_engine(path: str | Path) -> Engine:
     return engine
 
 
+def make_readonly_engine(path: str | Path) -> Engine:
+    """Engine that cannot modify the database (SQLite ``mode=ro``)."""
+    db_path = Path(path).resolve()
+    if not db_path.is_file():
+        raise FileNotFoundError(f"Database not found: {db_path}")
+    return create_engine(f"sqlite:///file:{db_path.as_posix()}?mode=ro&uri=true", future=True)
+
+
 def make_session_factory(engine: Engine) -> sessionmaker[Session]:
     return sessionmaker(bind=engine, expire_on_commit=False, future=True)
 
