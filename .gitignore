@@ -180,3 +180,13 @@ cython_debug/
 #  refer to https://docs.cursor.com/context/ignore-files
 .cursorignore
 .cursorindexingignore
+# portal-sync runtime & local data
+runtime/
+config.toml
+*.local.toml
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+*.xlsx
+

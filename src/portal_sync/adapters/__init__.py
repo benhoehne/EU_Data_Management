@@ -1,0 +1,1 @@
+"""Output adapters (Excel now; Microsoft Lists later)."""

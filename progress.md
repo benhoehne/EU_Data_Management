@@ -7,52 +7,96 @@ Work log for the implementation of
 
 | # | Step (from guide §14) | Status |
 |---|---|---|
-| 1 | Configuration + URL templates | ✅ done |
-| 2 | Data model, migrations, backup/restore | ✅ done (create_all-based `db upgrade`; Alembic follow-up) |
-| 3 | Synthetic JSON fixtures (envelope structures) | ✅ done |
-| 4 | Offline importer + delta engine | ✅ done |
-| 5 | Safe mapping of existing records | ⏳ scaffolded (annotations, links, bootstrap importer follow-up) |
-| 6 | Excel snapshot + change report | ✅ done (snapshot export; change report follow-up) |
-| 7 | Browser retrieval (Playwright, exact endpoint match) | ⏳ scaffolded (lazy import; needs `playwright` install + UI nav) |
-| 8 | Restart, scheduling, error notification | ⏳ not started |
-| 9 | Microsoft Lists (read → dry-run → write) | ⏳ schema scaffolded; worker not started |
-| 10 | Bidirectional fields / direct HTTP adapter | ⏳ not started |
+| 1 | Configuration + URL templates (§2) | ✅ done |
+| 2 | Data model, migrations, backup/restore (§5) | ✅ done (create_all-based `db upgrade`; Alembic follow-up) |
+| 3 | Synthetic JSON fixtures with documented envelopes (§2.5) | ✅ done |
+| 4 | Offline importer + delta engine (§6/§7) | ✅ done |
+| 5 | Safe mapping of existing records (§9) | ⏳ scaffolded (annotation tables, links; bootstrap importer follow-up) |
+| 6 | Excel snapshot + change report (§10) | ✅ snapshot done; delta-export/change-report follow-up |
+| 7 | Browser retrieval, exact endpoint match (§8) | ⏳ scaffolded (`matches_export`, `capture_export`, lazy Playwright import) |
+| 8 | Restart, scheduling, error notification | ⬜ not started |
+| 9 | Microsoft Lists read → dry-run → write (§11) | ⏳ schema scaffolded; worker not started |
+| 10 | Bidirectional fields / direct HTTP adapter | ⬜ not started |
 
-Legend: ✅ done, ⏳ in progress / scaffolded, ⬜ not started.
+Legend: ✅ done, ⏳ scaffolded/in progress, ⬜ not started.
 
-## Decisions taken
+## What is implemented and verified
 
-- Language / stack per guide §4: Python 3.11, pydantic (config), SQLAlchemy 2.0
-  (ORM), typer (CLI), openpyxl (Excel). `httpx`/`msal` reserved for later HTTP/MS
-  Graph adapters. `playwright` imported lazily so the offline pipeline works
-  without it installed.
-- Identities: `internalId` → `number` → `businessIdentifier` priority used to
-  derive `source_key` (validated non-empty, unique in batch). Documented as a
-  candidate rule to be confirmed before production (§5 / §15).
-- Canonical normalizer `canonical-v1`: recursively sorts object keys, sorts
-  semantically unordered partner lists (`proposalPartnerList`, `partners`) by
-  stable key, normalizes ISO date/datetime and known decimal fields, then
-  SHA-256 over the canonical JSON. Normalizer version stored per record.
-- IDs stored as TEXT (UUID). Timestamps stored as ISO-8601 UTC strings.
-  Monetary values stored as decimal TEXT (nullable) + currency left for §15
-  clarification.
-- Foreign keys enabled per SQLite connection (`PRAGMA foreign_keys=ON`).
-- `allow_physical_deletes=false`: missing records are recorded as absent in
-  `record_presence`, never deleted. Empty/heavily shortened exports are
-  quarantined (`SOURCE_INCOMPLETE`) instead of mass-deletion.
+- **Config** (`config.py`): Pydantic + TOML, URL templates render correct
+  endpoints (trailing slash on project-export preserved), `[import]` mapped via
+  the `import` alias.
+- **Domain** (`domain/`): `EntityType`, candidate identity resolution
+  (`internalId → number → businessIdentifier`), canonical normalizer
+  `canonical-v1` (sorted keys, order-insensitive partner/tag lists, normalized
+  decimals/dates) + SHA-256.
+- **Persistence** (`persistence/`): business tables `proposals`/`projects`,
+  partner tables, separate annotation tables, `proposal_project_links`,
+  `import_runs`/`import_batches`/`staging_records`/`change_events`/
+  `record_presence`/`record_observations`, and the §11 sync tables
+  (`sync_targets`, `sync_links`, `sync_cursors`, `sync_outbox`,
+  `sync_conflicts`). FK per connection (`PRAGMA foreign_keys=ON`),
+  backup via SQLite online-backup API, restore via atomic copy.
+- **Services** (`services/`): envelope parser (schema error instead of silent
+  empty import), delta decision, offline importer with identity/duplicate
+  blocking, quarantine guard for empty/heavily-shortened exports, conditional
+  UPSERT semantics, presence tracking (missing ≠ delete), change events.
+- **Acquisition** (`acquisition/`): `json_file` offline adapter; `browser`
+  scaffold with the §8 `matches_export`/`capture_export` pattern and lazy
+  `playwright` detection.
+- **Excel adapter** (`adapters/excel.py`): two-sheet snapshot, IDs as text,
+  temp-file + atomic replace.
+- **CLI** (`cli.py`): `doctor`, `db upgrade/backup/restore`, `backup`,
+  `import-json`, `changes`, `export excel`, plus `auth login`/`fetch`/`sync`
+  stubs.
 
-## Execution log
+## Test results
 
-- Set up `pyproject.toml`, `.gitignore`, `config.example.toml`.
-- Implemented `src/portal_sync/config.py` (Pydantic + TOML, URL templates).
-- Implemented `src/portal_sync/errors.py` with the §8 error classes.
-- Implemented `domain/` (entities, identity, normalizer, fields).
-- Implemented `persistence/` (models, database, repositories, backup/restore).
-- Implemented `services/` (parser, delta, importer, report).
-- Implemented `acquisition/` (base, json_file, browser scaffold).
-- Implemented `adapters/excel.py` (snapshot export).
-- Implemented `cli.py` (doctor, db upgrade/backup/restore, import-json,
-  changes, export excel; stubs for auth/fetch/sync).
-- Added synthetic fixtures and pytest coverage.
+- `pytest`: **24 passed** (idempotency, key/partner order invariance, decimal
+  normalization, single-field change → exactly one version, schema error,
+  empty/shortened export quarantine, duplicate/missing identity, annotation
+  preservation, not-seen ≠ delete, dry-run writes nothing, unique constraint,
+  backup/restore, config).
+- `ruff check src tests`: **clean**.
 
-_(updated as work proceeds)_
+## End-to-end CLI smoke test
+
+- `doctor` → config + endpoints + DB + optional deps reported.
+- `import-json --entity proposals --file tests/fixtures/proposals.json` → 2 new.
+- second identical run → 0 new / 2 unchanged (idempotent).
+- `import-json --entity projects --file tests/fixtures/projects.json` → 1 new.
+- `changes <run-id>` → lists created/updated events.
+- `export excel runtime/export/snapshot.xlsx` → two sheets, IDs as text.
+- `backup runtime/backup/portal.sqlite3` → online backup written.
+
+## Key decisions
+
+- Language/stack per guide §4 (Python 3.11, pydantic, SQLAlchemy 2.0, typer,
+  openpyxl). `playwright` imported lazily; `httpx`/`msal` reserved for later
+  adapters.
+- IDs stored as TEXT (UUID); timestamps as ISO-8601 UTC; monetary values as
+  decimal TEXT (currency deferred to §15 clarification).
+- `source_key` derived from a candidate priority and validated non-empty +
+  unique per batch; documented as needing confirmation before production.
+- `allow_physical_deletes=false`: absent records recorded in
+  `record_presence`, never physically deleted; empty/shortened exports abort.
+- `db upgrade` currently uses idempotent `create_all` (Alembic migrations are a
+  planned follow-up).
+
+## Open decisions for production (§15)
+
+- Stable source identity per entity type.
+- "Laufend" status/date rules.
+- Business financial/partner mapping.
+- Provenance/field ownership of legacy data.
+- Concrete Lists/Excel mappings.
+- Runtime location, login responsibility, access rights.
+- Retention/deletion/conflict rules.
+
+## Next steps
+
+1. Alembic-based versioned migrations (replace create_all `db upgrade`).
+2. Browser UI navigation + `fetch` implementation (§8), then live-verification.
+3. Excel delta export + change report per §10.
+4. Microsoft Lists worker (read → dry-run → one-way write, outbox, cursors).
+5. Bootstrap importer for legacy Excel/Lists data and safe linking (§9).
+6. Restart/scheduling + failure notification (§8/§12).

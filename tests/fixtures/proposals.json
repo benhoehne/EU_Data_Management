@@ -1,0 +1,42 @@
+{
+  "proposalList": {
+    "odsOrganisationProposal": [
+      {
+        "internalId": "P-1001",
+        "number": "1010101010101010",
+        "businessIdentifier": "SEP-1234567",
+        "acronym": "ALPHA",
+        "title": "Alpha proposal",
+        "status": "SUBMITTED",
+        "phase": "Evaluation",
+        "program": "HORIZON",
+        "fundingScheme": "RIA",
+        "call": "HORIZON-CL1-2024",
+        "topic": "HORIZON-CL1-2024-01",
+        "requestedEcContribution": 500000,
+        "totalCost": 750000,
+        "submissionDate": "2024-01-15",
+        "callClosureDate": "2024-03-01",
+        "duration": 36,
+        "numberOfPartners": 3,
+        "proposalPartnerList": [
+          {"internalId": "ORG-1", "name": "Coordinator", "role": "coordinator"},
+          {"internalId": "ORG-2", "name": "Partner B", "role": "partner"}
+        ]
+      },
+      {
+        "internalId": "P-1002",
+        "number": "2020202020202020",
+        "businessIdentifier": "SEP-7654321",
+        "acronym": "BETA",
+        "title": "Beta proposal",
+        "status": "DRAFT",
+        "program": "HORIZON",
+        "call": "HORIZON-CL1-2024",
+        "topic": "HORIZON-CL1-2024-02",
+        "requestedEcContribution": 100000,
+        "totalCost": 120000
+      }
+    ]
+  }
+}

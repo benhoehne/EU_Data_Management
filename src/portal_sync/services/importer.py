@@ -1,0 +1,283 @@
+"""Offline import pipeline (guide §6, §7)."""
+from __future__ import annotations
+
+import json
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from ..domain.entities import EntityType
+from ..domain.fields import build_mapped_values
+from ..domain.identity import SourceIdentity, resolve_identity
+from ..domain.normalizer import NORMALIZER_VERSION, Normalizer
+from ..errors import SourceIncompleteError
+from ..persistence import repositories
+from ..persistence.models import (
+    ChangeEvent,
+    ImportBatch,
+    ImportRun,
+    RecordPresence,
+    StagingRecord,
+    new_id,
+    utc_now_iso,
+)
+
+
+@dataclass
+class ImportOutcome:
+    entity_type: EntityType
+    received: int = 0
+    valid: int = 0
+    new: int = 0
+    changed: int = 0
+    unchanged: int = 0
+    not_seen: int = 0
+    blocked: int = 0
+    failed: int = 0
+    errors: list[str] = field(default_factory=list)
+    run_id: str | None = None
+
+
+def _summarize(record: dict) -> str:
+    for field_name in ("internalId", "businessIdentifier", "number", "title"):
+        if record.get(field_name) not in (None, ""):
+            return f"{field_name}={record[field_name]}"
+    return "(no identifier)"
+
+
+def import_records(
+    session: Session,
+    entity_type: EntityType,
+    records: Sequence[dict],
+    organisation_key: str,
+    *,
+    normalizer: Normalizer | None = None,
+    dry_run: bool = False,
+    retain_raw_exports: bool = False,
+    min_records: int = 1,
+    shrink_ratio: float = 0.5,
+    previous_count: int | None = None,
+) -> ImportOutcome:
+    """Import one entity type's records atomically.
+
+    Quarantine guard: empty or heavily shortened exports abort with
+    ``SourceIncompleteError`` rather than deleting business data.
+    """
+    normalizer = normalizer or Normalizer()
+    model = repositories.entity_model(entity_type)
+    outcome = ImportOutcome(entity_type=entity_type, received=len(records))
+
+    if len(records) < min_records:
+        raise SourceIncompleteError(
+            f"{entity_type.value}: export has {len(records)} records "
+            f"(min {min_records}); refusing to run (quarantine)"
+        )
+    if previous_count is not None and previous_count > 0 and len(records) < previous_count * shrink_ratio:
+        raise SourceIncompleteError(
+            f"{entity_type.value}: export shrank from {previous_count} to {len(records)} "
+            f"(below {shrink_ratio:.0%}); refusing to run (quarantine)"
+        )
+
+    # Identity resolution + duplicate detection (no silently dropped records).
+    valid_records: list[tuple[SourceIdentity, dict]] = []
+    seen: set[str] = set()
+    blocked: list[tuple[dict, str]] = []
+    for record in records:
+        identity = resolve_identity(record)
+        if identity is None:
+            blocked.append((record, "missing_identity"))
+            continue
+        if identity.source_key in seen:
+            blocked.append((record, "duplicate_identity"))
+            continue
+        seen.add(identity.source_key)
+        valid_records.append((identity, record))
+
+    outcome.blocked = len(blocked)
+    outcome.valid = len(valid_records)
+    outcome.errors = [f"{error}: {_summarize(record)}" for record, error in blocked]
+
+    existing = repositories.existing_entities(session, entity_type, organisation_key)
+    now = utc_now_iso()
+
+    creations: list[tuple[SourceIdentity, dict, str]] = []
+    updates: list[tuple[Any, SourceIdentity, dict, str]] = []
+    unchanged: list[tuple[SourceIdentity, dict]] = []
+
+    for identity, record in valid_records:
+        source_hash = normalizer.hash(record)
+        current = existing.get(identity.source_key)
+        if current is None:
+            creations.append((identity, record, source_hash))
+        elif current.source_hash != source_hash:
+            updates.append((current, identity, record, source_hash))
+        else:
+            unchanged.append((identity, record))
+
+    outcome.new = len(creations)
+    outcome.changed = len(updates)
+    outcome.unchanged = len(unchanged)
+    incoming_keys = {identity.source_key for identity, _ in valid_records}
+    not_seen_keys = [key for key in existing if key not in incoming_keys]
+    outcome.not_seen = len(not_seen_keys)
+
+    if dry_run:
+        return outcome
+
+    run_id = new_id()
+    outcome.run_id = run_id
+    try:
+        run = ImportRun(
+            id=run_id,
+            run_kind="import_json",
+            entity_type=entity_type.value,
+            organisation_key=organisation_key,
+            status="running",
+            blocked=outcome.blocked,
+            normalizer_version=NORMALIZER_VERSION,
+            started_at=now,
+        )
+        session.add(run)
+        session.flush()
+        session.add(
+            ImportBatch(
+                run_id=run_id,
+                entity_type=entity_type.value,
+                sequence=0,
+                received=len(records),
+                created_at=now,
+            )
+        )
+
+        for record, error in blocked:
+            is_dup = error == "duplicate_identity"
+            session.add(
+                StagingRecord(
+                    run_id=run_id,
+                    entity_type=entity_type.value,
+                    source_key=None,
+                    source_hash=None,
+                    record_json=_dump(record) if retain_raw_exports else None,
+                    identity_status="duplicate" if is_dup else "missing",
+                    validation_status="invalid",
+                    error=error,
+                )
+            )
+
+        for identity, record, source_hash in creations:
+            entity_id = new_id()
+            entity = model(
+                id=entity_id,
+                organisation_key=organisation_key,
+                source_key=identity.source_key,
+                source_hash=source_hash,
+                normalizer_version=NORMALIZER_VERSION,
+                source_payload_json=_dump(record) if retain_raw_exports else None,
+                record_version=1,
+                first_imported_at=now,
+                **build_mapped_values(record, identity),
+            )
+            session.add(entity)
+            session.add(
+                ChangeEvent(
+                    run_id=run_id,
+                    entity_type=entity_type.value,
+                    entity_id=entity_id,
+                    change_type="created",
+                    old_version=None,
+                    new_version=1,
+                    source_hash=source_hash,
+                    occurred_at=now,
+                )
+            )
+            session.add(
+                RecordPresence(
+                    run_id=run_id,
+                    entity_type=entity_type.value,
+                    entity_id=entity_id,
+                    seen=True,
+                    created_at=now,
+                )
+            )
+
+        for current, identity, record, source_hash in updates:
+            new_values = build_mapped_values(record, identity)
+            changed_fields = [
+                column for column, value in new_values.items()
+                if getattr(current, column, None) != value
+            ]
+            old_version = current.record_version
+            for column, value in new_values.items():
+                setattr(current, column, value)
+            current.source_hash = source_hash
+            current.normalizer_version = NORMALIZER_VERSION
+            current.record_version = old_version + 1
+            current.source_changed_at = now
+            if retain_raw_exports:
+                current.source_payload_json = _dump(record)
+            session.add(
+                ChangeEvent(
+                    run_id=run_id,
+                    entity_type=entity_type.value,
+                    entity_id=current.id,
+                    change_type="updated",
+                    old_version=old_version,
+                    new_version=current.record_version,
+                    changed_fields_json=json.dumps(changed_fields, sort_keys=True) if changed_fields else None,
+                    source_hash=source_hash,
+                    occurred_at=now,
+                )
+            )
+            session.add(
+                RecordPresence(
+                    run_id=run_id,
+                    entity_type=entity_type.value,
+                    entity_id=current.id,
+                    seen=True,
+                    created_at=now,
+                )
+            )
+
+        for identity, _record in unchanged:
+            session.add(
+                RecordPresence(
+                    run_id=run_id,
+                    entity_type=entity_type.value,
+                    entity_id=existing[identity.source_key].id,
+                    seen=True,
+                    created_at=now,
+                )
+            )
+
+        for key in not_seen_keys:
+            session.add(
+                RecordPresence(
+                    run_id=run_id,
+                    entity_type=entity_type.value,
+                    entity_id=existing[key].id,
+                    seen=False,
+                    created_at=now,
+                )
+            )
+
+        run.received = outcome.received
+        run.valid = outcome.valid
+        run.new = outcome.new
+        run.changed = outcome.changed
+        run.unchanged = outcome.unchanged
+        run.not_seen = outcome.not_seen
+        run.failed = outcome.failed
+        run.status = "success"
+        run.finished_at = utc_now_iso()
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+
+    return outcome
+
+
+def _dump(record: dict) -> str:
+    return json.dumps(record, sort_keys=True, ensure_ascii=False)

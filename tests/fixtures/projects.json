@@ -1,0 +1,34 @@
+{
+  "projectList": {
+    "odsUserProject": [
+      {
+        "internalId": "PRJ-2001",
+        "number": "999999999",
+        "businessIdentifier": "101010101",
+        "acronym": "GAMMA",
+        "title": "Gamma project",
+        "status": "ACTIVE",
+        "program": "HORIZON",
+        "fundingScheme": "RIA",
+        "call": "HORIZON-CL1-2024",
+        "topic": "HORIZON-CL1-2024-01",
+        "requestedEcContribution": 500000,
+        "totalCost": 750000,
+        "startDate": "2024-06-01",
+        "endDate": "2027-05-31",
+        "effectiveClosureDate": null,
+        "duration": 36,
+        "numberOfPartners": 3,
+        "partners": [
+          {"internalId": "ORG-1", "name": "Coordinator", "role": "coordinator"},
+          {"internalId": "ORG-3", "name": "Partner C", "role": "partner"}
+        ],
+        "summary": "Gamma summary",
+        "keywords": ["health", "research"],
+        "freeKeywords": ["cancer", "biomarkers"],
+        "activityCodes": ["A1", "B2"],
+        "projectTags": ["tag1", "tag2"]
+      }
+    ]
+  }
+}

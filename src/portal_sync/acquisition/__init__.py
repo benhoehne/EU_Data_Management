@@ -1,0 +1,1 @@
+"""Source acquisition adapters (browser, json_file, later direct_http)."""

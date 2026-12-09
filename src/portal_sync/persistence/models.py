@@ -1,0 +1,331 @@
+"""SQLAlchemy data model (guide §5).
+
+Conventions:
+- IDs as TEXT (UUIDs).
+- Timestamps as ISO-8601 UTC strings.
+- Monetary values as decimal TEXT (currency remains subject to clarification §15).
+- Separate business tables ``proposals`` and ``projects`` plus separate
+  annotation tables per entity type; typed foreign keys wherever a real
+  relation exists. ``record_presence``/``record_observations`` use an
+  explicit ``entity_type`` discriminator (soft reference, not a foreign key).
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime
+
+from sqlalchemy import Boolean, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+def new_id() -> str:
+    return str(uuid.uuid4())
+
+
+def utc_now_iso() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class EntityColumns:
+    """Common business columns shared by ``proposals`` and ``projects``."""
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organisation_key: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    source_key: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    source_number: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    business_identifier: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    internal_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+    acronym: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    title: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    phase: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    program_code: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    funding_scheme: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    call_identifier: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    topic: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+    start_date: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    end_date: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    requested_ec_contribution: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    total_cost: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    duration: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    number_of_partners: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    source_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    normalizer_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_payload_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    record_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    first_imported_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    source_changed_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+
+
+class Proposal(EntityColumns, Base):
+    __tablename__ = "proposals"
+
+    submission_date: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    call_closure_date: Mapped[str | None] = mapped_column(String(40), nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("organisation_key", "source_key", name="uq_proposals_org_source"),
+    )
+
+
+class Project(EntityColumns, Base):
+    __tablename__ = "projects"
+
+    effective_closure_date: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    keywords: Mapped[str | None] = mapped_column(Text, nullable=True)
+    free_keywords: Mapped[str | None] = mapped_column(Text, nullable=True)
+    activity_codes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    project_tags: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("organisation_key", "source_key", name="uq_projects_org_source"),
+    )
+
+
+class ProposalPartner(Base):
+    __tablename__ = "proposal_partners"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    proposal_id: Mapped[str] = mapped_column(
+        ForeignKey("proposals.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    source_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    role: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    data_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class ProjectPartner(Base):
+    __tablename__ = "project_partners"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    source_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    role: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    data_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class ProposalAnnotation(Base):
+    __tablename__ = "proposal_annotations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    proposal_id: Mapped[str] = mapped_column(
+        ForeignKey("proposals.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    key: Mapped[str] = mapped_column(String(255), nullable=False)
+    value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    updated_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+
+
+class ProjectAnnotation(Base):
+    __tablename__ = "project_annotations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    key: Mapped[str] = mapped_column(String(255), nullable=False)
+    value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    updated_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+
+
+class ProposalProjectLink(Base):
+    __tablename__ = "proposal_project_links"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    proposal_id: Mapped[str] = mapped_column(
+        ForeignKey("proposals.id", ondelete="CASCADE"), nullable=False
+    )
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False
+    )
+    verified_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("proposal_id", "project_id", name="uq_proposal_project_link"),
+    )
+
+
+class ImportRun(Base):
+    __tablename__ = "import_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    run_kind: Mapped[str] = mapped_column(String(40), nullable=False)
+    entity_type: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    organisation_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    status: Mapped[str] = mapped_column(String(40), nullable=False)
+    received: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    valid: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    new: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    changed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    unchanged: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    not_seen: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    blocked: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    failed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    normalizer_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    started_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    finished_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class ImportBatch(Base):
+    __tablename__ = "import_batches"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    run_id: Mapped[str] = mapped_column(
+        ForeignKey("import_runs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    entity_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    sequence: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    received: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class StagingRecord(Base):
+    __tablename__ = "staging_records"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    run_id: Mapped[str] = mapped_column(
+        ForeignKey("import_runs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    batch_id: Mapped[str | None] = mapped_column(
+        ForeignKey("import_batches.id", ondelete="CASCADE"), nullable=True
+    )
+    entity_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    source_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    source_number: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    source_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    record_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    identity_status: Mapped[str] = mapped_column(String(40), nullable=False)
+    validation_status: Mapped[str] = mapped_column(String(40), nullable=False)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class RecordPresence(Base):
+    __tablename__ = "record_presence"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    run_id: Mapped[str] = mapped_column(
+        ForeignKey("import_runs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    entity_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    entity_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    seen: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class ChangeEvent(Base):
+    __tablename__ = "change_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    run_id: Mapped[str | None] = mapped_column(
+        ForeignKey("import_runs.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    entity_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    entity_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    change_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    old_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    new_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    changed_fields_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    occurred_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class RecordObservation(Base):
+    __tablename__ = "record_observations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    entity_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    entity_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    observation_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    payload_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class SyncTarget(Base):
+    __tablename__ = "sync_targets"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+    kind: Mapped[str] = mapped_column(String(40), nullable=False)
+    config_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class SyncLink(Base):
+    __tablename__ = "sync_links"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    target_id: Mapped[str] = mapped_column(
+        ForeignKey("sync_targets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    entity_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    entity_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    external_item_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    confirmed_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    target_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    synced_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("target_id", "entity_type", "entity_id", name="uq_sync_link_target_entity"),
+    )
+
+
+class SyncCursor(Base):
+    __tablename__ = "sync_cursors"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    target_id: Mapped[str] = mapped_column(
+        ForeignKey("sync_targets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    token_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class SyncOutbox(Base):
+    __tablename__ = "sync_outbox"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    target_id: Mapped[str] = mapped_column(
+        ForeignKey("sync_targets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    entity_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    entity_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    action: Mapped[str] = mapped_column(String(40), nullable=False)
+    payload_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(40), nullable=False, default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    next_attempt_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class SyncConflict(Base):
+    __tablename__ = "sync_conflicts"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    target_id: Mapped[str] = mapped_column(
+        ForeignKey("sync_targets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    entity_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    entity_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    base_value_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    local_value_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    target_value_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    resolved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
