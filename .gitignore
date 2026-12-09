@@ -2,6 +2,7 @@
 __pycache__/
 *.py[cod]
 *$py.class
+EU_Data_Management
 
 # C extensions
 *.so
