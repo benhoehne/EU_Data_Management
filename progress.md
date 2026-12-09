@@ -8,11 +8,11 @@ Work log for the implementation of
 | # | Step (from guide §14) | Status |
 |---|---|---|
 | 1 | Configuration + URL templates (§2) | ✅ done |
-| 2 | Data model, migrations, backup/restore (§5) | ✅ done (create_all-based `db upgrade`; Alembic follow-up) |
+| 2 | Data model, migrations, backup/restore (§5) | ✅ done (Alembic `0001` baseline + `0002` export state) |
 | 3 | Synthetic JSON fixtures with documented envelopes (§2.5) | ✅ done |
 | 4 | Offline importer + delta engine (§6/§7) | ✅ done |
 | 5 | Safe mapping of existing records (§9) | ⏳ scaffolded (annotation tables, links; bootstrap importer follow-up) |
-| 6 | Excel snapshot + change report (§10) | ✅ snapshot done; delta-export/change-report follow-up |
+| 6 | Excel snapshot + change report (§10) | ✅ snapshot, checkpointed delta and `Changes` sheet done (`standard` profile) |
 | 7 | Browser retrieval, exact endpoint match (§8) | ⏳ scaffolded (`matches_export`, `capture_export`, lazy Playwright import) |
 | 8 | Restart, scheduling, error notification | ⬜ not started |
 | 9 | Microsoft Lists read → dry-run → write (§11) | ⏳ schema scaffolded; worker not started |
@@ -51,11 +51,14 @@ Legend: ✅ done, ⏳ scaffolded/in progress, ⬜ not started.
 
 ## Test results
 
-- `pytest`: **24 passed** (idempotency, key/partner order invariance, decimal
+- `pytest`: **34 passed** (idempotency, key/partner order invariance, decimal
   normalization, single-field change → exactly one version, schema error,
-  empty/shortened export quarantine, duplicate/missing identity, annotation
-  preservation, not-seen ≠ delete, dry-run writes nothing, unique constraint,
-  backup/restore, config).
+  all-or-nothing duplicate/missing identity handling, partner persistence,
+  unknown-field reporting, valid staging, empty/shortened export quarantine,
+  annotation preservation, not-seen ≠ delete, dry-run writes nothing, unique
+  constraint, fresh and legacy Alembic upgrades, backup/restore, config,
+  formula-safe/scoped Excel snapshots, snapshot-gated deltas, latest-state
+  delta + change report, and empty repeat delta).
 - `ruff check src tests`: **clean**.
 
 ## End-to-end CLI smoke test

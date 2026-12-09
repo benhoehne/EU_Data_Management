@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import inspect, select, text
 
 from portal_sync.domain.entities import EntityType
 from portal_sync.persistence import database, repositories
@@ -14,6 +14,35 @@ def _add_row(session):
         )
     )
     session.commit()
+
+
+def test_new_database_uses_versioned_migrations(tmp_path):
+    engine = database.make_engine(tmp_path / "new.sqlite3")
+    database.upgrade_db(engine)
+    database.upgrade_db(engine)
+    assert inspect(engine).has_table("excel_export_states")
+    with engine.connect() as connection:
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0002"
+
+
+def test_legacy_create_all_database_is_stamped_and_upgraded(tmp_path):
+    from portal_sync.persistence.models import Base
+
+    engine = database.make_engine(tmp_path / "legacy.sqlite3")
+    legacy_metadata = type(Base.metadata)()
+    for table in Base.metadata.tables.values():
+        if table.name not in {"export_runs", "excel_export_states"}:
+            table.to_metadata(legacy_metadata)
+    legacy_metadata.create_all(engine)
+    factory = database.make_session_factory(engine)
+    with factory() as session:
+        _add_row(session)
+
+    database.upgrade_db(engine)
+    assert inspect(engine).has_table("export_runs")
+    with engine.connect() as connection:
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0002"
+        assert connection.scalar(text("SELECT COUNT(*) FROM proposals")) == 1
 
 
 def test_backup_and_restore(tmp_path):

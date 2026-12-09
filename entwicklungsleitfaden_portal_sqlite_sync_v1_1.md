@@ -2,6 +2,9 @@
 
 Version 1.1 – mit konkreten URL-Schemata, Export-Endpunkten und Erkenntnissen zur Authentifizierung.
 
+Klarstellungen aus der Offline-MVP-Implementierung: versionierte Alembic-Migrationen,
+all-or-nothing-Batchvalidierung und profilbezogene Excel-Delta-Baselines.
+
 ## 1. Ziel und Datenschutzabgrenzung
 
 Eine Python-Anwendung soll organisationsweite Proposals und Projekte teilautomatisiert abrufen, in getrennten Tabellen einer gemeinsamen SQLite-Datenbank speichern und mit bestehenden Datensätzen abgleichen. Nur fachliche Änderungen führen zu neuen Fachversionen. Excel-Ausgaben und spätere Microsoft-Lists-Synchronisierungen werden über eigenständige Adapter angebunden.
@@ -208,7 +211,7 @@ proposal_export = "/organisations/{organisation_id}/proposals/export"
 project_list = "/organisations/{organisation_id}/projects"
 project_export = "/organisations/{organisation_id}/projects/export/"
 
-[portal.response_roots]
+[response_roots]
 proposals = ["proposalList", "odsOrganisationProposal"]
 projects = ["projectList", "odsUserProject"]
 
@@ -280,6 +283,8 @@ Eindeutiger Schlüssel: `(organisation_key, source_key)` je Entitätstyp. Die Fe
 - Getrennte Annotationstabellen für interne Ergänzungen.
 - `proposal_project_links` für geprüfte Beziehungen zwischen Antrag und Projekt.
 - `import_runs`, `import_batches`, `staging_records`.
+- `export_runs` für erfolgreiche Ausgabeläufe und `excel_export_states` für die
+  letzte bestätigte, profilspezifische Excel-Darstellung je Entität.
 - `record_observations`, `record_presence` für Sichtbarkeit ohne neue Fachversion.
 - `change_events` für nachvollziehbare Änderungen.
 - `sync_targets`, `sync_links`, `sync_cursors`, `sync_outbox`, `sync_conflicts`.
@@ -288,7 +293,7 @@ Bei Beziehungen entweder typisierte Fremdschlüssel oder eine gemeinsame Entitä
 
 IDs als Text, Zeitpunkte in UTC, Geldwerte als skalierte Ganzzahl oder Dezimaltext plus Währung. Nullbetrag, fehlendes Feld, `null` und Leerstring nicht pauschal gleichsetzen. Fremdschlüssel je Verbindung aktivieren. SQLite lokal betreiben; WAL nicht auf einem gemeinsam genutzten Netzwerkdateisystem einsetzen.
 
-Abnahme: Migrationen auf leerer und bestehender Testdatenbank, Eindeutigkeitsprüfung und getestete Wiederherstellung eines Backups.
+Abnahme: Alembic-Migrationen auf leerer und bestehender Testdatenbank, Eindeutigkeitsprüfung und getestete Wiederherstellung eines Backups. Das ursprüngliche `create_all`-Schema wird nur bei vollständiger Übereinstimmung mit dem bekannten Baseline-Schema auf die Basisrevision gestempelt und anschließend migriert. Unbekannte nichtleere Schemas werden nicht implizit gestempelt. `create_all` ist kein Ersatz für spätere Schema-Upgrades.
 
 ## 6. Schritt 2 – Offline-Import mit synthetischen Daten
 
@@ -301,11 +306,11 @@ JSON lesen → Hüllstruktur prüfen → Identitäten prüfen
 Pflichtprüfungen:
 
 1. Passende JSON-Wurzel gemäß Abschnitt 2.5.
-2. Nichtleere, eindeutige Quellidentitäten.
+2. Nichtleere, eindeutige Quellidentitäten. Eine fehlende oder doppelte Identität verwirft den gesamten Entitätsbatch vor dem Commit; auch andere valide Zeilen dieses Batches werden nicht übernommen.
 3. Keine still verworfenen Datensätze.
 4. Unerwartet leere oder stark verkürzte Exporte blockieren bzw. zur Prüfung zurückstellen.
 5. Vergleichbare Abrufumfänge festhalten: Organisation, Entitätstyp, Filter und bekannte Berechtigungsbedingungen.
-6. Unbekannte Felder melden und bei aktivierter Payload-Speicherung erhalten; Pflichtstrukturänderungen blockieren.
+6. Unbekannte Felder im Laufbericht melden und bei aktivierter Payload-Speicherung erhalten; Pflichtstrukturänderungen blockieren. Partnerlisten müssen Listen von Objekten sein und werden gemeinsam mit ihrem Fachdatensatz atomar aktualisiert.
 
 Abnahme: Offline-Import funktioniert ohne Portalzugriff. Dry-run verändert keine fachlichen Bestandsdaten und erzeugt keine ausgehenden Aufträge.
 
@@ -429,7 +434,9 @@ Zunächst einseitige Ausgabe implementieren:
 - IDs als Text und potenziell als Formeln interpretierbare Nutzwerte ausdrücklich als Text ausgeben.
 - Gesperrte Dateien kontrolliert behandeln.
 
-Zielhash je Exportprofil nur über die dort verwalteten Felder bilden. Delta-Ausgabe liefert je Entität den jüngsten Zustand seit dem letzten erfolgreichen Export, nicht zwingend jedes Zwischenereignis.
+Zielhash je Exportprofil nur über die dort tatsächlich exportierten Felder (einschließlich der ausgegebenen Datensatzversion) bilden. Für Delta-Ausgaben ist zunächst ein erfolgreicher Snapshot desselben Profils und Organisationskontexts erforderlich. `excel_export_states` speichert Zielhash und bestätigte Version je Entität. Delta-Ausgabe enthält den jüngsten Zustand jeder seit dem letzten erfolgreichen Export abweichenden Entität, nicht zwingend jedes Zwischenereignis. Ein `Changes`-Blatt listet die Versionsereignisse der tatsächlich ausgegebenen Entitäten seit ihrer letzten bestätigten Version.
+
+Die Zieldatei wird atomar ersetzt, bevor Exportlauf und Entitätszustände in SQLite bestätigt werden. Datei und Datenbank können keine gemeinsame Transaktion bilden: Bei einem Abbruch dazwischen wiederholt der nächste Lauf die Ausgabe kontrolliert, statt eine Änderung zu überspringen. Unbekannte Exportprofile sind ein Konfigurationsfehler und fallen nicht still auf ein Standardmapping zurück.
 
 Späterer Rückimport: ausschließlich freigegebene interne Felder, stabile ID und Basisversion. Konflikte melden. Entfernte Excel-Zeilen bedeuten keine Löschung; Portalwerte werden nicht aus Excel überschrieben.
 
@@ -520,12 +527,12 @@ Automatisierte Tests verwenden synthetische Fixtures, keine HAR-Dateien oder ech
 ## 14. Implementierungsreihenfolge und Definition of Done
 
 1. Konfiguration einschließlich der URL-Vorlagen aus Abschnitt 2.
-2. Datenmodell, Migrationen, Backup und Restore.
+2. Datenmodell, Alembic-Migrationen, Backup und Restore.
 3. Synthetische JSON-Fixtures mit den dokumentierten Hüllstrukturen.
-4. Offline-Importer und Delta-Engine.
-5. Sicheres Mapping vorhandener Datensätze.
-6. Excel-Snapshot und Änderungsbericht.
-7. Browserabruf mit exaktem Matching der Export-Endpunkte.
+4. Offline-Importer und Delta-Engine mit strenger Batchvalidierung.
+5. Excel-Snapshot, profilbezogener Delta-Export und Änderungsbericht.
+6. Browserabruf mit exaktem Matching der Export-Endpunkte und live geprüfter UI-Navigation.
+7. Sicheres Mapping vorhandener Datensätze.
 8. Wiederanlauf, Zeitsteuerung und Fehlerbenachrichtigung.
 9. Microsoft Lists: lesend → Dry-run → einseitig schreibend.
 10. Optional bidirektionale interne Felder und direkter HTTP-Quelladapter.

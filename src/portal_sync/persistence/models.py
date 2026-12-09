@@ -329,3 +329,45 @@ class SyncConflict(Base):
     target_value_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     resolved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class ExportRun(Base):
+    """Audit record for one successfully written output adapter run."""
+
+    __tablename__ = "export_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    adapter: Mapped[str] = mapped_column(String(40), nullable=False)
+    profile: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    mode: Mapped[str] = mapped_column(String(40), nullable=False)
+    organisation_key: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(40), nullable=False)
+    row_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    output_path: Mapped[str] = mapped_column(Text, nullable=False)
+    started_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    completed_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class ExcelExportState(Base):
+    """Last confirmed profile-specific representation of an exported entity."""
+
+    __tablename__ = "excel_export_states"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    profile: Mapped[str] = mapped_column(String(100), nullable=False)
+    organisation_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    entity_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    entity_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    target_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    confirmed_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    exported_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint(
+            "profile",
+            "organisation_key",
+            "entity_type",
+            "entity_id",
+            name="uq_excel_export_state_entity",
+        ),
+    )

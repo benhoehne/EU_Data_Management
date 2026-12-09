@@ -12,7 +12,7 @@ proposal_export = "/organisations/{organisation_id}/proposals/export"
 project_list = "/organisations/{organisation_id}/projects"
 project_export = "/organisations/{organisation_id}/projects/export/"
 
-[portal.response_roots]
+[response_roots]
 proposals = ["proposalList", "odsOrganisationProposal"]
 projects = ["projectList", "odsUserProject"]
 

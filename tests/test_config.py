@@ -19,6 +19,16 @@ def test_endpoints_compose(example_config):
     )
 
 
+def test_custom_response_roots_are_loaded(tmp_path):
+    config = tmp_path / "config.toml"
+    config.write_text(
+        "[portal]\norganisation_id = \"TEST_ORG\"\n"
+        "[response_roots]\nproposals = [\"custom\", \"rows\"]\n",
+        encoding="utf-8",
+    )
+    assert load_config(config).response_roots.for_entity("proposals") == ["custom", "rows"]
+
+
 def test_missing_config_raises(tmp_path):
     import pytest
 

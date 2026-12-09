@@ -5,6 +5,8 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
+from ..errors import SourceSchemaChangedError
+
 COMMON_FIELDS = (
     "internalId", "number", "businessIdentifier", "acronym", "title",
     "status", "phase", "program", "fundingScheme", "call", "topic",
@@ -97,6 +99,53 @@ def build_mapped_values(record: Mapping, identity: Any) -> dict[str, Any]:
     for api, column in LIST_FIELD_MAP.items():
         if api in record:
             values[column] = _as_json_text(record[api])
+    return values
+
+
+PARTNER_LIST_FIELDS = {
+    "proposals": "proposalPartnerList",
+    "projects": "partners",
+}
+PARTNER_ID_FIELDS = ("internalId", "organisationId", "partnerId", "pic", "id")
+
+
+def build_partner_values(
+    record: Mapping, entity_type: str, *, retain_raw_exports: bool = False
+) -> list[dict[str, Any]]:
+    """Validate and map the entity-specific partner list."""
+    field_name = PARTNER_LIST_FIELDS[entity_type]
+    raw_partners = record.get(field_name)
+    if raw_partners is None:
+        return []
+    if not isinstance(raw_partners, list):
+        raise SourceSchemaChangedError(f"{entity_type}: {field_name} must be a list")
+
+    values: list[dict[str, Any]] = []
+    for partner in raw_partners:
+        if not isinstance(partner, Mapping):
+            raise SourceSchemaChangedError(
+                f"{entity_type}: every {field_name} entry must be an object"
+            )
+        source_key = next(
+            (
+                str(partner[key]).strip()
+                for key in PARTNER_ID_FIELDS
+                if partner.get(key) is not None and str(partner[key]).strip()
+            ),
+            None,
+        )
+        values.append(
+            {
+                "source_key": source_key,
+                "name": _scalar(partner.get("name")),
+                "role": _scalar(partner.get("role")),
+                "data_json": (
+                    json.dumps(partner, sort_keys=True, ensure_ascii=False)
+                    if retain_raw_exports
+                    else None
+                ),
+            }
+        )
     return values
 
 

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -9,15 +10,17 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from ..domain.entities import EntityType
-from ..domain.fields import build_mapped_values
+from ..domain.fields import build_mapped_values, build_partner_values, unknown_fields
 from ..domain.identity import SourceIdentity, resolve_identity
-from ..domain.normalizer import NORMALIZER_VERSION, Normalizer
-from ..errors import SourceIncompleteError
+from ..domain.normalizer import Normalizer
+from ..errors import SourceIncompleteError, SourceValidationError
 from ..persistence import repositories
 from ..persistence.models import (
     ChangeEvent,
     ImportBatch,
     ImportRun,
+    ProjectPartner,
+    ProposalPartner,
     RecordPresence,
     StagingRecord,
     new_id,
@@ -37,6 +40,7 @@ class ImportOutcome:
     blocked: int = 0
     failed: int = 0
     errors: list[str] = field(default_factory=list)
+    unknown_fields: list[str] = field(default_factory=list)
     run_id: str | None = None
 
 
@@ -45,6 +49,26 @@ def _summarize(record: dict) -> str:
         if record.get(field_name) not in (None, ""):
             return f"{field_name}={record[field_name]}"
     return "(no identifier)"
+
+
+def _replace_partners(
+    session: Session,
+    entity_type: EntityType,
+    entity_id: str,
+    partner_values: list[dict[str, Any]],
+) -> None:
+    partner_model = ProposalPartner if entity_type is EntityType.PROPOSALS else ProjectPartner
+    parent_column = (
+        partner_model.proposal_id
+        if entity_type is EntityType.PROPOSALS
+        else partner_model.project_id
+    )
+    parent_key = "proposal_id" if entity_type is EntityType.PROPOSALS else "project_id"
+    session.query(partner_model).filter(parent_column == entity_id).delete(
+        synchronize_session=False
+    )
+    for values in partner_values:
+        session.add(partner_model(**{parent_key: entity_id}, **values))
 
 
 def import_records(
@@ -80,24 +104,43 @@ def import_records(
             f"(below {shrink_ratio:.0%}); refusing to run (quarantine)"
         )
 
-    # Identity resolution + duplicate detection (no silently dropped records).
+    # Validate the entire batch before writing even technical import state.
+    resolved = [(resolve_identity(record), record) for record in records]
+    identity_counts = Counter(
+        identity.source_key for identity, _record in resolved if identity is not None
+    )
     valid_records: list[tuple[SourceIdentity, dict]] = []
-    seen: set[str] = set()
     blocked: list[tuple[dict, str]] = []
-    for record in records:
-        identity = resolve_identity(record)
+    for identity, record in resolved:
         if identity is None:
             blocked.append((record, "missing_identity"))
-            continue
-        if identity.source_key in seen:
+        elif identity_counts[identity.source_key] > 1:
             blocked.append((record, "duplicate_identity"))
-            continue
-        seen.add(identity.source_key)
-        valid_records.append((identity, record))
+        else:
+            valid_records.append((identity, record))
 
     outcome.blocked = len(blocked)
     outcome.valid = len(valid_records)
     outcome.errors = [f"{error}: {_summarize(record)}" for record, error in blocked]
+    if blocked:
+        details = "; ".join(outcome.errors)
+        raise SourceValidationError(
+            f"{entity_type.value}: batch rejected; no records imported: {details}"
+        )
+
+    outcome.unknown_fields = sorted(
+        {
+            field_name
+            for _identity, record in valid_records
+            for field_name in unknown_fields(record, entity_type.value)
+        }
+    )
+    partner_values = {
+        identity.source_key: build_partner_values(
+            record, entity_type.value, retain_raw_exports=retain_raw_exports
+        )
+        for identity, record in valid_records
+    }
 
     existing = repositories.existing_entities(session, entity_type, organisation_key)
     now = utc_now_iso()
@@ -136,7 +179,7 @@ def import_records(
             organisation_key=organisation_key,
             status="running",
             blocked=outcome.blocked,
-            normalizer_version=NORMALIZER_VERSION,
+            normalizer_version=normalizer.version,
             started_at=now,
         )
         session.add(run)
@@ -151,18 +194,17 @@ def import_records(
             )
         )
 
-        for record, error in blocked:
-            is_dup = error == "duplicate_identity"
+        for identity, record in valid_records:
             session.add(
                 StagingRecord(
                     run_id=run_id,
                     entity_type=entity_type.value,
-                    source_key=None,
-                    source_hash=None,
+                    source_key=identity.source_key,
+                    source_number=identity.source_number,
+                    source_hash=normalizer.hash(record),
                     record_json=_dump(record) if retain_raw_exports else None,
-                    identity_status="duplicate" if is_dup else "missing",
-                    validation_status="invalid",
-                    error=error,
+                    identity_status="valid",
+                    validation_status="valid",
                 )
             )
 
@@ -173,13 +215,19 @@ def import_records(
                 organisation_key=organisation_key,
                 source_key=identity.source_key,
                 source_hash=source_hash,
-                normalizer_version=NORMALIZER_VERSION,
+                normalizer_version=normalizer.version,
                 source_payload_json=_dump(record) if retain_raw_exports else None,
                 record_version=1,
                 first_imported_at=now,
                 **build_mapped_values(record, identity),
             )
             session.add(entity)
+            _replace_partners(
+                session,
+                entity_type,
+                entity_id,
+                partner_values[identity.source_key],
+            )
             session.add(
                 ChangeEvent(
                     run_id=run_id,
@@ -212,11 +260,17 @@ def import_records(
             for column, value in new_values.items():
                 setattr(current, column, value)
             current.source_hash = source_hash
-            current.normalizer_version = NORMALIZER_VERSION
+            current.normalizer_version = normalizer.version
             current.record_version = old_version + 1
             current.source_changed_at = now
             if retain_raw_exports:
                 current.source_payload_json = _dump(record)
+            _replace_partners(
+                session,
+                entity_type,
+                current.id,
+                partner_values[identity.source_key],
+            )
             session.add(
                 ChangeEvent(
                     run_id=run_id,

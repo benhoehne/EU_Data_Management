@@ -29,6 +29,13 @@ class SourceSchemaChangedError(PortalSyncError):
     exit_code = 20
 
 
+class SourceValidationError(PortalSyncError):
+    """The batch contains invalid or ambiguous records and must not be applied."""
+
+    code = "SOURCE_VALIDATION"
+    exit_code = 23
+
+
 class SourceIncompleteError(PortalSyncError):
     code = "SOURCE_INCOMPLETE"
     exit_code = 21

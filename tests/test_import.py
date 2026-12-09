@@ -6,7 +6,11 @@ import pytest
 from sqlalchemy import select
 
 from portal_sync.domain.entities import EntityType
-from portal_sync.errors import SourceIncompleteError, SourceSchemaChangedError
+from portal_sync.errors import (
+    SourceIncompleteError,
+    SourceSchemaChangedError,
+    SourceValidationError,
+)
 from portal_sync.persistence import repositories
 from portal_sync.persistence.models import ChangeEvent, Proposal
 from portal_sync.services.importer import import_records
@@ -94,22 +98,64 @@ def test_shortened_export_raises(session):
         )
 
 
-def test_duplicate_identity_blocked(session):
+def test_duplicate_identity_rejects_entire_batch(session):
+    from portal_sync.persistence.models import ImportRun
+
     base = proposal_records()[0]
-    records = [base, copy.deepcopy(base)]
+    records = [base, copy.deepcopy(base), proposal_records()[1]]
+    with pytest.raises(SourceValidationError, match="duplicate_identity"):
+        import_records(session, EntityType.PROPOSALS, records, ORG)
+    assert repositories.count_entities(session, EntityType.PROPOSALS, ORG) == 0
+    assert session.query(ImportRun).count() == 0
+
+
+def test_missing_identity_rejects_valid_rows_too(session):
+    records = proposal_records() + [{"title": "No id", "status": "DRAFT"}]
+    with pytest.raises(SourceValidationError, match="missing_identity"):
+        import_records(session, EntityType.PROPOSALS, records, ORG)
+    assert repositories.count_entities(session, EntityType.PROPOSALS, ORG) == 0
+
+
+def test_partner_rows_persist_and_remain_idempotent(session):
+    from portal_sync.persistence.models import ProposalPartner
+
+    records = proposal_records()
+    import_records(session, EntityType.PROPOSALS, records, ORG)
+    partners = session.scalars(select(ProposalPartner)).all()
+    assert len(partners) == 2
+    original_ids = {partner.id for partner in partners}
+
+    import_records(session, EntityType.PROPOSALS, records, ORG)
+    assert {partner.id for partner in session.scalars(select(ProposalPartner))} == original_ids
+
+    changed = copy.deepcopy(records)
+    changed[0]["proposalPartnerList"][0]["role"] = "lead"
+    outcome = import_records(session, EntityType.PROPOSALS, changed, ORG)
+    assert outcome.changed == 1
+    partners = session.scalars(select(ProposalPartner)).all()
+    assert len(partners) == 2
+    assert {partner.role for partner in partners} == {"lead", "partner"}
+
+
+def test_unknown_fields_are_reported_and_valid_staging_is_saved(session):
+    from portal_sync.persistence.models import StagingRecord
+
+    records = proposal_records()
+    records[0]["futureField"] = {"value": 1}
     outcome = import_records(session, EntityType.PROPOSALS, records, ORG)
-    assert outcome.blocked == 1
-    assert outcome.valid == 1
-    assert outcome.new == 1
-    assert repositories.count_entities(session, EntityType.PROPOSALS, ORG) == 1
+    assert outcome.unknown_fields == ["futureField"]
+    staging = session.scalars(
+        select(StagingRecord).where(StagingRecord.run_id == outcome.run_id)
+    ).all()
+    assert len(staging) == 2
+    assert all(row.validation_status == "valid" for row in staging)
 
 
-def test_missing_identity_blocked(session):
-    outcome = import_records(
-        session, EntityType.PROPOSALS, [{"title": "No id", "status": "DRAFT"}], ORG
-    )
-    assert outcome.blocked == 1
-    assert outcome.new == 0
+def test_invalid_partner_structure_aborts_before_dry_run(session):
+    records = proposal_records()
+    records[0]["proposalPartnerList"] = {"not": "a list"}
+    with pytest.raises(SourceSchemaChangedError, match="must be a list"):
+        import_records(session, EntityType.PROPOSALS, records, ORG, dry_run=True)
     assert repositories.count_entities(session, EntityType.PROPOSALS, ORG) == 0
 
 

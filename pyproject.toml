@@ -27,6 +27,9 @@ portal-sync = "portal_sync.cli:app"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+portal_sync = ["persistence/migrations/*.mako"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"

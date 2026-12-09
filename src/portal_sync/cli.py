@@ -7,7 +7,7 @@ from typing import Annotated
 import typer
 
 from .acquisition.json_file import acquire_from_file
-from .adapters.excel import export_snapshot
+from .adapters.excel import export_excel
 from .config import AppConfig, load_config
 from .domain.entities import entity_type_from
 from .errors import PortalSyncError
@@ -158,15 +158,30 @@ def restore(source: str, config: ConfigOpt = None) -> None:
 def excel(
     out: str = typer.Argument(..., help="Output .xlsx path"),
     profile: str = typer.Option("standard", "--profile", help="Export profile"),
+    mode: str = typer.Option("snapshot", "--mode", help="snapshot or delta"),
     config: ConfigOpt = None,
 ) -> None:
-    """Write a full Excel snapshot (one sheet per entity type)."""
+    """Write a full snapshot or latest-state delta with a change sheet."""
     cfg = _load_config(config)
-    engine = database.make_engine(cfg.database_path())
-    factory = database.make_session_factory(engine)
-    with factory() as session:
-        result = export_snapshot(session, out, profile=profile)
-    typer.echo(f"Excel snapshot written: {result}")
+    try:
+        engine = database.make_engine(cfg.database_path())
+        database.upgrade_db(engine)
+        factory = database.make_session_factory(engine)
+        with factory() as session:
+            result = export_excel(
+                session,
+                out,
+                profile=profile,
+                mode=mode,
+                organisation_key=cfg.portal.organisation_id,
+            )
+    except PortalSyncError as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(code=exc.exit_code) from exc
+    typer.echo(
+        f"Excel {result.mode} written: {result.path} "
+        f"({result.row_count} rows, run {result.run_id})"
+    )
 
 
 @auth_app.command()

@@ -18,6 +18,10 @@ def format_outcome(outcome) -> str:
         f"blocked:    {outcome.blocked}",
         f"failed:     {outcome.failed}",
     ]
+    if outcome.run_id:
+        lines.append(f"run_id:     {outcome.run_id}")
+    if outcome.unknown_fields:
+        lines.append("unknown source fields: " + ", ".join(outcome.unknown_fields))
     if outcome.errors:
         lines.append("errors:")
         lines.extend(f"  - {error}" for error in outcome.errors)
