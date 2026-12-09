@@ -1,0 +1,29 @@
+# Example configuration (committed). Productive values stay local.
+# Never put authentication secrets in this file (§4).
+
+[portal]
+organisation_id = "<ORGANISATION_ID>"
+portal_url = "https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/myarea/organisations"
+api_base = "https://api.tech.ec.europa.eu/sediaods/production/api/V1"
+
+[portal.paths]
+proposal_list = "/organisations/{organisation_id}/proposals"
+proposal_export = "/organisations/{organisation_id}/proposals/export"
+project_list = "/organisations/{organisation_id}/projects"
+project_export = "/organisations/{organisation_id}/projects/export/"
+
+[portal.response_roots]
+proposals = ["proposalList", "odsOrganisationProposal"]
+projects = ["projectList", "odsUserProject"]
+
+[database]
+path = "runtime/database/portal.sqlite3"
+
+[acquisition]
+mode = "browser"
+browser_profile = "runtime/browser_profile"
+timeout_seconds = 120
+
+[import]
+allow_physical_deletes = false
+retain_raw_exports = false
