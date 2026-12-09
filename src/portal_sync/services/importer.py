@@ -83,6 +83,7 @@ def import_records(
     min_records: int = 1,
     shrink_ratio: float = 0.5,
     previous_count: int | None = None,
+    run_kind: str = "import_json",
 ) -> ImportOutcome:
     """Import one entity type's records atomically.
 
@@ -174,7 +175,7 @@ def import_records(
     try:
         run = ImportRun(
             id=run_id,
-            run_kind="import_json",
+            run_kind=run_kind,
             entity_type=entity_type.value,
             organisation_key=organisation_key,
             status="running",
@@ -256,6 +257,11 @@ def import_records(
                 column for column, value in new_values.items()
                 if getattr(current, column, None) != value
             ]
+            if current.source_payload_json:
+                previous = json.loads(current.source_payload_json)
+                changed_fields += [
+                    f"source:{key}" for key in normalizer.changed_keys(previous, record)
+                ]
             old_version = current.record_version
             for column, value in new_values.items():
                 setattr(current, column, value)

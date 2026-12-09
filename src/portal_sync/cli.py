@@ -1,19 +1,21 @@
 """Command-line interface (guide §12)."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
+from .acquisition.browser import BrowserAcquirer
 from .acquisition.json_file import acquire_from_file
 from .adapters.excel import export_excel
 from .config import AppConfig, load_config
-from .domain.entities import entity_type_from
-from .errors import PortalSyncError
-from .persistence import database, repositories
-from .services.importer import import_records
-from .services.parser import extract_records
+from .domain.entities import ALL_ENTITY_TYPES, entity_type_from
+from .errors import PortalSyncError, SourceSchemaChangedError
+from .persistence import database
+from .services.ingest import ingest_payload
+from .services.parser import describe_shape
 from .services.report import format_changes, format_outcome
 
 app = typer.Typer(
@@ -24,13 +26,11 @@ app = typer.Typer(
 db_app = typer.Typer(help="Database lifecycle commands", no_args_is_help=True)
 export_app = typer.Typer(help="Export commands", no_args_is_help=True)
 auth_app = typer.Typer(help="Authentication commands", no_args_is_help=True)
-fetch_app = typer.Typer(help="Browser fetch commands", no_args_is_help=True)
 sync_app = typer.Typer(help="Microsoft Lists sync commands", no_args_is_help=True)
 
 app.add_typer(db_app, name="db")
 app.add_typer(export_app, name="export")
 app.add_typer(auth_app, name="auth")
-app.add_typer(fetch_app, name="fetch")
 app.add_typer(sync_app, name="sync")
 
 ConfigOpt = Annotated[str | None, typer.Option("--config", "-c", help="Path to TOML config file")]
@@ -88,27 +88,14 @@ def import_json(
     cfg = _load_config(config)
     try:
         entity_type = entity_type_from(entity)
-        roots = cfg.response_roots.for_entity(entity_type.value)
         acquired = acquire_from_file(file, entity_type)
-        records = extract_records(acquired.payload, entity_type, roots)
 
         engine = database.make_engine(cfg.database_path())
         database.upgrade_db(engine)
         factory = database.make_session_factory(engine)
         with factory() as session:
-            previous_count = repositories.count_entities(
-                session, entity_type, cfg.portal.organisation_id
-            )
-            outcome = import_records(
-                session,
-                entity_type,
-                records,
-                cfg.portal.organisation_id,
-                dry_run=dry_run,
-                retain_raw_exports=cfg.import_.retain_raw_exports,
-                min_records=cfg.import_.min_records,
-                shrink_ratio=cfg.import_.shrink_ratio,
-                previous_count=previous_count,
+            outcome = ingest_payload(
+                session, entity_type, acquired.payload, cfg, dry_run=dry_run
             )
         typer.echo(format_outcome(outcome))
         if dry_run:
@@ -185,24 +172,127 @@ def excel(
 
 
 @auth_app.command()
-def login(config: ConfigOpt = None) -> None:
-    """Interactive EU Login is performed by the browser (guide §8)."""
-    cfg = _load_config(config)
-    typer.echo("Interactive EU Login is handled by the browser during `fetch`.")
-    typer.echo(f"Browser profile: {cfg.acquisition.browser_profile}")
-
-
-@fetch_app.command()
-def fetch(
-    entity: str = typer.Option("all", "--entity", help="proposals, projects or all"),
-    dry_run: bool = typer.Option(False, "--dry-run"),
+def discover(
+    out: Annotated[
+        Path, typer.Option("--out", help="Where to write the recording (JSON, mode 0600)")
+    ] = Path("runtime/discovery/portal_flow.json"),
     config: ConfigOpt = None,
 ) -> None:
-    """Browser fetch (scaffolded; UI navigation not implemented yet)."""
-    del entity, dry_run
+    """Record clicks, navigation and API calls while you reach the exports by hand.
+
+    The recording contains control labels and sanitised URLs only (no response
+    bodies, headers, cookies, form values or table-row text) and is meant to
+    build verified UI automation. Review it before sharing it.
+    """
+    import asyncio
+    import importlib.util
+
+    from .acquisition.discover import run_discovery
+
     cfg = _load_config(config)
-    typer.echo("Browser fetch is scaffolded (endpoint matcher ready); UI navigation pending (guide §8).")
-    typer.echo(f"Mode: {cfg.acquisition.mode}")
+    organisation_id = cfg.portal.organisation_id.strip()
+    if not organisation_id or organisation_id.startswith("<"):
+        typer.echo("error: portal.organisation_id is not set in your local config", err=True)
+        raise typer.Exit(code=2)
+    if importlib.util.find_spec("playwright") is None:
+        typer.echo("error: playwright is not installed (pip install -e '.[browser]')", err=True)
+        raise typer.Exit(code=22)
+    try:
+        recorder = asyncio.run(run_discovery(cfg, typer.echo, out))
+    except PortalSyncError as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(code=exc.exit_code) from exc
+    kinds: dict[str, int] = {}
+    for event in recorder.events:
+        kinds[event["kind"]] = kinds.get(event["kind"], 0) + 1
+    typer.echo(f"recording written: {out}")
+    typer.echo("events: " + ", ".join(f"{k}={v}" for k, v in sorted(kinds.items())))
+    matched = sorted(e.value for e in recorder.exports_matched)
+    typer.echo(f"export endpoints seen: {', '.join(matched) if matched else 'none'}")
+
+
+@auth_app.command()
+def login(config: ConfigOpt = None) -> None:
+    """Open the persistent browser profile so you can log in to EU Login."""
+    cfg = _load_config(config)
+    try:
+        BrowserAcquirer(cfg, notify=typer.echo).login()
+    except PortalSyncError as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(code=exc.exit_code) from exc
+    typer.echo("Browser closed; the session is kept in the browser profile.")
+
+
+@app.command()
+def fetch(
+    entity: Annotated[str, typer.Option("--entity", help="proposals, projects or all")] = "all",
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Fetch and validate only")] = False,
+    auto: Annotated[
+        bool,
+        typer.Option(
+            "--auto",
+            help="After you log in, drive the portal pages (Download > Download Json) automatically; falls back to manual",
+        ),
+    ] = False,
+    config: ConfigOpt = None,
+) -> None:
+    """Capture the portal export(s) in a live browser and import them."""
+    cfg = _load_config(config)
+    try:
+        entities = (
+            list(ALL_ENTITY_TYPES) if entity.strip().lower() == "all" else [entity_type_from(entity)]
+        )
+    except ValueError as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    try:
+        result = BrowserAcquirer(cfg, notify=typer.echo).acquire(entities, auto=auto)
+    except PortalSyncError as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(code=exc.exit_code) from exc
+
+    errors = dict(result.errors)
+    outcomes = {}
+    if result.exports:
+        try:
+            engine = database.make_engine(cfg.database_path())
+            database.upgrade_db(engine)
+            factory = database.make_session_factory(engine)
+        except PortalSyncError as exc:
+            typer.echo(f"error: {exc}", err=True)
+            raise typer.Exit(code=exc.exit_code) from exc
+        for entity_type, acquired in result.exports.items():
+            try:
+                with factory() as session:
+                    outcomes[entity_type] = ingest_payload(
+                        session,
+                        entity_type,
+                        acquired.payload,
+                        cfg,
+                        dry_run=dry_run,
+                        run_kind="browser_fetch",
+                    )
+            except SourceSchemaChangedError as exc:
+                errors[entity_type] = exc
+                typer.echo(f"{entity_type.value}: payload structure (keys/types only):")
+                typer.echo(json.dumps(describe_shape(acquired.payload), indent=2))
+            except PortalSyncError as exc:
+                errors[entity_type] = exc
+
+    for entity_type, outcome in outcomes.items():
+        typer.echo(format_outcome(outcome))
+    if dry_run and outcomes:
+        typer.echo("dry-run: no business data was changed")
+    for entity_type, exc in errors.items():
+        typer.echo(f"error [{exc.code}]: {exc}", err=True)
+    if errors:
+        typer.echo("observed API calls (sanitised, no values or headers):", err=True)
+        for call in result.observed:
+            typer.echo(f"  {call.describe()}", err=True)
+        if outcomes:
+            typer.echo("status: partial_success", err=True)
+        raise typer.Exit(code=next(iter(errors.values())).exit_code)
 
 
 @sync_app.command()

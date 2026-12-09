@@ -323,7 +323,7 @@ Bis eine serverseitige Änderungsabfrage verifiziert ist, wird der vollständige
 ### Normalisierung und Hash
 
 - Festgelegte fachliche Felder vergleichen.
-- Abrufzeit, UI-Aktionen und Sitzungselemente ausschließen.
+- Abrufzeit, UI-Aktionen und Sitzungselemente ausschließen. In Live-Exporten beobachtet: das Top-Level-Feld `actions` (UI-Zustand) wird ab `canonical-v2` nicht gehasht. Weitere unbekannte Felder werden gehasht, bis ihre Flüchtigkeit anhand realer Wiederholungsläufe belegt ist.
 - Objekt-Schlüssel deterministisch sortieren.
 - Listen nur dann sortieren, wenn sie fachlich ungeordnet sind; stabile Partnerschlüssel verwenden.
 - Datum und Dezimaldarstellung vereinheitlichen.

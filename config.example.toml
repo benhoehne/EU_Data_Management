@@ -12,6 +12,15 @@ proposal_export = "/organisations/{organisation_id}/proposals/export"
 project_list = "/organisations/{organisation_id}/projects"
 project_export = "/organisations/{organisation_id}/projects/export/"
 
+[portal.ui]
+# Used by `fetch --auto`: portal pages and the exact control names (role + name).
+base_url = "https://ec.europa.eu/info/funding-tenders/opportunities/portal"
+proposals_path = "/screen/myarea/organisations/{organisation_id}/proposals"
+projects_path = "/screen/myarea/organisations/{organisation_id}/projects"
+download_button = "Download"
+download_json_item = "Download Json"
+step_timeout_seconds = 30
+
 [response_roots]
 proposals = ["proposalList", "odsOrganisationProposal"]
 projects = ["projectList", "odsUserProject"]
@@ -22,7 +31,9 @@ path = "runtime/database/portal.sqlite3"
 [acquisition]
 mode = "browser"
 browser_profile = "runtime/browser_profile"
+# browser_channel = "chrome"   # optional: use an installed Chrome/Edge instead of Playwright Chromium
 timeout_seconds = 120
+interactive_timeout_seconds = 900
 
 [import]
 allow_physical_deletes = false

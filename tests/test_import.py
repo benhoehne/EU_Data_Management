@@ -221,3 +221,30 @@ def test_unique_constraint(session):
     with pytest.raises(IntegrityError):
         session.commit()
     session.rollback()
+
+
+def test_actions_only_difference_is_unchanged(session):
+    records = proposal_records()
+    records[0]["actions"] = ["EDIT"]
+    import_records(session, EntityType.PROPOSALS, records, ORG)
+    again = copy.deepcopy(records)
+    again[0]["actions"] = ["EDIT", "WITHDRAW"]
+    outcome = import_records(session, EntityType.PROPOSALS, again, ORG)
+    assert outcome.changed == 0
+    assert outcome.unchanged == 2
+
+
+def test_update_names_unmapped_source_fields_when_payload_retained(session):
+    records = proposal_records()
+    records[0]["dg"] = "RTD"
+    import_records(session, EntityType.PROPOSALS, records, ORG, retain_raw_exports=True)
+    changed = copy.deepcopy(records)
+    changed[0]["dg"] = "EAC"
+    outcome = import_records(
+        session, EntityType.PROPOSALS, changed, ORG, retain_raw_exports=True
+    )
+    assert outcome.changed == 1
+    event = session.scalars(
+        select(ChangeEvent).where(ChangeEvent.run_id == outcome.run_id)
+    ).one()
+    assert "source:dg" in event.changed_fields_json

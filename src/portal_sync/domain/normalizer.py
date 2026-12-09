@@ -7,7 +7,11 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-NORMALIZER_VERSION = "canonical-v1"
+NORMALIZER_VERSION = "canonical-v2"
+
+# Top-level source keys that carry UI/session state, not business data (guide §7:
+# "UI-Aktionen und Sitzungselemente ausschließen"). Observed in live exports.
+EXCLUDED_TOP_LEVEL_KEYS = frozenset({"actions"})
 
 # Lists whose order carries no business meaning and are sorted before hashing.
 PARTNER_LIST_KEYS = ("proposalPartnerList", "partners")
@@ -53,6 +57,9 @@ def _normalize_date_value(value: Any) -> Any:
     return value
 
 
+_MISSING = object()
+
+
 def _sortable_repr(value: Any) -> str:
     return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
 
@@ -62,8 +69,20 @@ class Normalizer:
 
     version = NORMALIZER_VERSION
 
+    def changed_keys(self, old: dict, new: dict) -> list[str]:
+        """Top-level source keys whose canonical value differs (excluded keys ignored)."""
+        old_c = self._canonify(self._strip(old), key=None)
+        new_c = self._canonify(self._strip(new), key=None)
+        return sorted(k for k in set(old_c) | set(new_c) if old_c.get(k, _MISSING) != new_c.get(k, _MISSING))
+
+    @staticmethod
+    def _strip(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {k: v for k, v in value.items() if k not in EXCLUDED_TOP_LEVEL_KEYS}
+        return value
+
     def normalize(self, value: Any) -> str:
-        canonical = self._canonify(value, key=None)
+        canonical = self._canonify(self._strip(value), key=None)
         return json.dumps(canonical, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
 
     def hash(self, value: Any) -> str:

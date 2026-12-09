@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .errors import ConfigurationError
 
-DEFAULT_CONFIG_FILENAMES = ("config.toml", "config.example.toml")
+DEFAULT_CONFIG_FILENAMES = ("runtime/config.toml", "config.toml", "config.example.toml")
 
 
 class PortalPaths(BaseModel):
@@ -19,6 +19,21 @@ class PortalPaths(BaseModel):
     project_export: str = "/organisations/{organisation_id}/projects/export/"
 
 
+class PortalUi(BaseModel):
+    """Portal web-UI routes and control names used by `fetch --auto` (verified by discovery).
+
+    Controls are located by accessible role and exact name, which is more stable than
+    the generated CSS classes. Adjust the texts here if the portal wording changes.
+    """
+
+    base_url: str = "https://ec.europa.eu/info/funding-tenders/opportunities/portal"
+    proposals_path: str = "/screen/myarea/organisations/{organisation_id}/proposals"
+    projects_path: str = "/screen/myarea/organisations/{organisation_id}/projects"
+    download_button: str = "Download"
+    download_json_item: str = "Download Json"
+    step_timeout_seconds: int = 50
+
+
 class PortalConfig(BaseModel):
     organisation_id: str
     portal_url: str = (
@@ -26,9 +41,14 @@ class PortalConfig(BaseModel):
     )
     api_base: str = "https://api.tech.ec.europa.eu/sediaods/production/api/V1"
     paths: PortalPaths = Field(default_factory=PortalPaths)
+    ui: PortalUi = Field(default_factory=PortalUi)
 
     def render(self, template: str) -> str:
         return template.format(organisation_id=self.organisation_id)
+
+    def ui_url(self, entity_type: str) -> str:
+        path = self.ui.proposals_path if entity_type == "proposals" else self.ui.projects_path
+        return self.ui.base_url.rstrip("/") + self.render(path)
 
     def endpoint(self, name: str) -> str:
         template = getattr(self.paths, name)
@@ -50,7 +70,12 @@ class DatabaseConfig(BaseModel):
 class AcquisitionConfig(BaseModel):
     mode: str = "browser"
     browser_profile: str = "runtime/browser_profile"
+    # Optional installed browser channel for Playwright (e.g. "chrome", "msedge").
+    # None uses the Chromium build installed by `playwright install chromium`.
+    browser_channel: str | None = None
     timeout_seconds: int = 120
+    # How long to wait for the human to log in and click export.
+    interactive_timeout_seconds: int = 900
 
 
 class ImportConfig(BaseModel):
