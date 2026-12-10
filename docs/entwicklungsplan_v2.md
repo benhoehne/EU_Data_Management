@@ -60,13 +60,13 @@ interface, authentication limits and the import/delta rules. Status is tracked i
 
 ## 1. Starting point (measured 2026-12-10)
 
-Implemented in `src/portal_sync`: config, Alembic `0001`–`0003`, offline importer with
+Implemented in `sync/src/portal_sync` (before 0.2: `src/portal_sync`): config, Alembic `0001`–`0003`, offline importer with
 all-or-nothing batch validation, delta engine (`canonical-v2`, SHA-256, idempotent re-import),
 partner mapping, Excel snapshot/delta, backup/restore, assisted browser fetch (direct URL = 401;
 `fetch --auto` clicks Download → Download Json, first live run pending), read-only FastAPI
 explorer. Not started: legacy bootstrap, Lists worker, scheduling, any Rust code.
 
-Facts from the live database (`runtime/database/portal.sqlite3`, 7.4 MB, journal mode DELETE):
+Facts from the live database (`sync/runtime/database/portal.sqlite3`, 7.4 MB, journal mode DELETE):
 
 | Fact | Value | Consequence |
 |---|---|---|
@@ -128,6 +128,7 @@ Key principles:
 
 ```
 /sync/        Python package portal_sync (moved with git mv, incl. pyproject, tests, migrations)
+              runtime/ (git-ignored: config.toml, database, browser profile, keys, reports)
 /explorer/    Tauri 2 app: src-tauri/ (Rust), crates/explorer-core/, ui/ (Svelte + TS + Vite)
 /contracts/   schema.md, changeset.schema.json, manifest.schema.json, field_ownership.md,
               fixtures/build_fixture_db.py + generated fixture.sqlite3
@@ -143,7 +144,7 @@ progress.md   stays at the root
 
 | ID | Decision | Status | Result / recommendation |
 |---|---|---|---|
-| D0 | Repository layout | proposed | Monorepo `sync/` + `explorer/` + `contracts/` (§2) |
+| D0 | Repository layout | **decided 2026-12-10** | Monorepo `sync/` + `explorer/` + `contracts/` + `docs/` (§2); unified maintenance. Local data (`config.toml`, database, browser profile, later keys/changesets/reports) lives in the git-ignored **`sync/runtime/`**; relative config paths are anchored at `sync/` |
 | D1 | Proposal identity strategy | **open – needs A1 data** | Alias table; rule depends on `internalId`/`draftId` behaviour |
 | D2 | Multi-user editing model | **decided** | Read-only published snapshot + changesets via `inbox/` (field edits and match decisions) |
 | D3 | UI technology | **decided** | Tauri 2 + Rust core (needed for the apple-design skill tokens/stylesheet) |
@@ -175,9 +176,9 @@ progress.md   stays at the root
 - Run the full suite without time limit; record duration and result in `progress.md`.
 - **Tests:** `pytest` green, `ruff check` clean.
 
-### ◆ D0 – Repository layout → Step 0.2 – Restructure + CI
+### ✅ D0 – Repository layout (decided) → Step 0.2 – Restructure + CI
 - `git mv` the Python package to `sync/`; fix `pyproject.toml`, config lookup, default paths,
-  README commands.
+  README commands. **Done 2026-12-10**, see `progress.md`.
 - GitHub Actions: `sync` (pytest + ruff on `windows-latest`, `ubuntu-latest`); `explorer`
   placeholder (cargo test + clippy on `windows-latest`, `macos-latest`).
 - **Tests:** suite green from the new location; `portal-sync doctor` works.
@@ -415,7 +416,7 @@ journal files separately, deliver half-uploaded files and create conflict copies
 update happens in the **master** (only new/changed records are written, as today); what is
 published is a new immutable file plus a signed pointer. At ~7 MB this costs nothing.
 
-**Configuration** (`runtime/config.toml`, per machine):
+**Configuration** (`sync/runtime/config.toml`, per machine):
 
 ```toml
 [shared]
@@ -424,7 +425,7 @@ published is a new immutable file plus a signed pointer. At ~7 MB this costs not
 root = "<path to the linked folder>"
 subfolder = "EU-Data-Explorer"            # all published files live below root/subfolder
 keep_snapshots = 5
-signing_key = "runtime/keys/minisign.key"                     # never in Git
+signing_key = "runtime/keys/minisign.key"                     # relative to sync/, never in Git
 changeset_quarantine_hours = 24
 ```
 

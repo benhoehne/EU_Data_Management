@@ -12,6 +12,26 @@ from .errors import ConfigurationError
 DEFAULT_CONFIG_FILENAMES = ("runtime/config.toml", "config.toml", "config.example.toml")
 
 
+def sync_root() -> Path:
+    """The ``sync/`` folder of the monorepo (the one containing ``pyproject.toml``).
+
+    Relative paths in the config (database, browser profile, ...) and the default config
+    lookup are anchored here, so ``portal-sync`` behaves the same from every working
+    directory and ``runtime/`` always lives in ``sync/runtime/``. Falls back to the
+    current directory when the package is not run from a source checkout.
+    """
+    candidate = Path(__file__).resolve().parents[2]
+    if (candidate / "pyproject.toml").is_file():
+        return candidate
+    return Path.cwd()
+
+
+def resolve_local_path(value: str | Path) -> Path:
+    """Make a configured path absolute: relative paths are anchored at :func:`sync_root`."""
+    path = Path(value).expanduser()
+    return path if path.is_absolute() else sync_root() / path
+
+
 class PortalPaths(BaseModel):
     proposal_list: str = "/organisations/{organisation_id}/proposals"
     proposal_export: str = "/organisations/{organisation_id}/proposals/export"
@@ -105,7 +125,10 @@ class AppConfig(BaseModel):
     import_: ImportConfig = Field(default_factory=ImportConfig, alias="import")
 
     def database_path(self) -> Path:
-        return Path(self.database.path)
+        return resolve_local_path(self.database.path)
+
+    def browser_profile_path(self) -> Path:
+        return resolve_local_path(self.acquisition.browser_profile)
 
 
 def find_config_file() -> Path:
@@ -113,7 +136,12 @@ def find_config_file() -> Path:
     candidates: list[Path] = []
     if env_path:
         candidates.append(Path(env_path))
-    candidates.extend(Path.cwd() / name for name in DEFAULT_CONFIG_FILENAMES)
+    # sync/ first (works from any directory), then the current directory (legacy layout).
+    for base in (sync_root(), Path.cwd()):
+        for name in DEFAULT_CONFIG_FILENAMES:
+            candidate = base / name
+            if candidate not in candidates:
+                candidates.append(candidate)
     for candidate in candidates:
         if candidate.is_file():
             return candidate

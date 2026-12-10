@@ -436,7 +436,8 @@ Run against a temporary config/database in `/tmp` (not committed):
 |---|---|---|
 | Plan v2.1 written | ✅ 2026-12-10 | `entwicklungsplan_v2.md` |
 | 0.1 Clean baseline | ✅ 2026-12-10 | See "Step 0.1 result" below. Guide v1.1 restored (`git restore`); it moves to `docs/` in step 0.2 |
-| 0.2 Repo split + CI | ⬜ | D0 proposed |
+| D0 Repository layout | ✅ 2026-12-10 | Monorepo; `runtime/` + config moved into `sync/` (owner decision) |
+| 0.2 Repo split + CI | ✅ 2026-12-10 (CI not yet run on GitHub) | See "Step 0.2 result" below; G0 needs the first green CI run |
 | P0 Unsigned per-user prototype | ⬜ | pilot devices available; shared root known |
 | A1 Identity measurement | ⬜ | needs `retain_raw_exports = true` + weekly fetches |
 | A2–A8, B0–B8 | ⬜ | see plan |
@@ -467,6 +468,46 @@ Run against a temporary config/database in `/tmp` (not committed):
   git-ignored `runtime/` in the user profile – consider an ACL hardening step in the operator
   runbook (A8). (3) The `sync` CI matrix (step 0.2) must run this test on Linux/macOS, where it
   is not skipped.
+
+### Step 0.2 result (2026-12-10) – monorepo restructure
+
+> **Path note:** older entries in this file say `runtime/…`, `src/…`, `tests/…`. Since 0.2 these
+> are `sync/runtime/…`, `sync/src/…`, `sync/tests/…`; the guide is `docs/entwicklungsleitfaden_…`.
+
+- **Layout (all moves with `git mv`, history preserved):** `src/`, `tests/`, `scripts/`,
+  `pyproject.toml`, `config.example.toml`, `README.md` → `sync/`; guide v1.1 and plan v2 →
+  `docs/`; `progress.md`, `LICENSE`, `.gitignore` stay at the root. New root `README.md` as
+  monorepo overview. `explorer/` and `contracts/` are not created yet (nothing to put in them).
+- **`runtime/` moved to `sync/runtime/`** (local, git-ignored; 305 files). The live database was
+  verified byte-identical (SHA-256) after the move and after `db upgrade` (no schema change
+  pending). The virtual environment stays at the repo root (`.venv`) and was re-pointed with
+  `pip install -e` from `sync/` (the editable `.pth` now references `sync/src`).
+- **Code change (small, tested):** `config.py` gets `sync_root()` and `resolve_local_path()`.
+  Relative config paths (`database.path`, `acquisition.browser_profile`) and the default
+  `auth discover` output are now anchored at `sync/`, independent of the working directory
+  (before: relative to the current directory, so running from another folder created a second,
+  empty `runtime/`). Config lookup: `-c`, `$PORTAL_SYNC_CONFIG`, then
+  `sync/{runtime/config.toml, config.toml, config.example.toml}`, then the same names in the
+  current directory. Absolute paths are used as given. `browser.py`/`discover.py` use the new
+  `AppConfig.browser_profile_path()`. 5 new tests in `sync/tests/test_config.py`.
+- **CI (not yet run on GitHub):** `.github/workflows/sync.yml` (ruff + pytest + `portal-sync
+  doctor` smoke test on `windows-latest` and `ubuntu-latest`, Python 3.11, Chromium installed so
+  the browser tests run; this also executes the POSIX-permission test skipped on Windows) and
+  `explorer.yml` (placeholder: runs `cargo test` + `clippy -D warnings` on `windows-latest` and
+  `macos-latest` as soon as a Cargo workspace exists, otherwise a no-op).
+- **Docs:** `sync/README.md` (cd into `sync/`, shared `../.venv`, config lookup, layout tree; the
+  duplicated Windows/bash configuration sections merged), root README, plan v2 (D0 decided,
+  `sync/runtime/` paths).
+- **Tests (from `sync/`):** `120 passed, 1 skipped, 1 warning in 43.4 s`; `ruff check .` clean;
+  `portal-sync doctor` works from `sync/` and from an unrelated directory.
+- **Open points:** (1) **G0 is open until the first CI run is green on GitHub** – push and check
+  the Actions tab; likely first-run issues are the Chromium install step on Linux or the
+  `ubuntu-latest` run of tests that were only run on Windows so far. (2) Your shell/IDE should
+  start in `sync/` for `portal-sync`; scripts or shortcuts that used the repo root need `cd sync`
+  (or `-c sync/runtime/config.toml`, which also works from anywhere). (3) The stale root-level
+  `.pytest_cache/` and `.ruff_cache/` are git-ignored and can be deleted. (4) The browser
+  profile folder still contains the portal session; unchanged by the move (see the earlier
+  security note).
 
 Decisions recorded 2026-12-10 (plan §3): D2 read-only published snapshot + changesets (edits
 and match decisions); D3 Tauri 2; D5 NSIS per-user (`currentUser`), no admin; D6 WebView2

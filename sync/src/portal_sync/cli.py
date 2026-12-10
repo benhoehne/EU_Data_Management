@@ -10,7 +10,7 @@ import typer
 from .acquisition.browser import BrowserAcquirer
 from .acquisition.json_file import acquire_from_file
 from .adapters.excel import export_excel
-from .config import AppConfig, load_config
+from .config import AppConfig, load_config, resolve_local_path
 from .domain.entities import ALL_ENTITY_TYPES, entity_type_from
 from .errors import PortalSyncError, SourceSchemaChangedError
 from .persistence import database
@@ -244,8 +244,13 @@ def excel(
 @auth_app.command()
 def discover(
     out: Annotated[
-        Path, typer.Option("--out", help="Where to write the recording (JSON, mode 0600)")
-    ] = Path("runtime/discovery/portal_flow.json"),
+        Path | None,
+        typer.Option(
+            "--out",
+            help="Where to write the recording (JSON, mode 0600); "
+            "default: <sync>/runtime/discovery/portal_flow.json",
+        ),
+    ] = None,
     config: ConfigOpt = None,
 ) -> None:
     """Record clicks, navigation and API calls while you reach the exports by hand.
@@ -260,6 +265,8 @@ def discover(
     from .acquisition.discover import run_discovery
 
     cfg = _load_config(config)
+    if out is None:
+        out = resolve_local_path("runtime/discovery/portal_flow.json")
     organisation_id = cfg.portal.organisation_id.strip()
     if not organisation_id or organisation_id.startswith("<"):
         typer.echo("error: portal.organisation_id is not set in your local config", err=True)

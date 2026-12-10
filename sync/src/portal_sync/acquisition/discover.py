@@ -167,7 +167,7 @@ async def run_discovery(config, notify, out_path: Path) -> DiscoveryRecorder:
 
     recorder = DiscoveryRecorder(config, notify)
     acquisition = config.acquisition
-    profile = Path(acquisition.browser_profile)
+    profile = config.browser_profile_path()
     profile.mkdir(parents=True, exist_ok=True)
     profile.chmod(0o700)
     closed = asyncio.Event()

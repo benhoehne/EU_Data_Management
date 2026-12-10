@@ -18,7 +18,6 @@ import asyncio
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from ..domain.entities import EntityType
@@ -309,7 +308,7 @@ class BrowserAcquirer:
         organisation_id = self.config.portal.organisation_id.strip()
         if not organisation_id or organisation_id.startswith("<"):
             raise ConfigurationError(
-                "portal.organisation_id is not set; edit your local config (runtime/config.toml)"
+                "portal.organisation_id is not set; edit your local config (sync/runtime/config.toml)"
             )
 
     def targets(self, entities: Iterable[EntityType]) -> dict[EntityType, str]:
@@ -345,7 +344,7 @@ class BrowserAcquirer:
         from playwright.async_api import async_playwright
 
         acquisition = self.config.acquisition
-        profile = Path(acquisition.browser_profile)
+        profile = self.config.browser_profile_path()
         profile.mkdir(parents=True, exist_ok=True)
         profile.chmod(0o700)
         closed = asyncio.Event()
@@ -443,7 +442,7 @@ class BrowserAcquirer:
         from playwright.async_api import async_playwright
 
         acquisition = self.config.acquisition
-        profile = Path(acquisition.browser_profile)
+        profile = self.config.browser_profile_path()
         profile.mkdir(parents=True, exist_ok=True)
         profile.chmod(0o700)  # the profile holds the live session: keep it private
 

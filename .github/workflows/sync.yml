@@ -1,0 +1,36 @@
+name: sync
+
+on:
+  push:
+    branches: [main]
+    paths: ["sync/**", ".github/workflows/sync.yml"]
+  pull_request:
+    paths: ["sync/**", ".github/workflows/sync.yml"]
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: sync
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: sync/pyproject.toml
+      - name: Install
+        run: python -m pip install -e ".[dev,browser]"
+      - name: Install Chromium (browser tests)
+        run: python -m playwright install --with-deps chromium
+      - name: Lint
+        run: python -m ruff check .
+      - name: Tests
+        run: python -m pytest
+      - name: CLI smoke test (doctor on the example config)
+        run: portal-sync doctor -c config.example.toml

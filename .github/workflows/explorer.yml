@@ -1,0 +1,44 @@
+name: explorer
+
+# Placeholder until the Tauri workspace exists (step P0.1 / B1). Runs cargo test + clippy as
+# soon as explorer/Cargo.toml (or explorer/src-tauri/Cargo.toml) is present.
+on:
+  push:
+    branches: [main]
+    paths: ["explorer/**", "contracts/**", ".github/workflows/explorer.yml"]
+  pull_request:
+    paths: ["explorer/**", "contracts/**", ".github/workflows/explorer.yml"]
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Locate Rust workspace
+        id: locate
+        shell: bash
+        run: |
+          if [ -f explorer/Cargo.toml ]; then
+            echo "dir=explorer" >> "$GITHUB_OUTPUT"
+          elif [ -f explorer/src-tauri/Cargo.toml ]; then
+            echo "dir=explorer/src-tauri" >> "$GITHUB_OUTPUT"
+          else
+            echo "dir=" >> "$GITHUB_OUTPUT"
+            echo "No Rust workspace yet - nothing to check."
+          fi
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.locate.outputs.dir != ''
+        with:
+          components: clippy
+      - name: cargo test
+        if: steps.locate.outputs.dir != ''
+        working-directory: ${{ steps.locate.outputs.dir }}
+        run: cargo test --all
+      - name: cargo clippy
+        if: steps.locate.outputs.dir != ''
+        working-directory: ${{ steps.locate.outputs.dir }}
+        run: cargo clippy --all-targets -- -D warnings
