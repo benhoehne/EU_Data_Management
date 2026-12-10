@@ -4,7 +4,6 @@
 use std::path::PathBuf;
 
 use explorer_core::changeset::{write_to_inbox, Changeset, Operation};
-use explorer_core::release::{self, UpdateOffer};
 use explorer_core::settings::{self, FolderCheck, Settings};
 use explorer_core::snapshot::{LoadedSnapshot, Loader};
 use serde::Serialize;
@@ -145,11 +144,4 @@ pub fn write_test_changeset(
         id: changeset.changeset_id,
         path: path.to_string_lossy().into_owned(),
     })
-}
-
-#[tauri::command]
-pub fn check_update(state: State<'_, AppState>) -> CmdResult<Option<UpdateOffer>> {
-    let root = shared_root(&state)?;
-    let platform = release::current_platform().ok_or("updates are not supported on this OS")?;
-    release::check_for_update(&state.public_key, &root, platform, &state.version).map_err(err)
 }

@@ -6,22 +6,26 @@ only: nothing here reads the master database.
 """
 from __future__ import annotations
 
-import hashlib
-import json
 import os
 import sqlite3
 import tempfile
-from datetime import UTC, datetime
 from pathlib import Path
 
-from . import signing
+from .files import (
+    PLATFORM_MACOS,
+    PLATFORM_WINDOWS,
+    atomic_write,
+    now_iso,
+    sha256_file,
+    write_signed,
+)
 from .minisign import KeyPair
+
+__all__ = ["PLATFORM_MACOS", "PLATFORM_WINDOWS", "sha256_file"]  # re-exported for callers
 
 SUBFOLDER = "EU-Data-Explorer"
 MANIFEST_FORMAT = 1
 SCHEMA_VERSION = 1  # PRAGMA user_version of the snapshot (P0: throw-away contract)
-PLATFORM_WINDOWS = "windows-x86_64"
-PLATFORM_MACOS = "darwin-universal"
 
 
 def extended_path(path: Path) -> Path:
@@ -40,19 +44,6 @@ def extended_path(path: Path) -> Path:
     if text.startswith("\\\\"):  # UNC: \\server\share -> \\?\UNC\server\share
         return Path("\\\\?\\UNC\\" + text[2:])
     return Path("\\\\?\\" + text)
-
-
-def _now() -> str:
-    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def sha256_file(path: Path) -> tuple[str, int]:
-    digest, size = hashlib.sha256(), 0
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(65536), b""):
-            digest.update(chunk)
-            size += len(chunk)
-    return digest.hexdigest(), size
 
 
 def build_fixture_snapshot(path: Path, proposals: int = 5, projects: int = 3) -> None:
@@ -80,33 +71,6 @@ def build_fixture_snapshot(path: Path, proposals: int = 5, projects: int = 3) ->
         connection.close()
 
 
-def _atomic_write(path: Path, data: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
-    try:
-        with os.fdopen(descriptor, "wb") as handle:
-            handle.write(data)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temp_name, path)
-    except BaseException:
-        Path(temp_name).unlink(missing_ok=True)
-        raise
-
-
-def write_signed(path: Path, document: dict, pair: KeyPair, trusted_comment: str) -> None:
-    """Write ``path`` (JSON) and ``path.minisig``, each atomically (temp file + rename).
-
-    Two files cannot be switched atomically together: for a short moment a reader may see the
-    new JSON with the old signature (or the reverse). That fails verification, and the app
-    treats it as "update arriving": it keeps its verified cache and retries on the next poll.
-    A forged or half-synced pair is never accepted."""
-    payload = json.dumps(document, indent=2, sort_keys=True).encode("utf-8")
-    signature = signing.sign(pair, payload, trusted_comment).encode("utf-8")
-    _atomic_write(path, payload)
-    _atomic_write(path.with_name(path.name + ".minisig"), signature)
-
-
 def publish_snapshot(
     root: Path,
     pair: KeyPair,
@@ -126,7 +90,7 @@ def publish_snapshot(
         build_fixture_snapshot(built, proposals, projects)
         # copy with the standard library: SQLite cannot open paths > 260 characters on Windows
         data = built.read_bytes()
-    _atomic_write(target, data)
+    atomic_write(target, data)
     sha, size = sha256_file(target)
     manifest = {
         "format_version": MANIFEST_FORMAT,
@@ -136,7 +100,7 @@ def publish_snapshot(
         "size": size,
         "schema_version": SCHEMA_VERSION,
         "min_app_version": min_app_version,
-        "published_at": _now(),
+        "published_at": now_iso(),
         "previous_seq": seq - 1 if seq > 1 else None,
         "counts": {"records": proposals + projects, "field_values": 0},
     }
@@ -158,15 +122,19 @@ def publish_release(
     releases = extended_path(root) / SUBFOLDER / "releases"
     platforms: dict[str, dict] = {}
     for platform, source in installers.items():
-        target = releases / source.name
-        _atomic_write(target, source.read_bytes())
+        # same safe ASCII name as on GitHub: the app refuses anything else (spaces etc.)
+        from .release import safe_installer_name
+
+        name = safe_installer_name(version, platform)
+        target = releases / name
+        atomic_write(target, source.read_bytes())
         sha, size = sha256_file(target)
-        platforms[platform] = {"file": source.name, "sha256": sha, "size": size}
+        platforms[platform] = {"file": name, "sha256": sha, "size": size}
     latest = {
         "format_version": 1,
         "version": version,
         "notes": notes,
-        "pub_date": _now(),
+        "pub_date": now_iso(),
         "platforms": platforms,
     }
     write_signed(releases / "latest.json", latest, pair, f"version:{version}")

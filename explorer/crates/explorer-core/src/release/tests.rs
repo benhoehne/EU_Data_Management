@@ -111,6 +111,7 @@ fn installer_names_with_paths_are_refused() {
         file: "..\\..\\evil.exe".into(),
         sha256: "0".repeat(64),
         size: 1,
+        source: String::new(),
     };
     let result = stage_installer(tmp.path(), &offer, &tmp.path().join("s"));
     assert!(matches!(result, Err(Error::UnsafeName(_))));

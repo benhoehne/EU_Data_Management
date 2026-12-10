@@ -3,6 +3,8 @@
 use std::path::PathBuf;
 use std::sync::Mutex;
 
+use explorer_core::github::GithubChannel;
+use explorer_core::http::HttpClient;
 use explorer_core::settings::Settings;
 use explorer_core::signing::parse_public_key;
 use minisign_verify::PublicKey;
@@ -19,21 +21,38 @@ pub struct AppState {
     pub cache_dir: PathBuf,
     pub update_dir: PathBuf,
     pub settings: Mutex<Settings>,
+    pub http: HttpClient,
+    pub github: GithubChannel,
 }
 
 impl AppState {
-    pub fn new(config_dir: PathBuf, cache_dir: PathBuf) -> Result<Self, String> {
+    /// `version` is the app version as the bundle sees it: Tauri's `package_info().version`,
+    /// which follows `tauri.conf.json` (the CI release build overrides that file). It must not
+    /// be `CARGO_PKG_VERSION`: that stays at the Cargo.toml value, so a build released as
+    /// 0.0.2 would still call itself 0.0.1 and keep offering itself as an update.
+    pub fn new(config_dir: PathBuf, cache_dir: PathBuf, version: Version) -> Result<Self, String> {
         let public_key = parse_public_key(PUBLIC_KEY).map_err(|e| e.to_string())?;
-        let version = Version::parse(env!("CARGO_PKG_VERSION")).map_err(|e| e.to_string())?;
         let settings = Settings::load(&config_dir);
+        let http =
+            HttpClient::new(&format!("EU-Data-Explorer/{version}")).map_err(|e| e.to_string())?;
         Ok(Self {
             public_key,
-            version,
             update_dir: cache_dir.join("updates"),
             config_dir,
             cache_dir,
             settings: Mutex::new(settings),
+            http,
+            github: GithubChannel::official(),
+            version,
         })
+    }
+
+    pub fn shared_root(&self) -> Option<PathBuf> {
+        self.settings
+            .lock()
+            .expect("settings lock")
+            .shared_root
+            .clone()
     }
 
     pub fn os_user() -> Option<String> {

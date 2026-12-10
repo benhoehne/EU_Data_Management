@@ -101,7 +101,7 @@ EU Portal ──fetch (manual, weekly)──► master.sqlite3 ··► Microsoft
         ├── manifest.json (+ .minisig)   ← written LAST
         ├── snapshots/explorer-<seq>.sqlite3   (immutable, last 5 kept)
         ├── inbox/<user>/<changeset-id>.json   ← the only place the app writes
-        ├── releases/latest.json (+ signed installers)
+        ├── releases/latest.json (+ signed installers)   ← fallback channel; primary = GitHub Releases
         └── docs/
                                           ▲     │
                         write changeset   │     │ copy snapshot to local cache, verify, open read-only
@@ -152,7 +152,7 @@ progress.md   stays at the root
 | D4 | Look on Windows | proposed | Apple design language inside the window; native window chrome, menus and shortcuts per OS |
 | D5 | Windows package | **decided** | NSIS `-setup.exe`, `installMode: currentUser`, no admin; no MSI |
 | D6 | WebView2 | **decided** | `embedBootstrapper` (internet available on company devices) |
-| D7 | App updates | **decided** | Via `releases/` in the shared folder, signed with a minisign key |
+| D7 | App updates and first install | **decided, revised 2026-12-10** | **Public GitHub Releases are the primary channel** for the first install (users download the setup from the repository's Releases page) and for in-app updates (the app checks on start and offers to install). Each release carries the installer, `latest.json` and `latest.json.minisig`; the app trusts only a `latest.json` signed with the operator's minisign key (kept on the operator's machine, never on GitHub or in CI) and an installer that matches the SHA-256 and size in it - so GitHub itself is not trusted. The app reads plain release-download URLs, not `api.github.com` (rate limit per IP address, which one university proxy would exhaust). **Fallback:** `releases/` in the shared folder, used only when GitHub is *unreachable* (offline, proxy, rate limit, outage); a verification failure is never papered over by the other channel. Installers are published under safe ASCII names (`EU-Data-Explorer_<version>_x64-setup.exe`), because GitHub rewrites special characters in asset names |
 | D8 | Code signing | **decided** | None available. Must work unsigned → verified in prototype P0 (G-P0) |
 | D9 | Sync cadence | **decided** | Everything is triggered **manually** by the operator: `cycle --fetch` about weekly (portal login needed anyway), `cycle` (ingest + publish, no login) whenever edits should become visible. No scheduled task for now; can be added later without design change |
 | D10 | Shared folder access | **decided** | Teams/OneDrive library linked into the local file system; root configured once per machine (app + `portal-sync`). Operator root: a Teams library folder below the user's profile (154 characters; the real name and path stay in the local config, never in Git). The app works in the sub-folder `EU-Data-Explorer/`. No per-folder permissions (would need the site owner) → integrity via signatures (§2). **Fallback** if path length or permissions become a problem: a short folder in the operator's own OneDrive (e.g. `…\OneDrive - Universität Heidelberg\Shares\EU_Data`, 63 characters), shared with the users as a shortcut; see D16 |
@@ -246,7 +246,9 @@ Each test with a **standard user without admin rights** on a **managed** device:
 | Gatekeeper: "Open Anyway" path (System Settings › Privacy & Security) | – | – | ☐ |
 | Shared folder path configurable, manifest + snapshot read | ☐ | ☐ | ☐ |
 | Changeset arrives on the operator laptop via OneDrive | ☐ | ☐ | ☐ |
-| Update 0.0.1 → 0.0.2 from `releases/` without admin | ☐ | ☐ | ☐ |
+| Update 0.0.1 → 0.0.2 from **GitHub Releases** with the in-app button, without admin | ☐ | ☐ | ☐ |
+| Update falls back to the shared-folder `releases/` when GitHub is unreachable (e.g. offline / proxy) | ☐ | ☐ | ☐ |
+| First install: download the setup from the GitHub Releases page in the browser | ☐ | ☐ | ☐ |
 | Update while OneDrive file is "online-only" (Files On-Demand) | ☐ | ☐ | ☐ |
 | Path length: open the app's exported/staged files and the `inbox/` file from the **real** root (Explorer, Excel, OneDrive client, no errors) | ☐ | ☐ | ☐ |
 
@@ -716,10 +718,14 @@ rehearsal succeeds. Afterwards: 🛑 G2 (matching sign-off) with real PI data.
 for the former); settings `~/Library/Application Support/`; ad-hoc signed; the user guide
 documents the one-time "Open Anyway" path verified in P0.
 
-**Updates (D7):** operator runs `portal-sync release`; the app checks `releases/latest.json`
-on start and daily, verifies the minisign signature and SHA-256, installs silently on user
-confirmation (Windows: per-user NSIS `/S`; macOS: replace the bundle), keeps settings, cache
-and the pending queue.
+**Updates (D7, revised 2026-12-10):** the operator signs on their machine with
+`python scripts/make_release.py` (later `portal-sync release`), then attaches installer,
+`latest.json` and `latest.json.minisig` to a GitHub Release (tag `v<version>`, not a draft or
+pre-release). The app checks the latest GitHub release on start and daily, verifies the minisign
+signature and SHA-256, and installs on user confirmation (Windows: per-user NSIS
+`/S /UPDATE /R`; macOS: replace the bundle), keeping settings, cache and the pending queue. If
+GitHub is unreachable it falls back to `releases/` in the shared folder (same signed format).
+First installs: users download the setup from the Releases page.
 
 **CI checks:** `installMode = currentUser`; setup requests `asInvoker`; standard-user silent
 install/update/uninstall with before/after diff of `Program Files`, `HKLM`, the user profile;

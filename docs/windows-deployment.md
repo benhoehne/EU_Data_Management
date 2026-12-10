@@ -13,32 +13,51 @@ investment (plan §5):
 2. read `manifest.json`, **verify its minisign signature**, copy the snapshot into a local
    cache, **verify SHA-256 and size**, open the local copy read-only, show the record counts,
 3. write one test changeset to `inbox/<user>/` (temp file + rename),
-4. update from `releases/latest.json` (signed, SHA-256 per installer), silent per-user.
+4. update from the **public GitHub Releases** (signed `latest.json`, SHA-256 per installer),
+   silent per-user, with the shared-folder `releases/` as fallback when GitHub is unreachable.
 
 The app is **unsigned** (decision D8). The installer is a per-user NSIS setup
 (`installMode: currentUser`, runs as the invoking user, no UAC prompt) and embeds the WebView2
 bootstrapper (decision D6). Nothing is written to `Program Files` or `HKLM`.
 
-## 2. Preparing a test run
+## 2. Releasing a version (operator routine)
 
-On the operator laptop (needs `sync/` set up, see `sync/README.md`):
+The app updates itself from the **public GitHub Releases** of this repository, and first
+installs come from the same page. **You sign; GitHub only stores files.** The private key stays
+on your machine (`sync/runtime/keys/minisign.key`, see `docs/local-files.md`).
 
-```powershell
-cd sync
-# 1. once: creates the signing key in sync/runtime/keys/ (git-ignored) and prints the public key
-python scripts\p0_publish_fixture.py "<shared folder root>" --seq 1
-# 2. the public key printed there must equal explorer/src-tauri/pubkey/minisign.pub
-#    (the app refuses everything signed with any other key)
-```
+1. **Build the installer** with the GitHub Actions workflow *explorer* (Actions › explorer › Run
+   workflow, enter the version, e.g. `0.0.2`). Download the artifact and unzip it with
+   Explorer's *Extract all* (the file is named `EU-Data-Explorer_<version>_x64-setup.exe`).
+2. **Sign:**
 
-Build the installers with the GitHub Actions workflow **explorer** (Actions › explorer › Run
-workflow, version `0.0.1`; run it again with `0.0.2` for the update test) and download the
-artifacts. Then publish the update:
+   ```powershell
+   cd sync
+   python scripts\make_release.py --version 0.0.2 `
+     --windows "<path>\EU-Data-Explorer_0.0.2_x64-setup.exe" --notes "what changed"
+   ```
 
-```powershell
-python scripts\p0_publish_fixture.py "<shared folder root>" --seq 2 `
-  --release 0.0.2 --windows "<path>\EU Data Explorer_0.0.2_x64-setup.exe"
-```
+   This writes `sync\runtime\release-0.0.2\` with the installer (safe ASCII name), `latest.json`
+   and `latest.json.minisig`, and checks its own signature before it finishes.
+3. **Publish:** GitHub › Releases › *Draft a new release*, tag `v0.0.2` (must equal the version),
+   attach **all three files**, tick *Set as the latest release*, leave *pre-release* and *draft*
+   off, publish. A draft or pre-release is invisible to the app.
+4. **Check:** a running older app shows the update on the next start (or press *Check for
+   update*); the first install is the installer from the Releases page.
+
+The public key embedded in the app (`explorer/src-tauri/pubkey/minisign.pub`) must be the one
+that matches `runtime/keys/minisign.key`; the app refuses everything signed with another key.
+
+**Fallback channel (shared folder):** if users cannot reach GitHub (offline, proxy), the same
+files can be placed in `<shared folder root>\EU-Data-Explorer\releases\` with
+`python scripts\p0_publish_fixture.py "<shared folder root>" --seq <n> --release <version> --windows "<setup>"`.
+The app uses it only when GitHub is unreachable.
+
+### Testing an update before the first real release
+
+The version of the app must be *lower* than the release you publish. Install 0.0.1 from an
+earlier artifact, publish 0.0.2 as above (use a test tag such as `v0.0.2` and delete it after the
+test; the app only looks at the latest non-draft, non-pre-release), then start the app.
 
 **Never overwrite or lose `sync/runtime/keys/minisign.key`.** If it is lost, every installed app
 must be reinstalled once (the embedded public key no longer matches anything the operator can
@@ -51,7 +70,7 @@ the build that embeds it.
 
 | OS | Steps | Notes |
 |---|---|---|
-| Windows 10/11 | double-click `…-setup.exe` → (SmartScreen: *More info* → *Run anyway* if shown) → finish | per-user, no admin prompt expected |
+| Windows 11 | download `EU-Data-Explorer_<version>_x64-setup.exe` from the **GitHub Releases page** → double-click → SmartScreen "Windows protected your PC": *Weitere Informationen* → *Trotzdem ausführen* (English: *More info* → *Run anyway*) → finish. Verified 2026-12-10: the warning can be bypassed and the install runs through | per-user, no admin prompt; the warning appears for every new version (new file hash) |
 | macOS | open the `.dmg`, drag the app to `~/Applications` → first start: right-click › *Open*, or *System Settings › Privacy & Security › Open Anyway* | ad-hoc signed only |
 
 ## 4. Pilot matrix (P0.3) – to be filled in on managed devices

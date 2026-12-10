@@ -11,6 +11,7 @@ excluded by `.gitignore`. Moving it between development machines is a manual ste
 | `sync/runtime/backup/` | Database backups | Yes (business data) | Optional: copy to a safe location for disaster recovery |
 | `sync/runtime/browser_profile/` | Persistent portal login session | **Yes** (live session) | **Never copy.** Log in again on each machine (`portal-sync auth login`) |
 | `sync/runtime/export/`, `sync/runtime/discovery/`, `sync/runtime/reports/` | Generated Excel/CSV, recordings, run reports | Yes (real data) | No, regenerate |
+| `sync/runtime/release-<version>/` | Output of `make_release.py`: installer copy, `latest.json`, `latest.json.minisig`, ready to attach to a GitHub Release | No (all of it becomes public) | No, regenerate; delete after publishing |
 | `.venv/`, `explorer/target/`, `~/.cargo`, `~/.rustup` | Python environment, Rust build output, toolchain | No | No, rebuild: see `sync/README.md`; Rust via `rustup` (per-user) |
 | `%APPDATA%\de.eudatamanagement.explorer\settings.json` (Windows), `~/Library/Application Support/…` (macOS) | The Explorer app's per-user settings (shared-folder root, user name) | No | No, set once in the app on each machine |
 | Shared-folder root path | Differs per machine (each user's OneDrive path) | Path may name internal sites | No, set once per machine (app and `portal-sync`) |
@@ -26,8 +27,13 @@ excluded by `.gitignore`. Moving it between development machines is a manual ste
 
 ## GitHub
 
-No secret is needed in GitHub today: CI neither signs nor publishes. If release signing ever
-moves into CI, the private key goes into a GitHub *Actions secret*, never into the repository.
+No secret is needed in GitHub today: CI builds the installer but neither signs nor publishes.
+The operator signs each release on their own machine (`sync/scripts/make_release.py`) and
+attaches the files to a GitHub Release by hand, so a compromised GitHub account or workflow
+cannot produce an update the apps accept: they trust only a `latest.json` signed with the key
+that never leaves the operator machine. If release signing ever moves into CI, the private key
+goes into a GitHub *Actions secret*, never into the repository, and that trade-off must be
+decided explicitly (it makes the GitHub account part of the trusted base).
 
 ## What stays in Git although it looks sensitive
 

@@ -104,17 +104,28 @@ $("write").addEventListener("click", async () => {
   }
 });
 
-$("check").addEventListener("click", async () => {
+const SOURCE_NAMES = { github: "GitHub Releases", "shared-folder": "the shared folder" };
+
+async function checkForUpdate() {
   $("install").hidden = true;
+  say("update-status", "Info", "checking for updates…");
   try {
-    offer = await invoke("check_update");
+    const result = await invoke("check_update");
+    offer = result.offer;
     if (!offer) return say("update-status", "OK", "you are up to date.");
-    say("update-status", "OK", `version ${offer.version} is available (signature verified).`);
+    const from = SOURCE_NAMES[offer.source] || offer.source;
+    let text = `version ${offer.version} is available from ${from} (signature verified).`;
+    if (result.github_unreachable) {
+      text += ` GitHub could not be reached, so the shared folder was used (${result.github_unreachable}).`;
+    }
+    say("update-status", result.github_unreachable ? "Warning" : "OK", text);
     $("install").hidden = false;
   } catch (e) {
     say("update-status", "Error", String(e));
   }
-});
+}
+
+$("check").addEventListener("click", checkForUpdate);
 
 $("install").addEventListener("click", async () => {
   try {
@@ -129,4 +140,6 @@ $("install").addEventListener("click", async () => {
   const s = await invoke("get_settings");
   showSettings(s);
   if (s.shared_root) await describeFolder(s.shared_root);
+  // Updates come from GitHub Releases, so check on every start (does not need the shared folder).
+  checkForUpdate();
 })();

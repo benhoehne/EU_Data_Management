@@ -633,6 +633,38 @@ Run against a temporary config/database in `/tmp` (not committed):
   real operator-shaped path in Explorer/Excel/OneDrive. Smart App Control: n/a for the fleet.
 - macOS: this evening.
 
+**Update channel moved to public GitHub Releases (owner decision 2026-12-10, plan D7 revised):**
+
+- First install: users download the setup from the repository's Releases page. In-app update:
+  the app checks on start (and on the *Check for update* button) and installs on confirmation.
+  The shared-folder `releases/` stays as a **fallback used only when GitHub is unreachable**
+  (offline, proxy, rate limit, outage); a verification failure is never hidden by the other
+  channel (tested).
+- **Trust model unchanged:** the app trusts only a `latest.json` signed with the operator's
+  minisign key plus an installer matching the SHA-256 and size inside it. GitHub (and the account
+  behind it) is *not* trusted; the private key stays on the operator machine, never in CI.
+- Built and tested (all local, `cargo test --workspace`: 49 tests, `clippy -D warnings`, fmt
+  clean): `http.rs` (https-only, redirect check, size caps, OS certificate store + system proxy),
+  `github.rs` (plain release-download URLs, **not** `api.github.com`, whose per-IP rate limit
+  one university proxy would exhaust), `updater.rs` (channel order, never re-trusts the webview),
+  async Tauri commands on a worker thread, check on start in the UI.
+  New tests include a local HTTP server imitating GitHub: forged list, swapped installer,
+  oversized response, redirect to `http://`, 403/429/503 → fallback, bad signature → no fallback.
+- Python: `make_release.py` + `publishing/release.py` (renames the installer to a safe ASCII
+  name, writes and **self-verifies** the signed `latest.json`); `files.py` holds shared helpers.
+  Cross-language test: the Rust app accepts exactly what `make_release.py` writes
+  (`tests/python_release.rs`). CI names artifacts `EU-Data-Explorer_<version>_x64-setup.exe`.
+- **Bug found and fixed on the way:** the app took its own version from `CARGO_PKG_VERSION`,
+  which CI's `--config` version override does not change - a build released as 0.0.2 would have
+  called itself 0.0.1 and offered itself as an update forever. It now uses Tauri's
+  `package_info().version`.
+- Not yet verified end to end: the real GitHub path. It needs a published release signed with
+  the key that matches the embedded public key (steps in `docs/windows-deployment.md` §2). The
+  app currently gets "no release yet" (404) and reports "up to date".
+- Before the first release to real users: generate the **production** signing key and embed its
+  public key. Apps built with the P0 test key can only be updated by releases signed with that
+  same key, so anything installed from it must be reinstalled once when the key changes.
+
 **Open / your call:**
 
 - 🛑 **P0.3 pilot matrix** (`docs/windows-deployment.md` §4) and gateway **G-P0**.

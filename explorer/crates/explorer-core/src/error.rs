@@ -63,12 +63,35 @@ pub enum Error {
     SnapshotNotSynced(String),
     #[error("unsafe file name: {0:?}")]
     UnsafeName(String),
+    /// The server could not be reached (DNS, connection, TLS, proxy, timeout).
+    #[error("network error: {0}")]
+    Network(String),
+    /// The server answered, but not with success.
+    #[error("{what}: server answered HTTP {status}")]
+    HttpStatus { what: String, status: u16 },
+    #[error("{what} is larger than the allowed {limit} bytes")]
+    TooLarge { what: String, limit: u64 },
+    #[error("refusing to use the URL {url}: {reason}")]
+    UnsafeUrl { url: String, reason: String },
     #[error("database error: {0}")]
     Sqlite(#[from] rusqlite::Error),
     #[error("invalid version: {0}")]
     Version(#[from] semver::Error),
     #[error("{0}")]
     Other(String),
+}
+
+impl Error {
+    /// True when the source was merely not reachable right now (no connection, proxy needs a
+    /// login, rate limit, server outage). Such errors may fall back to another update source;
+    /// verification errors (signature, checksum) never do.
+    pub fn is_unreachable(&self) -> bool {
+        match self {
+            Error::Network(_) => true,
+            Error::HttpStatus { status, .. } => matches!(*status, 403 | 407 | 429 | 500..=599),
+            _ => false,
+        }
+    }
 }
 
 /// Attach a human readable context to an `io::Result`.

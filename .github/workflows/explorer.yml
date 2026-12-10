@@ -8,17 +8,19 @@ on:
       - "explorer/**"
       - "sync/src/portal_sync/publishing/**"
       - "sync/scripts/p0_publish_fixture.py"
+      - "sync/scripts/make_release.py"
       - ".github/workflows/explorer.yml"
   pull_request:
     paths:
       - "explorer/**"
       - "sync/src/portal_sync/publishing/**"
       - "sync/scripts/p0_publish_fixture.py"
+      - "sync/scripts/make_release.py"
       - ".github/workflows/explorer.yml"
   workflow_dispatch:
     inputs:
       version:
-        description: "App version to build (run 0.0.1 first, then 0.0.2 for the update test)"
+        description: "App version to build, e.g. 0.0.2 (a version above the installed one, to test updates)"
         default: "0.0.1"
         required: false
 
@@ -119,11 +121,25 @@ jobs:
         run: |
           $setup = Get-ChildItem explorer/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
           ./explorer/scripts/check_installer.ps1 -Setup $setup.FullName
+      - name: Name the files for the release (safe ASCII names, see docs/windows-deployment.md)
+        shell: bash
+        env:
+          APP_VERSION: ${{ inputs.version || '0.0.1' }}
+        run: |
+          mkdir -p release
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cp explorer/target/release/bundle/nsis/*-setup.exe \
+               "release/EU-Data-Explorer_${APP_VERSION}_x64-setup.exe"
+          else
+            # the .app is a directory: ship it as a tarball (the update unpacks it)
+            tar -czf "release/EU-Data-Explorer_${APP_VERSION}_universal.app.tar.gz" \
+              -C explorer/target/universal-apple-darwin/release/bundle/macos .
+            cp explorer/target/universal-apple-darwin/release/bundle/dmg/*.dmg \
+               "release/EU-Data-Explorer_${APP_VERSION}_universal.dmg"
+          fi
+          ls -l release
       - uses: actions/upload-artifact@v4
         with:
           name: eu-data-explorer-${{ runner.os }}-${{ inputs.version || '0.0.1' }}
           if-no-files-found: error
-          path: |
-            explorer/target/release/bundle/nsis/*-setup.exe
-            explorer/target/universal-apple-darwin/release/bundle/dmg/*.dmg
-            explorer/target/universal-apple-darwin/release/bundle/macos/*.app
+          path: release/*

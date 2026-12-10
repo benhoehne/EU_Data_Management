@@ -8,11 +8,14 @@ pub mod changeset;
 pub mod db;
 pub mod error;
 pub mod fsutil;
+pub mod github;
+pub mod http;
 pub mod manifest;
 pub mod release;
 pub mod settings;
 pub mod signing;
 pub mod snapshot;
+pub mod updater;
 
 #[cfg(any(test, feature = "testkit"))]
 pub mod testkit;
