@@ -59,12 +59,16 @@ the build that embeds it.
 Each test with a **standard user without admin rights** on a **managed** device. Record the
 result and attach a screenshot of every warning dialog.
 
+The **Win 10 column is out of scope** (no Win 10 device left, Win 10 is out of support; decided
+2026-12-10) - leave it blank. Only the "WebView2 installed per user if missing" row was specific
+to it; Win 11 always has WebView2, so that setting is insurance that cannot be exercised.
+
 | Check | Win 11 | Win 10 | macOS |
 |---|---|---|---|
 | Install without admin prompt | ☐ | ☐ | ☐ (drag to `~/Applications`) |
 | SmartScreen when the setup is started **from the OneDrive folder** | ☐ | ☐ | – |
 | SmartScreen when the setup is **downloaded via browser** | ☐ | ☐ | – |
-| Smart App Control (may block unsigned apps entirely) | ☐ | – | – |
+| Smart App Control (may block unsigned apps entirely). Record the state first: `(Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy').VerifiedAndReputablePolicyState` (0 off, 1 on, 2 evaluation) | **Off (0)** on the dev machine (Win 11 24H2, build 26100); owner states all devices here are the same (fleet default). Cannot block on our fleet → **not applicable, not a "pass"**; residual risk: private / freshly reset Windows 11 devices (see G-P0 note) | – | – |
 | AppLocker/WDAC: app starts from `%LOCALAPPDATA%` | ☐ | ☐ | – |
 | Defender: no detection of setup or app | ☐ | ☐ | – |
 | WebView2 installed per user if missing | – | ☐ | – |
@@ -74,9 +78,16 @@ result and attach a screenshot of every warning dialog.
 | Changeset arrives on the operator laptop via OneDrive | ☐ | ☐ | ☐ |
 | Update 0.0.1 → 0.0.2 from `releases/` without admin | ☐ | ☐ | ☐ |
 | Update while the OneDrive file is "online-only" (Files On-Demand) | ☐ | ☐ | ☐ |
+| Path length: open exported/staged files and the `inbox/` file from the **real** root (Explorer, Excel, OneDrive client, no errors). If this fails → use the short-root fallback (§6) | ☐ | – | ☐ |
 | macOS: record the actual library path pattern (`~/Library/CloudStorage/OneDrive-…`) | – | – | ☐ |
 
 ### G-P0 decision
+
+**Smart App Control:** Off on every device of our fleet (owner statement, 2026-12-10), so it
+does not block the pilot. Residual risk: a user on a private or freshly reset Windows 11 device
+with SAC On gets a hard block without "Run anyway". Handling: the user guide tells such users to
+use a managed device; if that happens often, take the signing fallback (Azure Trusted Signing).
+It is a documented limitation of the unsigned distribution, not a gateway criterion.
 
 - **Go:** all checks pass, or only a one-time *More info → Run anyway* / *Open Anyway* is needed.
 - **No-go fallbacks (in order of effort):** IT allow rule by hash or path → Azure Trusted Signing
@@ -94,3 +105,17 @@ result and attach a screenshot of every warning dialog.
 | Python publisher ⇄ Rust verifier ⇄ reference `minisign` CLI agree | `sync/tests/test_minisign.py`, `explorer-core/tests/python_publisher.rs` |
 | The app writes only below `inbox/<user>/` | `explorer-core/tests/shared_folder.rs` |
 | Unicode path with spaces, > 260 characters | `explorer-core/tests/shared_folder.rs`, `sync/tests/test_publishing_fixture.py` |
+
+## 6. Fallback: short shared root
+
+Measured with the real operator root (154 characters): snapshot file 205, installer 217, a
+changeset with a 40-character user name 260 characters. If the path-length row in §4 fails:
+
+1. In the operator's own OneDrive create a short folder, e.g. `…\OneDrive - Universität
+   Heidelberg\Shares\EU_Data` (63 characters), and move the `EU-Data-Explorer` folder into it.
+2. Share it with the users; each user adds it as a shortcut to their OneDrive.
+3. Every machine (operator `portal-sync` config and each app's *Choose folder…*) points to the
+   new root. No code change, no re-installation.
+4. Take the owner's / IT's view first: the folder belongs to one person's account. Optionally set
+   `snapshots/` and `releases/` read-only for users and only `inbox/` writable; the signatures
+   stay as the second line of defence.

@@ -440,7 +440,7 @@ Run against a temporary config/database in `/tmp` (not committed):
 | 0.2 Repo split + CI | ✅ 2026-12-10 (CI not yet run on GitHub) | See "Step 0.2 result" below; G0 needs the first green CI run |
 | P0.1 Prototype app + Python publisher | ✅ 2026-12-10 (built and tested locally; CI not yet run) | See "Step P0.1 result" below |
 | P0.2 Automated checks | ✅ written, CI not yet run | static gate + installer check; unit tests green locally |
-| P0.3 Pilot device matrix | 🛑 **open – needs you** | `docs/windows-deployment.md` §4; then gateway G-P0 |
+| P0.3 Pilot device matrix | 🛑 **open – owner filling in** (Win 11 first, macOS in the evening) | `docs/windows-deployment.md` §4; then gateway G-P0. **Win 10 out of scope** (no device left, out of support) – decided 2026-12-10 |
 | A1 Identity measurement | ⬜ | needs `retain_raw_exports = true` + weekly fetches |
 | A2–A8, B0–B8 | ⬜ | see plan |
 | Phase C (Microsoft Lists) | ⏸ deferred | decided last (C0), may be dropped |
@@ -570,6 +570,27 @@ Run against a temporary config/database in `/tmp` (not committed):
 5. A signed-in standard user **without** admin rights was not available; the check ran as a
    non-elevated user, which is what matters for UAC, but group policy on managed devices can
    still differ.
+
+**Decisions after review (2026-12-10):**
+
+- **Path-length fallback recorded** (plan D10/D16, `windows-deployment.md` §6): measured with the
+  real root (154 characters) snapshot 205, installer 217, worst-case changeset 260 characters -
+  at, not over, the classic limit. If Explorer/Excel/OneDrive trip over it in the pilot, move the
+  shared folder to a short root in the operator's own OneDrive (63 characters), shared as a
+  shortcut; no code change (root is a per-machine setting). Trade-offs written down: the folder
+  belongs to one account (needs owner/IT blessing), per-user paths differ (fine), per-folder
+  permissions become possible (`inbox/` writable, `snapshots/` + `releases/` read-only).
+  New P0.3 row: open files from the real root in Explorer/Excel/OneDrive.
+- **Smart App Control is Off (`0`) on the dev machine** (Win 11 24H2, build 26100), so it cannot
+  block here. Owner: all devices of the fleet are the same (fleet default). Decision: the SAC row
+  is **not applicable for our fleet** (recorded as "not testable", never as "passed"). Residual
+  risk = users on private / freshly reset Windows 11 devices with SAC On (hard block, no
+  "Run anyway"); documented as a limitation in G-P0 and the user guide, with Azure Trusted
+  Signing as the fallback if it turns out to matter. Not a gateway criterion.
+- **Win 10 out of scope** for G-P0 (no device, out of support). Only the "WebView2 installed per
+  user if missing" check was specific to it; `embedBootstrapper` stays as insurance, untested.
+- The full local path was removed from the plan (rule 2: no personal paths in Git); it stays in
+  the local config only.
 
 **Open / your call:**
 

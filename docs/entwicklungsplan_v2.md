@@ -155,10 +155,10 @@ progress.md   stays at the root
 | D7 | App updates | **decided** | Via `releases/` in the shared folder, signed with a minisign key |
 | D8 | Code signing | **decided** | None available. Must work unsigned → verified in prototype P0 (G-P0) |
 | D9 | Sync cadence | **decided** | Everything is triggered **manually** by the operator: `cycle --fetch` about weekly (portal login needed anyway), `cycle` (ingest + publish, no login) whenever edits should become visible. No scheduled task for now; can be added later without design change |
-| D10 | Shared folder access | **decided** | Teams/OneDrive library linked into the local file system; root configured once per machine (app + `portal-sync`). Operator root: `C:\Users\<user>\Universität Heidelberg\Team Library - General\02-External\6-2-Sharing Area\04-Advice\06-Funding\01-Coordination_Portal_Example` (local config only, never in Git). The app works in the sub-folder `EU-Data-Explorer/`. No per-folder permissions (would need the site owner) → integrity via signatures (§2) |
+| D10 | Shared folder access | **decided** | Teams/OneDrive library linked into the local file system; root configured once per machine (app + `portal-sync`). Operator root: the Teams library `Team Library - General\02-External\…\01-Coordination_Portal_Example` below the user's profile (154 characters; the full path stays in the local config, never in Git). The app works in the sub-folder `EU-Data-Explorer/`. No per-folder permissions (would need the site owner) → integrity via signatures (§2). **Fallback** if path length or permissions become a problem: a short folder in the operator's own OneDrive (e.g. `…\OneDrive - Universität Heidelberg\Shares\EU_Data`, 63 characters), shared with the users as a shortcut; see D16 |
 | D11 | Matching approach | **decided (rules), threshold open** | Users enter match-key fields (first: **PI**) in the app; the sync proposes duplicate/continuation candidates from them; **any user** decides in the app (decision = changeset); operator ingest applies. Thresholds fixed at G2 from real suggestions |
 | D15 | Corporate design | **decided** | Universität Heidelberg colours as brand/accent tokens on top of the apple-design semantic tokens (B0); exact values verified from the official CD manual or site CSS |
-| D16 | Path robustness | **decided** | All shared-folder paths handled as Unicode (`ä` in "Universität"), with spaces, long-path aware on Windows (`\\?\` prefix or manifest-enabled long paths); file names written by tools stay short ASCII |
+| D16 | Path robustness | **decided** | All shared-folder paths handled as Unicode (`ä` in "Universität"), with spaces, long-path aware on Windows (`\\?\` prefix or manifest-enabled long paths); file names written by tools stay short ASCII. **Measured (P0):** with the real operator root (154 characters) the longest app-written files are 205 (snapshot), 217 (installer) and at most 260 (changeset with a 40-character user name) characters - at the limit, not over it; the app and the Python publisher cope with longer paths anyway, SQLite only ever opens the local cache copy. **Fallback (decided 2026-12-10):** if Explorer, Excel or the OneDrive client trip over long paths in the pilot, move the shared folder to a short root in the operator's own OneDrive (63 characters, e.g. `…\OneDrive - Universität Heidelberg\Shares\EU_Data`) and share it as a shortcut. No code change: the root is a per-machine setting. Things to weigh before switching: the folder belongs to one person's account (leaving or role change = data goes with it → needs the owner's / IT's blessing), every user's path differs (fine, it is configured per machine), and per-folder permissions become possible (`snapshots/` and `releases/` read-only, only `inbox/` writable; signatures stay as the second check) |
 | D17 | Microsoft Lists | **deferred** | Moved to Phase C, done last and only if still needed; nothing in A/B depends on it |
 | D12 | CSV dialect | proposed | UTF-8 with BOM, separator configurable, default `;` |
 | D13 | Who may create new fields | proposed | Everyone may create; field definitions become active on ingest; operator can archive. Optional admin list in the manifest. Field type `match_key` reserved for fields used by matching (PI is the first, predefined by the operator) |
@@ -248,6 +248,13 @@ Each test with a **standard user without admin rights** on a **managed** device:
 | Changeset arrives on the operator laptop via OneDrive | ☐ | ☐ | ☐ |
 | Update 0.0.1 → 0.0.2 from `releases/` without admin | ☐ | ☐ | ☐ |
 | Update while OneDrive file is "online-only" (Files On-Demand) | ☐ | ☐ | ☐ |
+| Path length: open the app's exported/staged files and the `inbox/` file from the **real** root (Explorer, Excel, OneDrive client, no errors) | ☐ | ☐ | ☐ |
+
+**Win 10 (decided 2026-12-10):** no Win 10 device is left and Win 10 is out of support, so the
+Win 10 column is **out of scope** for G-P0. The only check that was Win 10-specific is "WebView2
+installed per user if missing": Win 11 always ships WebView2, so the `embedBootstrapper` setting
+stays as cheap insurance but cannot be exercised on any device we have. If a user turns up on
+an old Windows without WebView2, treat it as a bug report, not as a gateway criterion.
 
 Record results (with screenshots of any warning dialogs) in `docs/windows-deployment.md`.
 
@@ -767,7 +774,7 @@ release published via `releases/`.
 
 | # | Question | Needed by |
 |---|---|---|
-| 1 | Pilot devices available (confirmed); prepare standard (non-admin) accounts on Win 11, Win 10 (if any) and macOS | P0.3 |
+| 1 | Pilot devices available (confirmed): Win 11 and macOS; Win 10 no longer exists (out of scope, see P0.3). Prepare standard (non-admin) accounts | P0.3 |
 | 2 | ✅ Shared folder root known (D10). Open: record the macOS path pattern of the same library during P0.3 | P0.3 |
 | 3 | ✅ Heidelberg colours (D15). Open: confirm values (esp. sand hex) in the official CD manual; permission to use the seal/logo in the app icon | G-D1 |
 | 4 | ✅ Manual triggers only (D9) | – |
