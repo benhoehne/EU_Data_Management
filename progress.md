@@ -606,7 +606,17 @@ Run against a temporary config/database in `/tmp` (not committed):
   account name in the plan (D10) and a Rust test, internal intranet / library / folder names in
   the plan and two path-length tests, and a stray `.DS_Store` (6 KB, shows a folder called
   "build"). Current files are sanitised (synthetic values), tests green (Rust 34, Python
-  subset); history rewrite: see "History rewrite" below.
+  subset).
+- **History rewrite done and force-pushed (2026-12-10, owner approved):** all 11 public commits
+  were rewritten with `git filter-repo` (sensitive strings replaced, `.DS_Store` removed from
+  every commit); tip is now `03391d2`. Verified on a **fresh clone of the public repo**: the
+  organisation ID, the account name and the intranet / library names occur in **0 of 11**
+  commits. Consequences: all commit hashes changed (any other clone must be re-cloned or
+  `git fetch && git reset --hard origin/main`); old hashes may stay reachable on GitHub for a
+  while via cached views or forks (the organisation ID is an identifier, not a credential); a
+  private pre-rewrite backup bundle exists outside the repo (`~/EU_Data_Management_pre-rewrite.
+  bundle`, contains the old history - delete when no longer needed). The 42 local-only Cline
+  checkpoint commits under `refs/cline/` still hold the old values (not on GitHub).
 - `.gitignore` hardened (keys, certificates, env/token files, HAR/recordings, databases,
   spreadsheets/CSV outside fixture folders, installers, `sync/runtime/`); the public key is the
   explicit exception. See `docs/local-files.md` for what must be moved by hand between machines.
