@@ -592,6 +592,26 @@ Run against a temporary config/database in `/tmp` (not committed):
 - The full local path was removed from the plan (rule 2: no personal paths in Git); it stays in
   the local config only.
 
+**Repository audit after the repo became public (2026-12-10):**
+
+- Scope: all 52 local commits (10 are public on `origin/main`, 42 are local-only Cline
+  checkpoints under `refs/cline/`), current files and history, by pattern and by value (the
+  organisation ID from the local config, the signing key bytes, and ~10,000 record strings from
+  the live database were searched for without printing them).
+- **Never committed:** the signing key (neither the secret key bytes nor any key file), any
+  database / spreadsheet / HAR / browser profile / `runtime/` content, tokens, passwords, record
+  data (the 6 matches of database values in public text were common words such as "technology" in
+  the LICENSE and plan, and the organisation ID, below).
+- **Found and cleaned:** the organisation ID in `sync/tests/browser` (public commits), the user
+  account name in the plan (D10) and a Rust test, internal intranet / library / folder names in
+  the plan and two path-length tests, and a stray `.DS_Store` (6 KB, shows a folder called
+  "build"). Current files are sanitised (synthetic values), tests green (Rust 34, Python
+  subset); history rewrite: see "History rewrite" below.
+- `.gitignore` hardened (keys, certificates, env/token files, HAR/recordings, databases,
+  spreadsheets/CSV outside fixture folders, installers, `sync/runtime/`); the public key is the
+  explicit exception. See `docs/local-files.md` for what must be moved by hand between machines.
+- Note: the P0 signing key was never committed, so nothing needs rotating.
+
 **Open / your call:**
 
 - 🛑 **P0.3 pilot matrix** (`docs/windows-deployment.md` §4) and gateway **G-P0**.

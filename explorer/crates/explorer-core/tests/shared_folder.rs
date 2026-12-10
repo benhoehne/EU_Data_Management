@@ -10,7 +10,7 @@ use explorer_core::snapshot::{data_root, Loader, Source};
 use explorer_core::testkit::{keys, publish};
 use semver::Version;
 
-/// `<tmp>\Universität Beispiel - TEAMSITE - General\02-External\...\01-Coordination_Portal_Example`
+/// `<tmp>\Universität Beispiel Team Library - General\02-External\...\01-Coordination_Portal_Example`
 fn operator_shaped_root(base: &std::path::Path) -> PathBuf {
     let mut root = base.to_path_buf();
     for part in [
@@ -18,7 +18,7 @@ fn operator_shaped_root(base: &std::path::Path) -> PathBuf {
         "02-External",
         "6-2-Sharing Area",
         "04-Advice",
-        "06-EU",
+        "06-Funding",
         "01-Coordination_Portal_Example",
         // padding so that root + app sub-paths exceed 260 characters
         "Zusätzlicher Ordner mit langem Namen zur Prüfung der Pfadlänge Nummer 1",

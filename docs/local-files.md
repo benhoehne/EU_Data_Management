@@ -1,0 +1,39 @@
+# Machine-local files (never in Git)
+
+The repository is **public**. Everything below lives only on the machine that needs it and is
+excluded by `.gitignore`. Moving it between development machines is a manual step.
+
+| Path (relative to the repo) | What it is | Secret? | Move between machines? |
+|---|---|---|---|
+| `sync/runtime/config.toml` | Local configuration: organisation ID, portal URLs, shared-folder root, paths | Yes (organisation ID, local paths) | **Copy manually** (USB stick or password manager attachment, never e-mail/chat/Git), then adjust the paths. Or start from `sync/config.example.toml` and enter the organisation ID again |
+| `sync/runtime/keys/minisign.key` | **Private signing key**: signs the manifest and the release list | **Yes, the most critical file** | **Only the operator machine that publishes.** One backup in the password manager. Never to other dev machines, the shared folder, GitHub or chat. If it is lost, every installed app must be reinstalled once. The matching *public* key (`explorer/src-tauri/pubkey/minisign.pub`) is committed on purpose and is not secret |
+| `sync/runtime/database/portal.sqlite3` | The master database (business data) | Yes (business data) | **Do not copy for parallel use**: exactly one writer. Move it only as a deliberate migration: `portal-sync backup <file>` on the old machine, `portal-sync db restore <file>` on the new one, then stop using the old one. Keep it on a local disk, never in the synced shared folder |
+| `sync/runtime/backup/` | Database backups | Yes (business data) | Optional: copy to a safe location for disaster recovery |
+| `sync/runtime/browser_profile/` | Persistent portal login session | **Yes** (live session) | **Never copy.** Log in again on each machine (`portal-sync auth login`) |
+| `sync/runtime/export/`, `sync/runtime/discovery/`, `sync/runtime/reports/` | Generated Excel/CSV, recordings, run reports | Yes (real data) | No, regenerate |
+| `.venv/`, `explorer/target/`, `~/.cargo`, `~/.rustup` | Python environment, Rust build output, toolchain | No | No, rebuild: see `sync/README.md`; Rust via `rustup` (per-user) |
+| `%APPDATA%\de.eudatamanagement.explorer\settings.json` (Windows), `~/Library/Application Support/…` (macOS) | The Explorer app's per-user settings (shared-folder root, user name) | No | No, set once in the app on each machine |
+| Shared-folder root path | Differs per machine (each user's OneDrive path) | Path may name internal sites | No, set once per machine (app and `portal-sync`) |
+
+## Setting up another development machine
+
+1. `git clone https://github.com/benhoehne/EU_Data_Management.git`
+2. Python environment and `pip install -e "sync[dev]"` (see `sync/README.md`).
+3. Copy `sync/runtime/config.toml` (or create it from `sync/config.example.toml`).
+4. Only if this machine publishes: place the signing key in `sync/runtime/keys/`.
+5. Only if this machine fetches from the portal: `portal-sync auth login`.
+6. Rust toolchain and Node only if you work on `explorer/`.
+
+## GitHub
+
+No secret is needed in GitHub today: CI neither signs nor publishes. If release signing ever
+moves into CI, the private key goes into a GitHub *Actions secret*, never into the repository.
+
+## What stays in Git although it looks sensitive
+
+- `explorer/src-tauri/pubkey/minisign.pub`: public key, embedded in the app.
+- Test fixtures in `sync/tests/fixtures/`: synthetic data only. Real exports must never be
+  committed; `*.xlsx`, `*.csv` (outside the fixture folders), `*.sqlite*`, `*.har`, `*.key`,
+  `*.pem`, `*.env`, `browser_profile/` and `portal_flow*.json` are ignored.
+- Commit metadata (author name and e-mail) is public on GitHub; use GitHub's `noreply`
+  address if you do not want the e-mail address visible.

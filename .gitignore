@@ -197,3 +197,53 @@ config.toml
 # EU Data Explorer (Rust/Tauri)
 explorer/src-tauri/gen/
 explorer/src-tauri/app-icon.png.bak
+
+# --- secrets and private material: never commit (added by the 2026-12-10 audit) ---
+# signing keys (the PUBLIC key explorer/src-tauri/pubkey/minisign.pub is the one exception)
+*.key
+*.minisig.key
+minisign.key
+!explorer/src-tauri/pubkey/minisign.pub
+*.pem
+*.pfx
+*.p12
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+# environment / credentials / tokens
+.env
+.env.*
+*.token
+credentials*.json
+secrets*.json
+*.secret
+# browser sessions and recordings that can hold tokens
+browser_profile/
+*.har
+portal_flow*.json
+# local databases, exports, backups (real data)
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+*.xlsx
+*.xls
+*.csv
+backup/
+# local operator configuration and keys
+sync/runtime/
+sync/config.toml
+sync/*.local.toml
+# installers and release artefacts
+*-setup.exe
+*.dmg
+*.msi
+# editor / OS leftovers
+.DS_Store
+Thumbs.db
+# agent checkpoints and scratch
+.cline/
+# synthetic CSV fixtures for tests are fine (real exports are not)
+!sync/tests/fixtures/*.csv
+!contracts/fixtures/*.csv
