@@ -1,0 +1,25 @@
+[package]
+name = "eu-data-explorer"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[lib]
+name = "eu_data_explorer_lib"
+path = "src/lib.rs"
+
+[[bin]]
+name = "eu-data-explorer"
+path = "src/main.rs"
+
+[dependencies]
+explorer-core = { version = "0.0.1", path = "../crates/explorer-core" }
+minisign-verify = "0.3.1"
+semver = "1.0.28"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }

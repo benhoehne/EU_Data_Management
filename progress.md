@@ -438,7 +438,9 @@ Run against a temporary config/database in `/tmp` (not committed):
 | 0.1 Clean baseline | ✅ 2026-12-10 | See "Step 0.1 result" below. Guide v1.1 restored (`git restore`); it moves to `docs/` in step 0.2 |
 | D0 Repository layout | ✅ 2026-12-10 | Monorepo; `runtime/` + config moved into `sync/` (owner decision) |
 | 0.2 Repo split + CI | ✅ 2026-12-10 (CI not yet run on GitHub) | See "Step 0.2 result" below; G0 needs the first green CI run |
-| P0 Unsigned per-user prototype | ⬜ | pilot devices available; shared root known |
+| P0.1 Prototype app + Python publisher | ✅ 2026-12-10 (built and tested locally; CI not yet run) | See "Step P0.1 result" below |
+| P0.2 Automated checks | ✅ written, CI not yet run | static gate + installer check; unit tests green locally |
+| P0.3 Pilot device matrix | 🛑 **open – needs you** | `docs/windows-deployment.md` §4; then gateway G-P0 |
 | A1 Identity measurement | ⬜ | needs `retain_raw_exports = true` + weekly fetches |
 | A2–A8, B0–B8 | ⬜ | see plan |
 | Phase C (Microsoft Lists) | ⏸ deferred | decided last (C0), may be dropped |
@@ -508,6 +510,75 @@ Run against a temporary config/database in `/tmp` (not committed):
   `.pytest_cache/` and `.ruff_cache/` are git-ignored and can be deleted. (4) The browser
   profile folder still contains the portal session; unchanged by the move (see the earlier
   security note).
+
+### Step P0.1 / P0.2 result (2026-12-10)
+
+**Done and verified on this machine (Windows, standard user, not elevated):**
+
+- `explorer/` is a Cargo workspace: `crates/explorer-core` (no UI deps: signed manifest, snapshot
+  cache, changesets, signed releases, settings) + `src-tauri` (thin Tauri 2 command layer,
+  plain-JS prototype UI in `ui/`; Svelte/TS starts with B1). Rust 1.100 installed **per user**
+  via rustup (GNU target + WinLibs MinGW via winget, no admin); `cargo-tauri` 2.13.
+- **Updater decision:** `tauri-plugin-updater` was *not* used. Its endpoints are `url::Url`s,
+  `http://` is refused in release builds, and the installer is fetched with `reqwest`: a OneDrive
+  folder is not reachable that way. `explorer-core::release` implements the same `latest.json`
+  shape over the local path, signed with minisign, plus SHA-256 and size per installer. The
+  NSIS arguments were taken from the Tauri installer template and the plugin source
+  (`/S /UPDATE /R`).
+- **Signing:** `sync/src/portal_sync/publishing/` implements minisign (Ed25519, pre-hashed) on
+  `cryptography`. Proven against the reference CLI **in both directions** (`test_minisign.py`) and
+  against the Rust verifier on the files the Python script really wrote
+  (`explorer-core/tests/python_publisher.rs`). minisign 2 generates post-quantum keys by
+  default - the app (`minisign-verify` 0.3) supports Ed25519 only, so keys must be created with
+  `-E` (Python tool: always Ed25519).
+- **P0 test key** created in `sync/runtime/keys/` (git-ignored); only the public key is committed
+  (`explorer/src-tauri/pubkey/minisign.pub`, embedded with `include_str!`).
+- **Tests:** Rust `cargo test --workspace`: 34 tests (31 unit, 1 cross-language, 2 shared-folder),
+  `clippy -D warnings` and `fmt --check` clean. Python (from `sync/`): `137 passed, 1 skipped,
+  1 warning in 62.8 s` (17 new: minisign, fixture publisher, bundle gate), `ruff check .` clean.
+- **Real installer test** (`check_installer.ps1`, `explorer/scripts/`): the 0.0.1 NSIS setup
+  (6.7 MB, unsigned) requests `asInvoker`, installs below `%LOCALAPPDATA%\EU Data Explorer`, writes
+  its uninstall entry to `HKCU`, leaves `Program Files` and `HKLM` unchanged, starts, and
+  uninstalls without leftovers. **Update 0.0.1 → 0.0.2** with `/S /UPDATE /R` while the app was
+  running: the running app was closed, files replaced, **the new version relaunched by itself**,
+  user settings kept.
+- Shared-folder behaviour (unit/integration tests): wrong signature, checksum or size mismatch,
+  unsynced snapshot, replayed older manifest, unsupported schema, app too old, unreachable
+  folder (offline start from cache) - each refused with the old cache kept; the app writes only
+  below `inbox/<user>/`; a synthetic Unicode path with spaces and > 260 characters works.
+
+**Findings that change the plan:**
+
+1. **Long paths:** the Rust standard library handles > 260-character paths by itself, but
+   **SQLite does not** (it fails on a path > 260 characters on Windows without the `\\?\` prefix
+   it cannot use) and Python needs the `\\?\` prefix explicitly. Consequences already in the
+   code: the app only ever opens the *local cache* copy with SQLite (the plan already says so);
+   the Python publisher uses `extended_path()` for everything inside the shared folder. Step A6
+   must keep that rule (never hand a shared-folder path to SQLite / `sqlite3`).
+2. **Two-file switch is not atomic:** `latest.json` / `manifest.json` and their `.minisig` cannot
+   be replaced together. A reader may briefly see new JSON + old signature; it fails
+   verification and the app keeps its verified cache ("update arriving"). Never accepted wrongly,
+   only briefly unavailable - recorded in `fixture.write_signed`; A6 should write the signature
+   file first only if the app is changed to tolerate the reverse order.
+3. **`windows_subsystem`/WebView2:** this machine already has WebView2, so the *missing
+   WebView2* path (`embedBootstrapper`) is only verified by configuration, not by behaviour -
+   that is exactly what the Win 10 pilot row is for.
+4. **Not testable here (needs the human pilot, P0.3):** SmartScreen, Smart App Control,
+   AppLocker/WDAC, Defender reaction, real OneDrive Files On-Demand, macOS (Gatekeeper, the
+   `.dmg`, the macOS update path). The macOS update is intentionally only "stage + reveal in
+   Finder" in P0; automatic bundle replacement is part of B7.
+5. A signed-in standard user **without** admin rights was not available; the check ran as a
+   non-elevated user, which is what matters for UAC, but group policy on managed devices can
+   still differ.
+
+**Open / your call:**
+
+- 🛑 **P0.3 pilot matrix** (`docs/windows-deployment.md` §4) and gateway **G-P0**.
+- **CI not yet run on GitHub.** Push, then check `sync` and `explorer` workflows; the
+  `installers` job builds both platforms (macOS universal is unverified until it runs).
+  Download the artifacts from the run; run the workflow a second time with version `0.0.2`.
+- The P0 icon is a generated placeholder (red square, white "E").
+- Production key: generate a new one before the first real release (never reuse the P0 key).
 
 Decisions recorded 2026-12-10 (plan §3): D2 read-only published snapshot + changesets (edits
 and match decisions); D3 Tauri 2; D5 NSIS per-user (`currentUser`), no admin; D6 WebView2

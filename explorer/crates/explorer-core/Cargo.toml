@@ -1,0 +1,27 @@
+[package]
+name = "explorer-core"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[features]
+# Test helpers (reference signer, fixture publisher). Never enabled in the app build.
+testkit = ["dep:minisign"]
+
+[dev-dependencies]
+# Enables the testkit for unit and integration tests.
+explorer-core = { path = ".", features = ["testkit"] }
+tempfile = "3.27.0"
+
+[dependencies]
+minisign = { version = "0.10.1", optional = true }
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+minisign-verify = "0.3.1"
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+semver = "1.0.28"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+thiserror = "2.0.21"
+uuid = { version = "1.29.3", features = ["v7"] }
+

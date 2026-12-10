@@ -193,3 +193,7 @@ config.toml
 
 # macOS
 .DS_Store
+
+# EU Data Explorer (Rust/Tauri)
+explorer/src-tauri/gen/
+explorer/src-tauri/app-icon.png.bak

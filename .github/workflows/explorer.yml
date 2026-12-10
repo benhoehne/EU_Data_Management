@@ -1,13 +1,31 @@
 name: explorer
 
-# Placeholder until the Tauri workspace exists (step P0.1 / B1). Runs cargo test + clippy as
-# soon as explorer/Cargo.toml (or explorer/src-tauri/Cargo.toml) is present.
+# Rust checks on Windows + macOS, and the prototype P0 installers (unsigned, per-user).
 on:
   push:
     branches: [main]
-    paths: ["explorer/**", "contracts/**", ".github/workflows/explorer.yml"]
+    paths:
+      - "explorer/**"
+      - "sync/src/portal_sync/publishing/**"
+      - "sync/scripts/p0_publish_fixture.py"
+      - ".github/workflows/explorer.yml"
   pull_request:
-    paths: ["explorer/**", "contracts/**", ".github/workflows/explorer.yml"]
+    paths:
+      - "explorer/**"
+      - "sync/src/portal_sync/publishing/**"
+      - "sync/scripts/p0_publish_fixture.py"
+      - ".github/workflows/explorer.yml"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "App version to build (run 0.0.1 first, then 0.0.2 for the update test)"
+        default: "0.0.1"
+        required: false
+
+env:
+  CARGO_TERM_COLOR: never
+  # The cross-language test must not be skipped in CI.
+  REQUIRE_PYTHON_PUBLISHER: "1"
 
 jobs:
   check:
@@ -16,29 +34,96 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: explorer
     steps:
       - uses: actions/checkout@v4
-      - name: Locate Rust workspace
-        id: locate
-        shell: bash
-        run: |
-          if [ -f explorer/Cargo.toml ]; then
-            echo "dir=explorer" >> "$GITHUB_OUTPUT"
-          elif [ -f explorer/src-tauri/Cargo.toml ]; then
-            echo "dir=explorer/src-tauri" >> "$GITHUB_OUTPUT"
-          else
-            echo "dir=" >> "$GITHUB_OUTPUT"
-            echo "No Rust workspace yet - nothing to check."
-          fi
-      - uses: dtolnay/rust-toolchain@stable
-        if: steps.locate.outputs.dir != ''
+      - uses: actions/setup-python@v5
         with:
-          components: clippy
-      - name: cargo test
-        if: steps.locate.outputs.dir != ''
-        working-directory: ${{ steps.locate.outputs.dir }}
-        run: cargo test --all
-      - name: cargo clippy
-        if: steps.locate.outputs.dir != ''
-        working-directory: ${{ steps.locate.outputs.dir }}
-        run: cargo clippy --all-targets -- -D warnings
+          python-version: "3.11"
+      - name: Install the Python publisher (used by a cross-language test)
+        working-directory: sync
+        run: python -m pip install -e ".[dev]" cryptography
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: explorer
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Tests
+        env:
+          PYTHON: python
+        run: cargo test --workspace
+
+  gate:
+    # P0.2: the per-user / no-admin settings must not drift (fast, no build needed).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python explorer/scripts/check_bundle_config.py
+
+  installers:
+    # Unsigned installers for the pilot devices (P0.3). The embedded public key is the one in
+    # explorer/src-tauri/pubkey/minisign.pub; the private key never leaves the operator.
+    needs: [check, gate]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: ""
+          - os: macos-latest
+            args: "--target universal-apple-darwin"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: explorer
+      - name: Install the Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+      - name: Build installers (version ${{ inputs.version || '0.0.1' }})
+        working-directory: explorer/src-tauri
+        shell: bash
+        env:
+          APP_VERSION: ${{ inputs.version || '0.0.1' }}
+        run: |
+          # a config file instead of inline JSON: quoting of inline JSON differs per shell
+          printf '{"version": "%s"}' "$APP_VERSION" > "$RUNNER_TEMP/version.json"
+          cargo tauri build ${{ matrix.args }} --config "$RUNNER_TEMP/version.json"
+      - name: Check the setup does not request administrator rights
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem explorer/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          # A per-user NSIS setup embeds requestedExecutionLevel=asInvoker in its manifest.
+          $bytes = [IO.File]::ReadAllBytes($setup.FullName)
+          $text = [Text.Encoding]::ASCII.GetString($bytes)
+          if ($text -match 'requireAdministrator|highestAvailable') { throw 'setup requests elevation' }
+          if ($text -notmatch 'asInvoker') { throw 'setup manifest has no asInvoker level' }
+          Write-Host "OK: $($setup.Name) requests asInvoker"
+      - name: Install, start, uninstall as the current (non-elevated) user
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem explorer/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          ./explorer/scripts/check_installer.ps1 -Setup $setup.FullName
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eu-data-explorer-${{ runner.os }}-${{ inputs.version || '0.0.1' }}
+          if-no-files-found: error
+          path: |
+            explorer/target/release/bundle/nsis/*-setup.exe
+            explorer/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            explorer/target/universal-apple-darwin/release/bundle/macos/*.app
