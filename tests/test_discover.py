@@ -1,6 +1,7 @@
 import asyncio
 import importlib.util
 import json
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -21,11 +22,19 @@ def test_mask_replaces_organisation_in_nested_values_and_keys():
     assert mask(doc, "ORG1") == {"{organisation_id}": ["/o/{organisation_id}/p", {"u": "{organisation_id}"}]}
 
 
+def test_private_json_is_written(tmp_path):
+    out = tmp_path / "d" / "flow.json"
+    write_private_json(out, {"a": 1})
+    assert json.loads(out.read_text()) == {"a": 1}
+
+
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="Windows does not expose POSIX permission bits via os.stat"
+)
 def test_private_json_has_owner_only_permissions(tmp_path):
     out = tmp_path / "d" / "flow.json"
     write_private_json(out, {"a": 1})
     assert out.stat().st_mode & 0o777 == 0o600
-    assert json.loads(out.read_text()) == {"a": 1}
 
 
 def make_recorder(example_config):

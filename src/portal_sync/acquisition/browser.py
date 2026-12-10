@@ -105,20 +105,49 @@ class ExportCapture:
         self.failures: dict[EntityType, PortalSyncError] = {}
         self.terminal: set[EntityType] = set()
         self.observed: list[ObservedCall] = []
+        # Exports whose URL is an exact match except for the organisation id.
+        self.other_organisation: set[EntityType] = set()
 
     def resolved(self) -> set[EntityType]:
         return set(self.payloads) | self.terminal
+
+    def _foreign_organisation(self, response) -> tuple[EntityType | None, str]:
+        """Detect an export call for a *different* organisation id than configured.
+
+        Returns the entity and the foreign id found in the path (empty if none).
+        """
+        if response.request.method != "GET":
+            return None, ""
+        parts = urlsplit(response.url)
+        for entity, url in self.targets.items():
+            target = urlsplit(url)
+            template = target.path.replace(self.organisation_id, "\0")
+            if "\0" not in template or parts.query != target.query:
+                continue
+            prefix, _, suffix = template.partition("\0")
+            if not (parts.path.startswith(prefix) and parts.path.endswith(suffix)):
+                continue
+            middle = parts.path[len(prefix) : len(parts.path) - len(suffix)]
+            if middle and "/" not in middle and middle != self.organisation_id:
+                return entity, middle
+        return None, ""
 
     def _observe(self, response, near_miss_paths: set[str]) -> None:
         if len(self.observed) >= MAX_OBSERVED_CALLS:
             return
         parts = urlsplit(response.url)
+        path = parts.path
+        foreign_entity, foreign_id = self._foreign_organisation(response)
+        near_miss = path.rstrip("/") in near_miss_paths
+        if foreign_entity is not None:
+            path = path.replace(foreign_id, "{other_organisation_id}")
+            near_miss = True
         call = ObservedCall(
             method=response.request.method,
             status=response.status,
-            path=parts.path.replace(self.organisation_id, "{organisation_id}"),
+            path=path.replace(self.organisation_id, "{organisation_id}"),
             query_keys=tuple(sorted(parse_qs(parts.query, keep_blank_values=True))),
-            near_miss=parts.path.rstrip("/") in near_miss_paths,
+            near_miss=near_miss,
         )
         if call not in self.observed:
             self.observed.append(call)
@@ -131,6 +160,9 @@ class ExportCapture:
                 return
             near_miss_paths = {urlsplit(url).path.rstrip("/") for url in self.targets.values()}
             self._observe(response, near_miss_paths)
+            foreign_entity, _ = self._foreign_organisation(response)
+            if foreign_entity is not None:
+                self.other_organisation.add(foreign_entity)
             entity = next(
                 (kind for kind, url in self.targets.items() if matches_export(response, url)),
                 None,
@@ -216,6 +248,12 @@ class ExportCapture:
                 )
             elif entity in self.failures:
                 result.errors[entity] = self.failures[entity]
+            elif entity in self.other_organisation:
+                result.errors[entity] = ConfigurationError(
+                    f"{entity.value}: the portal exported a different organisation than "
+                    "portal.organisation_id in your config. Set it to the organisation id "
+                    "shown in the portal URL (.../organisations/<id>/...) and run again."
+                )
             elif browser_closed:
                 result.errors[entity] = SourceUnavailableError(
                     f"{entity.value}: browser was closed before the export was captured"

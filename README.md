@@ -13,7 +13,9 @@ EU Portal ──(browser, you log in)──► JSON export ──► validate / 
 
 The full design is in
 [`entwicklungsleitfaden_portal_sqlite_sync_v1_1.md`](entwicklungsleitfaden_portal_sqlite_sync_v1_1.md)
-(German). Status and decisions are tracked in [`progress.md`](progress.md).
+(German). Status and decisions are tracked in [`progress.md`](progress.md). The forward
+development plan (sync workflow + shared publishing, and the Rust/Tauri *EU Data Explorer*
+desktop app) is [`entwicklungsplan_v2.md`](entwicklungsplan_v2.md).
 
 ## What it does
 
@@ -51,6 +53,32 @@ python -m pip install -e '.[browser]'
 # only for the local data explorer:
 python -m pip install -e '.[ui]'
 python -m playwright install chromium
+```
+
+### Windows (PowerShell)
+
+Requires Python 3.11+. If execution of local scripts is blocked, run once:
+
+```powershell
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+```
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e '.[dev]'
+# only for live fetching from the portal:
+python -m pip install -e '.[browser]'
+# only for the local data explorer:
+python -m pip install -e '.[ui]'
+python -m playwright install chromium
+```
+
+#### Configuration
+
+```powershell
+New-Item -ItemType Directory -Force -Path runtime
+Copy-Item config.example.toml runtime\config.toml   # runtime/ is git-ignored
 ```
 
 ### Configuration

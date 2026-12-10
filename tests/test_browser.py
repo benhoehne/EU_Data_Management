@@ -96,6 +96,24 @@ def test_organisation_id_is_masked_in_observations():
     assert "{organisation_id}" in described
 
 
+def test_export_of_other_organisation_is_reported_as_configuration_error():
+    from portal_sync.errors import ConfigurationError
+
+    capture = make_capture()
+    other = API.replace("TEST_ORG", "OTHER_ORG")
+    run(capture, FakeResponse(f"{other}/proposals/export"))
+    assert not capture.payloads
+    described = capture.observed[0].describe()
+    assert "OTHER_ORG" not in described
+    assert "{other_organisation_id}" in described
+    assert "not an exact match" in described
+    result = capture.build_result([EntityType.PROPOSALS, EntityType.PROJECTS], 1, True)
+    assert isinstance(result.errors[EntityType.PROPOSALS], ConfigurationError)
+    assert "organisation_id" in str(result.errors[EntityType.PROPOSALS])
+    # the other entity was never seen: still the generic message
+    assert "closed" in str(result.errors[EntityType.PROJECTS])
+
+
 def test_login_page_is_auth_required_and_retryable():
     capture = make_capture()
     run(capture, FakeResponse(PROPOSAL_EXPORT, content_type="text/html"))

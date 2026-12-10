@@ -3,6 +3,11 @@
 Work log for the implementation of
 `entwicklungsleitfaden_portal_sqlite_sync_v1_1.md`.
 
+> **Since 2026-12-10 the forward plan is [`entwicklungsplan_v2.md`](entwicklungsplan_v2.md)**
+> (two products: *EU Data Sync* in Python and *EU Data Explorer* in Rust/Tauri, with steps,
+> breakpoints, decision points and gateways). The table below covers the v1.1 guide; new work is
+> tracked against the v2 step IDs (0.x, P0, A1–A8, B0–B8) in the section "Plan v2 status".
+
 ## Status overview
 
 | # | Step (from guide §14) | Status |
@@ -425,7 +430,62 @@ Run against a temporary config/database in `/tmp` (not committed):
 - Runtime location, login responsibility, access rights.
 - Retention/deletion/conflict rules.
 
+## Plan v2 status
+
+| Step | Status | Note |
+|---|---|---|
+| Plan v2.1 written | ✅ 2026-12-10 | `entwicklungsplan_v2.md` |
+| 0.1 Clean baseline | ✅ 2026-12-10 | See "Step 0.1 result" below. Guide v1.1 restored (`git restore`); it moves to `docs/` in step 0.2 |
+| 0.2 Repo split + CI | ⬜ | D0 proposed |
+| P0 Unsigned per-user prototype | ⬜ | pilot devices available; shared root known |
+| A1 Identity measurement | ⬜ | needs `retain_raw_exports = true` + weekly fetches |
+| A2–A8, B0–B8 | ⬜ | see plan |
+| Phase C (Microsoft Lists) | ⏸ deferred | decided last (C0), may be dropped |
+
+### Step 0.1 result (2026-12-10, Windows, Python 3.11 `.venv`)
+
+- **Reviewed the 4 open code changes** and kept them: `README.md` (Windows/PowerShell setup, link
+  to plan v2), `acquisition/browser.py` (+ `tests/test_browser.py`: an export of a *different*
+  organisation id is reported as `ConfigurationError`, the foreign id is masked as
+  `{other_organisation_id}` in observations), `persistence/database.py` (escape `%` as `%%` in the
+  Alembic URL – needed for Windows paths, `C:` → `C%3A`).
+- **Nested duplicate `EU_Data_Management/EU_Data_Management/`**: not present in this checkout
+  (nothing to remove); the name stays in `.gitignore`.
+- **`.DS_Store`**: was tracked in Git; removed from the index and disk, `.DS_Store` added to
+  `.gitignore`.
+- **`entwicklungsleitfaden_portal_sqlite_sync_v1_1.md`**: deleted in the working tree by mistake →
+  restored with `git restore`.
+- **Test fix:** `tests/test_discover.py::test_private_json_has_owner_only_permissions` failed on
+  Windows (`os.stat` does not report POSIX `0600`). Split into `test_private_json_is_written`
+  (all platforms) and the permission check, which is skipped on `win32`. The production code
+  (`write_private_json`) is unchanged.
+- **Full suite without time limit:** `115 passed, 1 skipped, 1 warning in 39.5 s`
+  (slowest: `tests/test_browser.py` Chromium tests, 1–3 s each). `ruff check .` clean.
+- **Open points:** (1) the warning is `starlette.testclient` deprecating `httpx` (use `httpx2`) –
+  harmless, revisit at the next dependency update. (2) Owner-only file permissions on Windows are
+  not enforced by `write_private_json` (the mode argument is ignored); the files live under the
+  git-ignored `runtime/` in the user profile – consider an ACL hardening step in the operator
+  runbook (A8). (3) The `sync` CI matrix (step 0.2) must run this test on Linux/macOS, where it
+  is not skipped.
+
+Decisions recorded 2026-12-10 (plan §3): D2 read-only published snapshot + changesets (edits
+and match decisions); D3 Tauri 2; D5 NSIS per-user (`currentUser`), no admin; D6 WebView2
+`embedBootstrapper`; D7 app updates via the shared folder (`releases/`, minisign-signed); D8 no
+code signing – verified in P0; D9 all runs manually triggered (fetch about weekly); D10 shared
+Teams/OneDrive library linked into the local file system, root configured once per machine,
+no per-folder permissions → integrity by signed manifest/releases; D11 matching driven by a
+user-entered PI field, matches decided by any user in the app; D15 Universität Heidelberg
+colours on top of the apple-design tokens; D16 Unicode/long-path-safe shared paths; D17
+Microsoft Lists moved to optional Phase C; UI follows Apple HIG via the `apple-design` skill.
+
+Facts measured for the plan (live DB, read-only): 15 proposals without `number` (all
+`Draft`, `businessIdentifier` `SEP-…`); 187 duplicate proposal acronym groups; 341 of 446
+projects share `number` with a proposal; no retained payloads yet; DB 7.4 MB, journal mode
+DELETE.
+
 ## Next steps
+
+> Superseded by `entwicklungsplan_v2.md` §8; kept for history.
 
 1. Bootstrap importer for legacy Excel/Lists data and safe linking (§9).
 2. Configurable Excel profiles (columns, filters, "laufend" rule once decided).

@@ -56,9 +56,13 @@ def make_session_factory(engine: Engine) -> sessionmaker[Session]:
 def _alembic_config(engine: Engine) -> Config:
     config = Config()
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
-    config.set_main_option(
-        "sqlalchemy.url", engine.url.render_as_string(hide_password=False)
-    )
+    # Alembic stores the URL in a configparser that uses %-interpolation.
+    # SQLAlchemy percent-encodes the Windows drive-letter colon (``C:`` ->
+    # ``C%3A``), and a bare ``%`` in a config value is interpreted as the
+    # start of an interpolation variable. Escape every ``%`` as ``%%`` so
+    # configparser stores the URL verbatim. (Windows only; harmless on POSIX.)
+    url = engine.url.render_as_string(hide_password=False).replace("%", "%%")
+    config.set_main_option("sqlalchemy.url", url)
     return config
 
 

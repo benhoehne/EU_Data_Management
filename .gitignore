@@ -190,3 +190,6 @@ config.toml
 *.sqlite3-shm
 *.xlsx
 
+
+# macOS
+.DS_Store
