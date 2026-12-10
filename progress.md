@@ -622,6 +622,17 @@ Run against a temporary config/database in `/tmp` (not committed):
   explicit exception. See `docs/local-files.md` for what must be moved by hand between machines.
 - Note: the P0 signing key was never committed, so nothing needs rotating.
 
+**P0.3 results so far (owner, 2026-12-10, Win 11 24H2):**
+
+- **SmartScreen, setup downloaded via browser (GitHub artifact): blue warning, bypass possible,
+  install completes without problems → outcome "runs after one click" = the documented go
+  criterion.** Not yet recorded: exact wording of the button (the plan/user guide say *More info →
+  Run anyway*; owner reported "install anyway"), OS language, screenshot.
+- Still open on Windows: SmartScreen from the OneDrive folder (different path, may carry no
+  internet mark), the app's own *Install update* button (0.0.1 → 0.0.2), Defender, AppLocker,
+  real operator-shaped path in Explorer/Excel/OneDrive. Smart App Control: n/a for the fleet.
+- macOS: this evening.
+
 **Open / your call:**
 
 - 🛑 **P0.3 pilot matrix** (`docs/windows-deployment.md` §4) and gateway **G-P0**.

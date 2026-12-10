@@ -67,7 +67,7 @@ to it; Win 11 always has WebView2, so that setting is insurance that cannot be e
 |---|---|---|---|
 | Install without admin prompt | ☐ | ☐ | ☐ (drag to `~/Applications`) |
 | SmartScreen when the setup is started **from the OneDrive folder** | ☐ | ☐ | – |
-| SmartScreen when the setup is **downloaded via browser** | ☐ | ☐ | – |
+| SmartScreen when the setup is **downloaded via browser** | **Done 2026-12-10 (dev machine, Win 11 24H2): blue SmartScreen warning, can be bypassed, install runs through without issue** (setup taken from the GitHub Actions artifact). Still to note: exact button wording / OS language, whether *More info* had to be clicked first, screenshot | – | – |
 | Smart App Control (may block unsigned apps entirely). Record the state first: `(Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy').VerifiedAndReputablePolicyState` (0 off, 1 on, 2 evaluation) | **Off (0)** on the dev machine (Win 11 24H2, build 26100); owner states all devices here are the same (fleet default). Cannot block on our fleet → **not applicable, not a "pass"**; residual risk: private / freshly reset Windows 11 devices (see G-P0 note) | – | – |
 | AppLocker/WDAC: app starts from `%LOCALAPPDATA%` | ☐ | ☐ | – |
 | Defender: no detection of setup or app | ☐ | ☐ | – |
