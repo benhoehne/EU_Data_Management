@@ -70,3 +70,13 @@ def test_missing_config_raises(tmp_path):
 
     with pytest.raises(ConfigurationError):
         load_config(tmp_path / "does_not_exist.toml")
+
+def test_shared_subfolder_must_be_the_app_folder_name():
+    import pytest
+    from pydantic import ValidationError
+
+    from portal_sync.config import SharedConfig
+
+    assert SharedConfig(root="/x").subfolder == "EU-Data-Explorer"
+    with pytest.raises(ValidationError, match="EU-Data-Explorer"):
+        SharedConfig(root="/x", subfolder="EU_Data")

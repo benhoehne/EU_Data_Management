@@ -5,7 +5,7 @@ import os
 import tomllib
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .errors import ConfigurationError
 
@@ -153,6 +153,19 @@ class SharedConfig(BaseModel):
     # Guard 6: allowed relative size change against the previous snapshot (0.5 = +-50 %).
     size_tolerance: float = Field(default=0.5, gt=0)
     # Guard 3 uses [import].shrink_ratio.
+
+    @field_validator("subfolder")
+    @classmethod
+    def _app_subfolder(cls, value: str) -> str:
+        # The Explorer app always reads <root>/EU-Data-Explorer (plan D10); any other name
+        # publishes where no app looks (seen 2026-12-11 with subfolder = "EU_Data").
+        if value != "EU-Data-Explorer":
+            raise ValueError(
+                f"[shared] subfolder must be 'EU-Data-Explorer' (is {value!r}): the Explorer app "
+                "always looks for that folder name below the shared root; rename the folder and "
+                "remove the setting or set it to 'EU-Data-Explorer'"
+            )
+        return value
 
     def root_path(self) -> Path:
         return Path(self.root).expanduser()
