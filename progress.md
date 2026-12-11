@@ -472,7 +472,7 @@ Handover / next session: `docs/handover.md`.
 | G7 rehearsal (automated) | ✅ 2026-12-11 (`docs/status/G7-rehearsal.md`) | `explorer-core/tests/g7_rehearsal.rs`: all G7 steps on synthetic data with the real Rust core + Python operator (edit, conflict + re-apply, PI → candidate → accept → merge, carry-over, undo, weekly fetch, add_choices, recover). Real G7 on pilot devices stays an owner step. G2 input: equal PI + portal number + different title → no candidate |
 | B8 user guide (draft) | ✅ 2026-12-11 | `docs/user-guide.md`; labels to re-check after i18n; screenshots later |
 | D18 / B9 teams | ⏳ D18 decided 2026-12-11 (option B, operator-maintained membership, owner's fields → owner's team) | B9 backend agent running; UI after i18n |
-| B7 packaging | ⏳ agent running | Mac |
+| B7 packaging | ⏳ merged 2026-12-11 (`docs/status/B7.md`), Windows parts untested | per-user installer into `%LOCALAPPDATA%\Programs` (copied NSIS template, tauri-cli pinned 2.13.0), EN/DE/FR/ES, uninstall keeps unsent changes (Yes/No/Cancel), automatic update check (start + daily, setting), bundle content gate, installer CI incl. standard user (non-gating). Installer test run via `workflow_dispatch` (no signing) before tagging 0.0.4 |
 | Phase C (Microsoft Lists) | ⏸ deferred | decided last (C0), may be dropped |
 
 ### Step 0.1 result (2026-12-10, Windows, Python 3.11 `.venv`)
