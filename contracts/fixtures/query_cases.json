@@ -23,6 +23,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -55,7 +57,9 @@
       "2026-06-30",
       75000.5,
       75000.5,
-      "BENEFICIARY",
+      42000.5,
+      null,
+      "Beneficiary",
       "yes"
      ],
      [
@@ -72,7 +76,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ],
      [
@@ -89,7 +95,9 @@
       "2025-03-29",
       null,
       null,
-      "COORDINATOR",
+      null,
+      2019,
+      "Coordinator",
       "no"
      ],
      [
@@ -107,6 +115,8 @@
       1500000.0,
       2000000.0,
       null,
+      2026,
+      null,
       "yes"
      ],
      [
@@ -123,6 +133,8 @@
       "2024-12-01",
       0.0,
       0.0,
+      null,
+      2025,
       null,
       "no"
      ]
@@ -190,11 +202,11 @@
      ],
      "own_role": [
       {
-       "value": "COORDINATOR",
+       "value": "Coordinator",
        "count": 2
       },
       {
-       "value": "BENEFICIARY",
+       "value": "Beneficiary",
        "count": 1
       },
       {
@@ -250,6 +262,8 @@
      "requested_ec_contribution",
      "total_cost",
      "partner_rows",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -282,7 +296,9 @@
       10.0,
       20.0,
       1,
-      "ASSOCIATED",
+      7.25,
+      null,
+      "Associated",
       "no"
      ],
      [
@@ -299,6 +315,8 @@
       null,
       null,
       0,
+      null,
+      null,
       null,
       "no"
      ],
@@ -317,6 +335,8 @@
       900.5,
       1,
       null,
+      2024,
+      null,
       "no"
      ],
      [
@@ -333,7 +353,9 @@
       800000.0,
       1000000.0,
       2,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ],
      [
@@ -350,7 +372,9 @@
       0.0,
       0.0,
       1,
-      "BENEFICIARY",
+      42000.5,
+      null,
+      "Beneficiary",
       "yes"
      ]
     ],
@@ -409,15 +433,15 @@
      ],
      "own_role": [
       {
-       "value": "ASSOCIATED",
+       "value": "Associated",
        "count": 1
       },
       {
-       "value": "BENEFICIARY",
+       "value": "Beneficiary",
        "count": 1
       },
       {
-       "value": "COORDINATOR",
+       "value": "Coordinator",
        "count": 1
       },
       {
@@ -538,7 +562,7 @@
       2,
       100000.0,
       80000.0,
-      "COORDINATOR",
+      "Coordinator",
       "yes",
       "2026-03-01 09:00",
       "2026-03-08 09:00",
@@ -567,7 +591,7 @@
       1,
       10.0,
       5.0,
-      "BENEFICIARY",
+      "Beneficiary",
       "yes",
       "2026-03-01 09:00",
       null,
@@ -654,7 +678,7 @@
       3,
       0.0,
       0.0,
-      "COORDINATOR",
+      "Coordinator",
       "no",
       "2026-03-01 09:00",
       null,
@@ -752,7 +776,7 @@
       2,
       600000.0,
       500000.0,
-      "COORDINATOR",
+      "Coordinator",
       "yes",
       "2026-03-01 09:00",
       "2026-03-08 09:00",
@@ -782,7 +806,7 @@
       1,
       1000.0,
       42000.5,
-      "BENEFICIARY",
+      "Beneficiary",
       "yes",
       "2026-03-01 09:00",
       null,
@@ -872,7 +896,7 @@
       1,
       5.0,
       7.25,
-      "ASSOCIATED",
+      "Associated",
       "no",
       "2026-03-01 09:00",
       null,
@@ -908,6 +932,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -934,7 +960,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ],
      [
@@ -951,6 +979,8 @@
       "2024-12-01",
       1500000.0,
       2000000.0,
+      null,
+      2026,
       null,
       "yes"
      ]
@@ -1002,7 +1032,7 @@
      ],
      "own_role": [
       {
-       "value": "COORDINATOR",
+       "value": "Coordinator",
        "count": 1
       },
       {
@@ -1051,6 +1081,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -1075,6 +1107,8 @@
       "2024-12-01",
       0.0,
       0.0,
+      null,
+      2025,
       null,
       "no"
      ]
@@ -1167,6 +1201,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -1195,7 +1231,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ],
      [
@@ -1213,6 +1251,8 @@
       1500000.0,
       2000000.0,
       null,
+      2026,
+      null,
       "yes"
      ],
      [
@@ -1229,6 +1269,8 @@
       "2024-12-01",
       0.0,
       0.0,
+      null,
+      2025,
       null,
       "no"
      ]
@@ -1261,6 +1303,8 @@
      "requested_ec_contribution",
      "total_cost",
      "partner_rows",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -1285,7 +1329,9 @@
       10.0,
       20.0,
       1,
-      "ASSOCIATED",
+      7.25,
+      null,
+      "Associated",
       "no"
      ]
     ],
@@ -1324,7 +1370,7 @@
      ],
      "own_role": [
       {
-       "value": "ASSOCIATED",
+       "value": "Associated",
        "count": 1
       }
      ],
@@ -1369,6 +1415,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -1397,7 +1445,9 @@
       "2026-06-30",
       75000.5,
       75000.5,
-      "BENEFICIARY",
+      42000.5,
+      null,
+      "Beneficiary",
       "yes"
      ],
      [
@@ -1414,7 +1464,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ],
      [
@@ -1431,6 +1483,8 @@
       "2024-12-01",
       0.0,
       0.0,
+      null,
+      2025,
       null,
       "no"
      ]
@@ -1486,11 +1540,11 @@
      ],
      "own_role": [
       {
-       "value": "BENEFICIARY",
+       "value": "Beneficiary",
        "count": 1
       },
       {
-       "value": "COORDINATOR",
+       "value": "Coordinator",
        "count": 1
       },
       {
@@ -1551,6 +1605,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -1577,7 +1633,9 @@
       "2025-03-29",
       null,
       null,
-      "COORDINATOR",
+      null,
+      2019,
+      "Coordinator",
       "no"
      ],
      [
@@ -1594,6 +1652,8 @@
       "2024-12-01",
       1500000.0,
       2000000.0,
+      null,
+      2026,
       null,
       "yes"
      ]
@@ -1626,6 +1686,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -1650,6 +1712,8 @@
       "2024-12-01",
       1500000.0,
       2000000.0,
+      null,
+      2026,
       null,
       "yes"
      ]
@@ -1682,6 +1746,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -1712,7 +1778,9 @@
       "2026-06-30",
       75000.5,
       75000.5,
-      "BENEFICIARY",
+      42000.5,
+      null,
+      "Beneficiary",
       "yes"
      ],
      [
@@ -1729,7 +1797,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ],
      [
@@ -1747,6 +1817,8 @@
       1500000.0,
       2000000.0,
       null,
+      2026,
+      null,
       "yes"
      ],
      [
@@ -1763,6 +1835,8 @@
       "2024-12-01",
       0.0,
       0.0,
+      null,
+      2025,
       null,
       "no"
      ]
@@ -1795,6 +1869,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -1821,7 +1897,9 @@
       "2026-06-30",
       75000.5,
       75000.5,
-      "BENEFICIARY",
+      42000.5,
+      null,
+      "Beneficiary",
       "yes"
      ],
      [
@@ -1838,7 +1916,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ]
     ]
@@ -1870,6 +1950,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -1897,6 +1979,8 @@
       1500000.0,
       2000000.0,
       null,
+      2026,
+      null,
       "yes"
      ],
      [
@@ -1913,6 +1997,8 @@
       "2024-12-01",
       0.0,
       0.0,
+      null,
+      2025,
       null,
       "no"
      ]
@@ -1945,6 +2031,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -1969,7 +2057,9 @@
       "2025-03-29",
       null,
       null,
-      "COORDINATOR",
+      null,
+      2019,
+      "Coordinator",
       "no"
      ]
     ]
@@ -2001,6 +2091,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -2035,6 +2127,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -2105,6 +2199,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -2135,7 +2231,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ],
      [
@@ -2152,7 +2250,9 @@
       "2025-03-29",
       null,
       null,
-      "COORDINATOR",
+      null,
+      2019,
+      "Coordinator",
       "no"
      ],
      [
@@ -2170,6 +2270,8 @@
       1500000.0,
       2000000.0,
       null,
+      2026,
+      null,
       "yes"
      ],
      [
@@ -2186,6 +2288,8 @@
       "2024-12-01",
       0.0,
       0.0,
+      null,
+      2025,
       null,
       "no"
      ]
@@ -2222,6 +2326,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -2249,6 +2355,8 @@
       1500000.0,
       2000000.0,
       null,
+      2026,
+      null,
       "yes"
      ],
      [
@@ -2265,6 +2373,8 @@
       "2024-12-01",
       0.0,
       0.0,
+      null,
+      2025,
       null,
       "no"
      ]
@@ -2297,6 +2407,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -2335,6 +2447,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -2359,7 +2473,9 @@
       "2025-03-29",
       null,
       null,
-      "COORDINATOR",
+      null,
+      2019,
+      "Coordinator",
       "no"
      ]
     ]
@@ -2395,6 +2511,8 @@
      "requested_ec_contribution",
      "total_cost",
      "partner_rows",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -2422,6 +2540,8 @@
       null,
       0,
       null,
+      null,
+      null,
       "no"
      ],
      [
@@ -2438,6 +2558,8 @@
       500.0,
       900.5,
       1,
+      null,
+      2024,
       null,
       "no"
      ]
@@ -2470,6 +2592,8 @@
      "requested_ec_contribution",
      "total_cost",
      "partner_rows",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -2494,7 +2618,9 @@
       10.0,
       20.0,
       1,
-      "ASSOCIATED",
+      7.25,
+      null,
+      "Associated",
       "no"
      ]
     ]
@@ -2530,6 +2656,8 @@
      "requested_ec_contribution",
      "total_cost",
      "partner_rows",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -2554,7 +2682,9 @@
       800000.0,
       1000000.0,
       2,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ]
     ]
@@ -2586,6 +2716,8 @@
      "requested_ec_contribution",
      "total_cost",
      "partner_rows",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -2610,7 +2742,9 @@
       0.0,
       0.0,
       1,
-      "BENEFICIARY",
+      42000.5,
+      null,
+      "Beneficiary",
       "yes"
      ]
     ]
@@ -2642,6 +2776,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -2666,7 +2802,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ]
     ]
@@ -2698,6 +2836,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -2722,7 +2862,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ]
     ]
@@ -2754,6 +2896,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -2788,6 +2932,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -2814,7 +2960,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ],
      [
@@ -2831,6 +2979,8 @@
       "2024-12-01",
       1500000.0,
       2000000.0,
+      null,
+      2026,
       null,
       "yes"
      ]
@@ -2863,6 +3013,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -2889,7 +3041,9 @@
       "2026-06-30",
       75000.5,
       75000.5,
-      "BENEFICIARY",
+      42000.5,
+      null,
+      "Beneficiary",
       "yes"
      ],
      [
@@ -2906,6 +3060,8 @@
       "2024-12-01",
       0.0,
       0.0,
+      null,
+      2025,
       null,
       "no"
      ]
@@ -3010,6 +3166,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -3034,7 +3192,9 @@
       "2026-06-30",
       75000.5,
       75000.5,
-      "BENEFICIARY",
+      42000.5,
+      null,
+      "Beneficiary",
       "yes"
      ]
     ]
@@ -3066,6 +3226,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -3092,7 +3254,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ],
      [
@@ -3109,6 +3273,8 @@
       "2024-12-01",
       1500000.0,
       2000000.0,
+      null,
+      2026,
       null,
       "yes"
      ]
@@ -3141,6 +3307,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -3165,6 +3333,8 @@
       "2024-12-01",
       0.0,
       0.0,
+      null,
+      2025,
       null,
       "no"
      ]
@@ -3197,6 +3367,8 @@
      "requested_ec_contribution",
      "total_cost",
      "partner_rows",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -3221,7 +3393,9 @@
       800000.0,
       1000000.0,
       2,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ]
     ]
@@ -3253,6 +3427,8 @@
      "requested_ec_contribution",
      "total_cost",
      "partner_rows",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -3277,6 +3453,8 @@
       null,
       null,
       0,
+      null,
+      null,
       null,
       "no"
      ]
@@ -3309,6 +3487,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -3333,7 +3513,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ]
     ]
@@ -3365,6 +3547,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -3389,7 +3573,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ]
     ]
@@ -3455,6 +3641,8 @@
      "requested_ec_contribution",
      "total_cost",
      "partner_rows",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -3479,7 +3667,9 @@
       800000.0,
       1000000.0,
       2,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ]
     ]
@@ -3511,6 +3701,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -3535,7 +3727,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ]
     ]
@@ -3567,6 +3761,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -3591,6 +3787,8 @@
       "2024-12-01",
       1500000.0,
       2000000.0,
+      null,
+      2026,
       null,
       "yes"
      ]
@@ -3623,6 +3821,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -3657,6 +3857,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -3691,6 +3893,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -3725,6 +3929,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -3759,6 +3965,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -3783,7 +3991,9 @@
       "2025-03-29",
       null,
       null,
-      "COORDINATOR",
+      null,
+      2019,
+      "Coordinator",
       "no"
      ]
     ]
@@ -3815,6 +4025,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -3839,7 +4051,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ]
     ]
@@ -3871,6 +4085,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -3895,7 +4111,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ]
     ]
@@ -3927,6 +4145,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -3951,6 +4171,8 @@
       "2024-12-01",
       1500000.0,
       2000000.0,
+      null,
+      2026,
       null,
       "yes"
      ]
@@ -3983,6 +4205,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -4017,6 +4241,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -4041,6 +4267,8 @@
       "2024-12-01",
       0.0,
       0.0,
+      null,
+      2025,
       null,
       "no"
      ]
@@ -4073,6 +4301,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -4107,6 +4337,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -4121,7 +4353,7 @@
    "params": [
     [
      "own_role",
-     "COORDINATOR"
+     "Coordinator"
     ]
    ],
    "facets": true,
@@ -4141,6 +4373,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -4167,7 +4401,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ],
      [
@@ -4184,7 +4420,9 @@
       "2025-03-29",
       null,
       null,
-      "COORDINATOR",
+      null,
+      2019,
+      "Coordinator",
       "no"
      ]
     ],
@@ -4227,11 +4465,11 @@
      ],
      "own_role": [
       {
-       "value": "COORDINATOR",
+       "value": "Coordinator",
        "count": 2
       },
       {
-       "value": "BENEFICIARY",
+       "value": "Beneficiary",
        "count": 1
       },
       {
@@ -4288,6 +4526,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -4315,6 +4555,8 @@
       1500000.0,
       2000000.0,
       null,
+      2026,
+      null,
       "yes"
      ],
      [
@@ -4332,6 +4574,8 @@
       0.0,
       0.0,
       null,
+      2025,
+      null,
       "no"
      ]
     ]
@@ -4343,7 +4587,7 @@
    "params": [
     [
      "own_role",
-     "COORDINATOR"
+     "Coordinator"
     ]
    ],
    "facets": true,
@@ -4363,6 +4607,8 @@
      "requested_ec_contribution",
      "total_cost",
      "partner_rows",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -4387,7 +4633,9 @@
       800000.0,
       1000000.0,
       2,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ]
     ],
@@ -4418,15 +4666,15 @@
      ],
      "own_role": [
       {
-       "value": "ASSOCIATED",
+       "value": "Associated",
        "count": 1
       },
       {
-       "value": "BENEFICIARY",
+       "value": "Beneficiary",
        "count": 1
       },
       {
-       "value": "COORDINATOR",
+       "value": "Coordinator",
        "count": 1
       },
       {
@@ -4481,7 +4729,7 @@
      [
       "ALPHA",
       100000.0,
-      "COORDINATOR",
+      "Coordinator",
       80000.0
      ]
     ]
@@ -4553,6 +4801,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -4581,7 +4831,9 @@
       "2026-06-30",
       75000.5,
       75000.5,
-      "BENEFICIARY",
+      42000.5,
+      null,
+      "Beneficiary",
       "yes"
      ],
      [
@@ -4598,7 +4850,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ],
      [
@@ -4615,6 +4869,8 @@
       "2024-12-01",
       1500000.0,
       2000000.0,
+      null,
+      2026,
       null,
       "yes"
      ]
@@ -4666,11 +4922,11 @@
      ],
      "own_role": [
       {
-       "value": "BENEFICIARY",
+       "value": "Beneficiary",
        "count": 1
       },
       {
-       "value": "COORDINATOR",
+       "value": "Coordinator",
        "count": 1
       },
       {
@@ -4727,6 +4983,8 @@
      "requested_ec_contribution",
      "total_cost",
      "partner_rows",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -4755,7 +5013,9 @@
       10.0,
       20.0,
       1,
-      "ASSOCIATED",
+      7.25,
+      null,
+      "Associated",
       "no"
      ],
      [
@@ -4773,6 +5033,8 @@
       null,
       0,
       null,
+      null,
+      null,
       "no"
      ],
      [
@@ -4789,6 +5051,8 @@
       500.0,
       900.5,
       1,
+      null,
+      2024,
       null,
       "no"
      ]
@@ -4840,7 +5104,7 @@
      ],
      "own_role": [
       {
-       "value": "ASSOCIATED",
+       "value": "Associated",
        "count": 1
       },
       {
@@ -4897,6 +5161,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -4929,7 +5195,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ],
      [
@@ -4946,7 +5214,9 @@
       "2025-03-29",
       null,
       null,
-      "COORDINATOR",
+      null,
+      2019,
+      "Coordinator",
       "no"
      ],
      [
@@ -4963,6 +5233,8 @@
       "2024-12-01",
       0.0,
       0.0,
+      null,
+      2025,
       null,
       "no"
      ],
@@ -4981,6 +5253,8 @@
       1500000.0,
       2000000.0,
       null,
+      2026,
+      null,
       "yes"
      ],
      [
@@ -4997,7 +5271,9 @@
       "2026-06-30",
       75000.5,
       75000.5,
-      "BENEFICIARY",
+      42000.5,
+      null,
+      "Beneficiary",
       "yes"
      ]
     ]
@@ -5033,6 +5309,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -5066,6 +5344,8 @@
       1500000.0,
       2000000.0,
       null,
+      2026,
+      null,
       "yes"
      ],
      [
@@ -5083,6 +5363,8 @@
       0.0,
       0.0,
       null,
+      2025,
+      null,
       "no"
      ],
      [
@@ -5099,7 +5381,9 @@
       "2025-03-29",
       null,
       null,
-      "COORDINATOR",
+      null,
+      2019,
+      "Coordinator",
       "no"
      ],
      [
@@ -5116,7 +5400,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ],
      [
@@ -5133,7 +5419,9 @@
       "2026-06-30",
       75000.5,
       75000.5,
-      "BENEFICIARY",
+      42000.5,
+      null,
+      "Beneficiary",
       "yes"
      ]
     ]
@@ -5169,6 +5457,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -5201,7 +5491,9 @@
       "2025-03-29",
       null,
       null,
-      "COORDINATOR",
+      null,
+      2019,
+      "Coordinator",
       "no"
      ],
      [
@@ -5218,7 +5510,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ],
      [
@@ -5235,7 +5529,9 @@
       "2026-06-30",
       75000.5,
       75000.5,
-      "BENEFICIARY",
+      42000.5,
+      null,
+      "Beneficiary",
       "yes"
      ],
      [
@@ -5253,6 +5549,8 @@
       1500000.0,
       2000000.0,
       null,
+      2026,
+      null,
       "yes"
      ],
      [
@@ -5269,6 +5567,8 @@
       "2024-12-01",
       0.0,
       0.0,
+      null,
+      2025,
       null,
       "no"
      ]
@@ -5305,6 +5605,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -5338,6 +5640,8 @@
       1500000.0,
       2000000.0,
       null,
+      2026,
+      null,
       "yes"
      ],
      [
@@ -5354,7 +5658,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ],
      [
@@ -5371,7 +5677,9 @@
       "2026-06-30",
       75000.5,
       75000.5,
-      "BENEFICIARY",
+      42000.5,
+      null,
+      "Beneficiary",
       "yes"
      ],
      [
@@ -5389,6 +5697,8 @@
       0.0,
       0.0,
       null,
+      2025,
+      null,
       "no"
      ],
      [
@@ -5405,7 +5715,9 @@
       "2025-03-29",
       null,
       null,
-      "COORDINATOR",
+      null,
+      2019,
+      "Coordinator",
       "no"
      ]
     ]
@@ -5441,6 +5753,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -5473,7 +5787,9 @@
       "2026-06-30",
       75000.5,
       75000.5,
-      "BENEFICIARY",
+      42000.5,
+      null,
+      "Beneficiary",
       "yes"
      ],
      [
@@ -5490,7 +5806,9 @@
       "2025-03-29",
       null,
       null,
-      "COORDINATOR",
+      null,
+      2019,
+      "Coordinator",
       "no"
      ],
      [
@@ -5507,7 +5825,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ],
      [
@@ -5525,6 +5845,8 @@
       1500000.0,
       2000000.0,
       null,
+      2026,
+      null,
       "yes"
      ],
      [
@@ -5541,6 +5863,8 @@
       "2024-12-01",
       0.0,
       0.0,
+      null,
+      2025,
       null,
       "no"
      ]
@@ -5577,6 +5901,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -5609,7 +5935,9 @@
       "2026-06-30",
       75000.5,
       75000.5,
-      "BENEFICIARY",
+      42000.5,
+      null,
+      "Beneficiary",
       "yes"
      ],
      [
@@ -5626,7 +5954,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ],
      [
@@ -5643,7 +5973,9 @@
       "2025-03-29",
       null,
       null,
-      "COORDINATOR",
+      null,
+      2019,
+      "Coordinator",
       "no"
      ],
      [
@@ -5661,6 +5993,8 @@
       1500000.0,
       2000000.0,
       null,
+      2026,
+      null,
       "yes"
      ],
      [
@@ -5677,6 +6011,8 @@
       "2024-12-01",
       0.0,
       0.0,
+      null,
+      2025,
       null,
       "no"
      ]
@@ -5713,6 +6049,8 @@
      "requested_ec_contribution",
      "total_cost",
      "partner_rows",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -5745,7 +6083,9 @@
       800000.0,
       1000000.0,
       2,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ],
      [
@@ -5762,7 +6102,9 @@
       0.0,
       0.0,
       1,
-      "BENEFICIARY",
+      42000.5,
+      null,
+      "Beneficiary",
       "yes"
      ],
      [
@@ -5780,6 +6122,8 @@
       900.5,
       1,
       null,
+      2024,
+      null,
       "no"
      ],
      [
@@ -5796,7 +6140,9 @@
       10.0,
       20.0,
       1,
-      "ASSOCIATED",
+      7.25,
+      null,
+      "Associated",
       "no"
      ],
      [
@@ -5813,6 +6159,8 @@
       null,
       null,
       0,
+      null,
+      null,
       null,
       "no"
      ]
@@ -5849,6 +6197,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -5875,7 +6225,9 @@
       "2026-06-30",
       75000.5,
       75000.5,
-      "BENEFICIARY",
+      42000.5,
+      null,
+      "Beneficiary",
       "yes"
      ],
      [
@@ -5892,7 +6244,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ]
     ]
@@ -5928,6 +6282,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -5954,7 +6310,9 @@
       "2025-03-29",
       null,
       null,
-      "COORDINATOR",
+      null,
+      2019,
+      "Coordinator",
       "no"
      ],
      [
@@ -5971,6 +6329,8 @@
       "2024-12-01",
       1500000.0,
       2000000.0,
+      null,
+      2026,
       null,
       "yes"
      ]
@@ -6007,6 +6367,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -6031,6 +6393,8 @@
       "2024-12-01",
       0.0,
       0.0,
+      null,
+      2025,
       null,
       "no"
      ]
@@ -6067,6 +6431,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -6210,11 +6576,11 @@
      ],
      "own_role": [
       {
-       "value": "COORDINATOR",
+       "value": "Coordinator",
        "count": 2
       },
       {
-       "value": "BENEFICIARY",
+       "value": "Beneficiary",
        "count": 1
       },
       {
@@ -6322,7 +6688,7 @@
      ],
      "own_role": [
       {
-       "value": "COORDINATOR",
+       "value": "Coordinator",
        "count": 1
       },
       {
@@ -6499,6 +6865,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -6523,7 +6891,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ]
     ],
@@ -6562,7 +6932,7 @@
      ],
      "own_role": [
       {
-       "value": "COORDINATOR",
+       "value": "Coordinator",
        "count": 1
       }
      ],
@@ -6831,6 +7201,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -6855,6 +7227,8 @@
       "2024-12-01",
       0.0,
       0.0,
+      null,
+      2025,
       null,
       "no"
      ]
@@ -6887,6 +7261,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -6911,6 +7287,8 @@
       "2024-12-01",
       0.0,
       0.0,
+      null,
+      2025,
       null,
       "no"
      ]
@@ -6943,6 +7321,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -6967,6 +7347,8 @@
       "2024-12-01",
       0.0,
       0.0,
+      null,
+      2025,
       null,
       "no"
      ]
@@ -6999,6 +7381,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -7023,6 +7407,8 @@
       "2024-12-01",
       0.0,
       0.0,
+      null,
+      2025,
       null,
       "no"
      ]
@@ -7055,6 +7441,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -7123,6 +7511,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -7147,7 +7537,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ]
     ]
@@ -7179,6 +7571,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -7203,7 +7597,9 @@
       "2025-12-15",
       200000.0,
       250000.0,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ]
     ]
@@ -7235,6 +7631,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -7259,6 +7657,8 @@
       "2024-12-01",
       0.0,
       0.0,
+      null,
+      2025,
       null,
       "no"
      ]
@@ -7291,6 +7691,8 @@
      "requested_ec_contribution",
      "total_cost",
      "partner_rows",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -7315,7 +7717,9 @@
       800000.0,
       1000000.0,
       2,
-      "COORDINATOR",
+      500000.0,
+      null,
+      "Coordinator",
       "yes"
      ]
     ]
@@ -7347,6 +7751,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -7381,6 +7787,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -7415,6 +7823,8 @@
      "call_closure_date",
      "requested_ec_contribution",
      "total_cost",
+     "granted_ec",
+     "call_year",
      "own_role",
      "in_latest_import"
     ],
@@ -8310,14 +8720,14 @@
     "rows": [
      [
       "ALPHA",
-      "COORDINATOR",
+      "Coordinator",
       80000.0,
       500000.0,
       null
      ],
      [
       "BETA",
-      "BENEFICIARY",
+      "Beneficiary",
       5.0,
       42000.5,
       null
@@ -8338,7 +8748,7 @@
      ],
      [
       "ZETA",
-      "COORDINATOR",
+      "Coordinator",
       0.0,
       null,
       2019
@@ -8407,11 +8817,11 @@
      ],
      "own_role": [
       {
-       "value": "COORDINATOR",
+       "value": "Coordinator",
        "count": 2
       },
       {
-       "value": "BENEFICIARY",
+       "value": "Beneficiary",
        "count": 1
       },
       {
@@ -8490,14 +8900,14 @@
     "rows": [
      [
       "ALPHA",
-      "COORDINATOR",
+      "Coordinator",
       500000.0,
       500000.0,
       null
      ],
      [
       "DELTA",
-      "BENEFICIARY",
+      "Beneficiary",
       42000.5,
       42000.5,
       null
@@ -8518,7 +8928,7 @@
      ],
      [
       "THETA",
-      "ASSOCIATED",
+      "Associated",
       7.25,
       7.25,
       null
@@ -8579,15 +8989,15 @@
      ],
      "own_role": [
       {
-       "value": "ASSOCIATED",
+       "value": "Associated",
        "count": 1
       },
       {
-       "value": "BENEFICIARY",
+       "value": "Beneficiary",
        "count": 1
       },
       {
-       "value": "COORDINATOR",
+       "value": "Coordinator",
        "count": 1
       },
       {
@@ -8628,11 +9038,11 @@
    "params": [
     [
      "own_role",
-     "COORDINATOR"
+     "Coordinator"
     ],
     [
      "own_role",
-     "BENEFICIARY"
+     "Beneficiary"
     ],
     [
      "columns",
@@ -8659,15 +9069,15 @@
     "rows": [
      [
       "BETA",
-      "BENEFICIARY"
+      "Beneficiary"
      ],
      [
       "ALPHA",
-      "COORDINATOR"
+      "Coordinator"
      ],
      [
       "ZETA",
-      "COORDINATOR"
+      "Coordinator"
      ]
     ],
     "facets": {
@@ -8721,11 +9131,11 @@
      ],
      "own_role": [
       {
-       "value": "COORDINATOR",
+       "value": "Coordinator",
        "count": 2
       },
       {
-       "value": "BENEFICIARY",
+       "value": "Beneficiary",
        "count": 1
       },
       {
@@ -8766,7 +9176,7 @@
    "params": [
     [
      "own_role",
-     "BENEFICIARY"
+     "Beneficiary"
     ],
     [
      "columns",
@@ -8790,7 +9200,7 @@
     "rows": [
      [
       "DELTA",
-      "BENEFICIARY",
+      "Beneficiary",
       42000.5
      ]
     ],
@@ -8821,15 +9231,15 @@
      ],
      "own_role": [
       {
-       "value": "ASSOCIATED",
+       "value": "Associated",
        "count": 1
       },
       {
-       "value": "BENEFICIARY",
+       "value": "Beneficiary",
        "count": 1
       },
       {
-       "value": "COORDINATOR",
+       "value": "Coordinator",
        "count": 1
       },
       {
@@ -9530,7 +9940,7 @@
      ],
      "own_role": [
       {
-       "value": "BENEFICIARY",
+       "value": "Beneficiary",
        "count": 1
       }
      ],
@@ -9648,7 +10058,7 @@
      ],
      "own_role": [
       {
-       "value": "ASSOCIATED",
+       "value": "Associated",
        "count": 1
       },
       {
@@ -9943,7 +10353,9 @@
       "Call closure",
       "Requested EC contribution",
       "Total cost",
-      "Rolle",
+      "Granted EU contribution (own)",
+      "Call year",
+      "Role",
       "In latest import"
      ],
      [
@@ -9963,7 +10375,9 @@
       },
       75000.5,
       75000.5,
-      "BENEFICIARY",
+      42000.5,
+      null,
+      "Beneficiary",
       "yes"
      ],
      [
@@ -9985,7 +10399,9 @@
       },
       200000,
       250000,
-      "COORDINATOR",
+      500000,
+      null,
+      "Coordinator",
       "yes"
      ],
      [
@@ -10007,7 +10423,9 @@
       },
       null,
       null,
-      "COORDINATOR",
+      null,
+      2019,
+      "Coordinator",
       "no"
      ],
      [
@@ -10030,6 +10448,8 @@
       1500000,
       2000000,
       null,
+      2026,
+      null,
       "yes"
      ],
      [
@@ -10051,6 +10471,8 @@
       },
       0,
       0,
+      null,
+      2025,
       null,
       "no"
      ]
@@ -10131,7 +10553,7 @@
       "Partners",
       "Our total cost",
       "Requested EU contribution (own)",
-      "Rolle",
+      "Role",
       "In latest import",
       "First imported",
       "Changed (imported)",
@@ -10165,7 +10587,7 @@
       3,
       0,
       0,
-      "COORDINATOR",
+      "Coordinator",
       "no",
       "2026-03-01 09:00",
       null,
@@ -10265,7 +10687,7 @@
       1,
       10,
       5,
-      "BENEFICIARY",
+      "Beneficiary",
       "yes",
       "2026-03-01 09:00",
       null,
@@ -10299,7 +10721,7 @@
       2,
       100000,
       80000,
-      "COORDINATOR",
+      "Coordinator",
       "yes",
       "2026-03-01 09:00",
       "2026-03-08 09:00",
@@ -10384,7 +10806,7 @@
       "Partners (listed)",
       "Our total cost",
       "Requested EU contribution (own)",
-      "Rolle",
+      "Role",
       "In latest import",
       "First imported",
       "Changed (imported)",
@@ -10417,7 +10839,7 @@
       1,
       5,
       7.25,
-      "ASSOCIATED",
+      "Associated",
       "no",
       "2026-03-01 09:00",
       null,
@@ -10516,7 +10938,7 @@
       1,
       1000,
       42000.5,
-      "BENEFICIARY",
+      "Beneficiary",
       "yes",
       "2026-03-01 09:00",
       null,
@@ -10553,7 +10975,7 @@
       2,
       600000,
       500000,
-      "COORDINATOR",
+      "Coordinator",
       "yes",
       "2026-03-01 09:00",
       "2026-03-08 09:00",
@@ -11363,7 +11785,7 @@
      [
       "Local ID",
       "Acronym",
-      "Rolle",
+      "Role",
       "Granted EU contribution (own)",
       "Call year",
       "PI",
@@ -11373,7 +11795,7 @@
      [
       "98770c2c-c094-537c-b2e0-1b3e852ec2dd",
       "ALPHA",
-      "COORDINATOR",
+      "Coordinator",
       500000,
       null,
       "Erika Mustermann",
@@ -11383,7 +11805,7 @@
      [
       "05fd7662-8f77-54af-871b-86eefeb6c8d2",
       "DELTA",
-      "BENEFICIARY",
+      "Beneficiary",
       42000.5,
       null,
       "Prof. Dr. Max Beispiel",
@@ -11413,7 +11835,7 @@
      [
       "4feac418-b78e-5f2b-acd3-fb0b7e351ed7",
       "THETA",
-      "ASSOCIATED",
+      "Associated",
       7.25,
       null,
       null,
@@ -11481,7 +11903,7 @@
      [
       "Local ID",
       "Acronym",
-      "Rolle",
+      "Role",
       "Requested EU contribution (own)",
       "Granted EU contribution (own)",
       "Call year"
@@ -11489,7 +11911,7 @@
      [
       "86cf770c-9695-567f-8800-7fe06f9d4d42",
       "ALPHA",
-      "COORDINATOR",
+      "Coordinator",
       80000,
       500000,
       null
@@ -11497,7 +11919,7 @@
      [
       "70da863d-21bd-5ac7-9a81-053e533a16c1",
       "BETA",
-      "BENEFICIARY",
+      "Beneficiary",
       5,
       42000.5,
       null
@@ -11521,7 +11943,7 @@
      [
       "9dac9a75-9221-5ee6-bbd6-3502ee458924",
       "ZETA",
-      "COORDINATOR",
+      "Coordinator",
       0,
       null,
       2019

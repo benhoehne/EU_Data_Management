@@ -171,9 +171,9 @@ COMMON_TAIL = (
     _c("own_total_cost", "Our total cost", "money", None, "range", default=False),
     _c("own_requested_ec", "Requested EU contribution (own)", "money", None, "range",
        default=False),
-    _c("granted_ec", "Granted EU contribution (own)", "money", None, "range", default=False),
-    _c("call_year", "Call year", "int", None, "range", default=False),
-    _c("own_role", "Rolle", "enum", None, "multi"),
+    _c("granted_ec", "Granted EU contribution (own)", "money", None, "range"),
+    _c("call_year", "Call year", "int", None, "range"),
+    _c("own_role", "Role", "enum", None, "multi"),
     _c("in_latest_import", "In latest import", "flag", None, "multi"),
     _c("first_imported_at", "First imported", "date_iso", filter="range", default=False),
     _c("source_changed_at", "Changed (imported)", "date_iso", filter="range", default=False),
@@ -399,7 +399,9 @@ def raw_expr(column: Column, ctx: Context):
     model = ctx.model
     key = column.key
     if key == "own_role":
-        return func.upper(_own_partner_value(ctx, "role"))
+        # Portal roles are upper case (COORDINATOR); show and filter them as "Coordinator".
+        role = _own_partner_value(ctx, "role")
+        return func.upper(func.substr(role, 1, 1)).concat(func.lower(func.substr(role, 2)))
     if key == "own_total_cost":
         return _own_partner_value(ctx, "total_cost")
     if key == "own_requested_ec":

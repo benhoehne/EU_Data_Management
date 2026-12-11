@@ -247,14 +247,14 @@ def test_call_year_is_the_first_dash_20yy_group():
 def test_derived_columns_are_read_per_row_from_the_own_partner_row():
     rows = {r[0]: r for r in _expect("derived_columns_proposals")["rows"]}
     # acronym, own_role, own_requested_ec, granted_ec, call_year
-    assert rows["ALPHA"][1:4] == ["COORDINATOR", 80000.0, 500000.0]  # granted: linked project j1
-    assert rows["BETA"][1:4] == ["BENEFICIARY", 5.0, 42000.5]
+    assert rows["ALPHA"][1:4] == ["Coordinator", 80000.0, 500000.0]  # granted: linked project j1
+    assert rows["BETA"][1:4] == ["Beneficiary", 5.0, 42000.5]
     assert rows["GAMMA"][1:4] == [None, None, None]  # no own partner row; linked project has none
     assert rows["EPSILON"][3] is None  # two links: j5 has an own row but is not used
     assert [rows[a][4] for a in ("ALPHA", "EPSILON", "GAMMA", "ZETA")] == [None, 2025, 2026, 2019]
     projects = {r[0]: r for r in _expect("derived_columns_projects")["rows"]}
-    assert projects["ALPHA"][1:4] == ["COORDINATOR", 500000.0, 500000.0]
-    assert projects["THETA"][1:4] == ["ASSOCIATED", 7.25, 7.25]
+    assert projects["ALPHA"][1:4] == ["Coordinator", 500000.0, 500000.0]
+    assert projects["THETA"][1:4] == ["Associated", 7.25, 7.25]
 
 
 def test_carry_over_rules():

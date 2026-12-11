@@ -180,10 +180,10 @@ fn common_tail() -> Vec<Column> {
             Money,
             None,
             Range,
-            false,
+            true,
         ),
-        col_attr("call_year", "Call year", Int, None, Range, false),
-        col_attr("own_role", "Rolle", Enum, None, Multi, true),
+        col_attr("call_year", "Call year", Int, None, Range, true),
+        col_attr("own_role", "Role", Enum, None, Multi, true),
         col_attr(
             "in_latest_import",
             "In latest import",
@@ -541,7 +541,11 @@ fn classification_expr(attr: &str, part: &str) -> String {
 fn raw_expr(column: &Column, ctx: &Context, b: &mut Binder) -> String {
     let key = column.key.as_str();
     match key {
-        "own_role" => return format!("upper({})", own_partner_value(ctx, b, "role")),
+        "own_role" => {
+            // Portal roles are upper case (COORDINATOR); show and filter them as "Coordinator".
+            let role = own_partner_value(ctx, b, "role");
+            return format!("upper(substr({role}, 1, 1)) || lower(substr({role}, 2))");
+        }
         "own_total_cost" => return own_partner_value(ctx, b, "total_cost"),
         "own_requested_ec" => return own_partner_value(ctx, b, "requested_ec_contribution"),
         "granted_ec" => return granted_ec(ctx, b),

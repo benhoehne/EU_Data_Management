@@ -161,7 +161,7 @@ def test_contains_and_search_cover_partners_and_escape_wildcards(populated):
 
 
 def test_own_role_and_own_share(populated):
-    page, _, _ = run(populated, EntityType.PROPOSALS, [("own_role", "COORDINATOR")])
+    page, _, _ = run(populated, EntityType.PROPOSALS, [("own_role", "Coordinator")])
     assert acronyms(page) == ["ALPHA"]
     page, _, _ = run(populated, EntityType.PROPOSALS, [("own_role", explore.BLANK)])
     assert acronyms(page) == ["GAMMA"]  # we are not a partner there
@@ -300,7 +300,7 @@ def test_record_endpoint_returns_partners_history_and_hides_other_org(client):
     rows = client.get("/api/proposals/rows", params={"q": "alpha study"}).json()["rows"]
     assert len(rows) == 1
     record = client.get(f"/api/proposals/record/{rows[0]['_id']}").json()
-    assert record["fields"]["own_role"]["value"] == "COORDINATOR"
+    assert record["fields"]["own_role"]["value"] == "Coordinator"
     assert {p["name"] for p in record["partners"]} == {"Our University", "Other Partner"}
     assert [p["own"] for p in record["partners"] if p["name"] == "Our University"] == [True]
     assert record["history"][0]["type"] == "created"
