@@ -469,7 +469,10 @@ Handover / next session: `docs/handover.md`.
 | Display decisions | ✅ 2026-12-11 | role shown/filtered as "Coordinator", label "Role", call year + granted EU contribution visible by default; localisation (EN default, DE/FR/ES): agent `i18n` running |
 | macOS in-place update | ✅ 2026-12-11 merged (`docs/status/mac-update.md`) | verified archive extracted next to the app, bundle swap with rollback, quarantine removed, relaunch; refuses translocated/read-only locations. Effective from the next release on (installed 0.0.3 needs one manual update); not yet tried on a real release |
 | CI incident | ✅ fixed 2026-12-11 | `explorer.yml` was invalid YAML from the B5 merge (unquoted `: ` in a step name) → explorer CI did not run for 11 pushes; fixed in `7bdc337`; validate workflow YAML after merges |
-| B7–B8 (packaging) | ⬜ | Mac |
+| G7 rehearsal (automated) | ✅ 2026-12-11 (`docs/status/G7-rehearsal.md`) | `explorer-core/tests/g7_rehearsal.rs`: all G7 steps on synthetic data with the real Rust core + Python operator (edit, conflict + re-apply, PI → candidate → accept → merge, carry-over, undo, weekly fetch, add_choices, recover). Real G7 on pilot devices stays an owner step. G2 input: equal PI + portal number + different title → no candidate |
+| B8 user guide (draft) | ✅ 2026-12-11 | `docs/user-guide.md`; labels to re-check after i18n; screenshots later |
+| D18 / B9 teams | ◆ open – owner | added to the plan 2026-12-11 (options A/B/C, recommendation B) |
+| B7 packaging | ⏳ agent running | Mac |
 | Phase C (Microsoft Lists) | ⏸ deferred | decided last (C0), may be dropped |
 
 ### Step 0.1 result (2026-12-10, Windows, Python 3.11 `.venv`)
