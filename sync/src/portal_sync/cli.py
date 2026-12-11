@@ -160,6 +160,42 @@ def changes(run_id: str, config: ConfigOpt = None) -> None:
         typer.echo(format_changes(session, run_id))
 
 
+@app.command("identity-report")
+def identity_report(config: ConfigOpt = None) -> None:
+    """Read-only proposal identity analysis over retained raw exports (counts and shapes only).
+
+    Needs `retain_raw_exports = true` at import time. Never prints record content and
+    opens the database read-only. Evidence for decision D1 (plan v2, step A1).
+    """
+    from sqlalchemy.exc import OperationalError
+
+    from .services import identity_report as ir
+
+    cfg = _load_config(config)
+    try:
+        engine = database.make_readonly_engine(cfg.database_path())
+    except FileNotFoundError as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    try:
+        factory = database.make_session_factory(engine)
+        with factory() as session:
+            runs, without = ir.load_runs(session, cfg.portal.organisation_id)
+    except OperationalError as exc:
+        typer.echo("error: database has no import history yet (run `db upgrade` and import)", err=True)
+        raise typer.Exit(code=2) from exc
+    finally:
+        engine.dispose()
+    if not runs:
+        typer.echo(ir.NO_RETAINED_MESSAGE, err=True)
+        if without:
+            typer.echo(f"({without} successful proposal run(s) exist without retained payload)", err=True)
+        raise typer.Exit(code=3)
+    report = ir.analyse(runs)
+    report.runs_without_payload = without
+    typer.echo(ir.format_report(report))
+
+
 @db_app.command()
 def upgrade(config: ConfigOpt = None) -> None:
     """Create or upgrade the database schema."""
