@@ -123,6 +123,26 @@ class UiConfig(BaseModel):
     default_page_size: int = 50
 
 
+class SharedConfig(BaseModel):
+    """Shared folder the Explorer app reads (plan A6). ``root`` is a per-machine setting."""
+
+    root: str
+    subfolder: str = "EU-Data-Explorer"
+    keep_snapshots: int = Field(default=5, ge=2)
+    signing_key: str = "runtime/keys/minisign.key"
+    changeset_quarantine_hours: int = Field(default=24, ge=0)
+    min_app_version: str = "0.1.0"
+    # Guard 6: allowed relative size change against the previous snapshot (0.5 = +-50 %).
+    size_tolerance: float = Field(default=0.5, gt=0)
+    # Guard 3 uses [import].shrink_ratio.
+
+    def root_path(self) -> Path:
+        return Path(self.root).expanduser()
+
+    def signing_key_path(self) -> Path:
+        return resolve_local_path(self.signing_key)
+
+
 class AppConfig(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
@@ -131,6 +151,7 @@ class AppConfig(BaseModel):
     database: DatabaseConfig = Field(default_factory=DatabaseConfig)
     acquisition: AcquisitionConfig = Field(default_factory=AcquisitionConfig)
     ui: UiConfig = Field(default_factory=UiConfig)
+    shared: SharedConfig | None = None
     import_: ImportConfig = Field(default_factory=ImportConfig, alias="import")
     identity: IdentityConfig = Field(default_factory=IdentityConfig)
 
