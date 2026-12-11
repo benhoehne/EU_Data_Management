@@ -151,6 +151,8 @@ class SharedConfig(BaseModel):
     changeset_quarantine_hours: int = Field(default=24, ge=0)
     # lowest app that reads contract v1 and trusts the production key (first release 0.0.2)
     min_app_version: str = "0.0.2"
+    # GitHub repository whose releases `release mirror` copies into releases/ (D7 fallback).
+    releases_repo: str = "benhoehne/EU_Data_Management"
     # Guard 6: allowed relative size change against the previous snapshot (0.5 = +-50 %).
     size_tolerance: float = Field(default=0.5, gt=0)
     # Guard 3 uses [import].shrink_ratio.

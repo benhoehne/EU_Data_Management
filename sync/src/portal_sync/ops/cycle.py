@@ -53,7 +53,14 @@ class CycleReport:
     phases: list[PhaseResult] = field(default_factory=list)
     exit_code: int = 0
     manifest: dict | None = None
-    lines: list[str] = field(default_factory=list)
+    details: dict[int, list[str]] = field(default_factory=dict)
+
+    @property
+    def lines(self) -> list[str]:
+        return [ln for n in sorted(self.details) for ln in self.details[n]]
+
+    def detail(self, number: int, *lines: str) -> None:
+        self.details.setdefault(number, []).extend(lines)
 
     def add(self, number: int, status: str, detail: str = "") -> None:
         self.phases.append(PhaseResult(number, status, detail))
@@ -62,7 +69,7 @@ class CycleReport:
         out = [f"portal-sync run report ({'DRY RUN' if self.dry_run else 'live'})"]
         for p in self.phases:
             out.append(f"  phase {p.number} {PHASE_NAMES[p.number]:<10} {p.status:<8} {p.detail}")
-        out.extend(self.lines)
+            out.extend(f"      {ln.strip()}" for ln in self.details.get(p.number, []))
         out.append(f"exit code: {self.exit_code}")
         return "\n".join(out)
 
@@ -188,7 +195,7 @@ def _run(report, cfg, layout, pair, factory, work_db, workdir, wanted, fetch, dr
             bad = [f for f in ingest.files if f.status in ("error", "pending", "rejected")]
             report.add(1, "warning" if bad else "ok", ingest.summary())
             for f in bad:
-                report.lines.append(f"  {f.status}: {f.path.name}: {f.reason}")
+                report.detail(1, f"{f.status}: {f.path.name}: {f.reason}")
         else:
             skip(1, "not requested")
         # ---- 2 fetch
@@ -237,8 +244,8 @@ def _run(report, cfg, layout, pair, factory, work_db, workdir, wanted, fetch, dr
                 built.path, previous_local, shrink_ratio=cfg.import_.shrink_ratio,
                 size_tolerance=shared.size_tolerance,
                 previous_size=state.manifest["size"] if state is not None and state.ok else None)
-            report.lines.extend(
-                f"  guard {r.name}: {'ok' if r.ok else 'FAILED'} - {r.detail}" for r in results)
+            report.detail(6, *(
+                f"guard {r.name}: {'ok' if r.ok else 'FAILED'} - {r.detail}" for r in results))
             raise_on_failure(results)
             report.add(6, "ok", f"{len(results)} guards passed")
         else:

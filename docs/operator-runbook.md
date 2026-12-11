@@ -34,7 +34,22 @@ git-ignored `sync/runtime/`. No real path, key or record ever goes into Git.
 3. Read the report (also saved to `runtime/reports/`): new/changed records, ingested changesets,
    conflicts, rejected files, guard results. If the fetch failed, the run still publishes the
    ingested edits and exits with the fetch error code.
-4. `portal-sync status` for the overview.
+4. `portal-sync status` for the overview. It starts with the operator role: `active`, or
+   `HANDED OVER at <time> (by host <name>)` when this master was handed over (writing commands refuse
+   here), followed by the last published seq of this master next to the seq of the manifest in the
+   shared folder and a one-line verdict (in step / this master is behind / ahead / unverifiable).
+
+   In the run report, detail lines (rejected changesets under phase 1, one `guard ...` line per guard
+   under phase 6) are indented directly below their phase, for example:
+
+   ```
+     phase 5 build      ok       120 records, 14 user values, 90112 bytes
+     phase 6 guards     ok       6 guards passed
+         guard 4 integrity: ok - integrity ok, user_version matches
+         guard 6 size: ok - 90112 bytes vs previous 90000 (allowed 45000..135000)
+     phase 7 publish    ok       published seq 4 (explorer-4.sqlite3)
+   ```
+   A failed guard shows its `FAILED` line under phase 6, which is marked `failed`.
 
 ## Ad hoc: `portal-sync cycle`
 
@@ -167,9 +182,20 @@ portal data) is re-fetched.
 
 Releases are built, signed and published by `.github/workflows/release.yml` on a `v<x.y.z>` tag
 after approval in the `release` environment. Do not sign locally with the production key.
-The shared-folder fallback channel (`releases/` with a signed `latest.json`) exists as library code
-(`portal_sync.publishing.fixture.publish_release`); a `portal-sync release` command is not built yet
-(open point, see `docs/status/A6.md`).
+The shared-folder fallback channel (`releases/` with a signed `latest.json`, used by the app only
+when GitHub is unreachable) is filled by **`portal-sync release mirror <version>`**:
+
+1. The owner approves the GitHub release (workflow `release` environment) and it is published.
+2. Afterwards, on the operator machine: `portal-sync release mirror 0.0.2` (`--dry-run` first if you
+   like). It downloads `latest.json`, `latest.json.minisig` and the installers from
+   `https://github.com/<repo>/releases/download/v0.0.2/` (repo: `[shared].releases_repo`, no token,
+   no API), verifies the signature of `latest.json` against the public key embedded in the app
+   (`explorer/src-tauri/pubkey/minisign.pub`, or `--public-key <file>`) and sha256 + size of every
+   installer, and only then writes into `<root>/EU-Data-Explorer/releases/` (installers first, the
+   signed list last, each atomically). Any mismatch refuses with exit 38 and writes nothing.
+3. Without internet or for a workflow artifact: `--from <folder with the release files>`.
+4. It refuses on a handed-over master (36) and on a stale master (35), like `publish`, and never
+   downgrades `releases/` (a newer `latest.json` already there). Re-running is harmless.
 
 ## Exit codes
 
@@ -187,5 +213,6 @@ The shared-folder fallback channel (`releases/` with a signed `latest.json`) exi
 | 35 | stale master: the shared folder is ahead of this master (nothing was touched) |
 | 36 | this master was handed over to another machine (writing commands refuse) |
 | 37 | `handover export/import` refused (nothing was changed) |
+| 38 | `release mirror` refused: download, signature or checksum problem (nothing was written) |
 
 A fetch error code is returned after a run that still published.

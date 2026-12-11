@@ -95,3 +95,10 @@ class HandoverError(PortalSyncError):
 
     code = "HANDOVER"
     exit_code = 37
+
+
+class ReleaseMirrorError(PortalSyncError):
+    """``release mirror`` refused (download failed, signature/checksum mismatch, ...): nothing written."""
+
+    code = "RELEASE_MIRROR"
+    exit_code = 38

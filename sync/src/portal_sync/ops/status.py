@@ -4,8 +4,26 @@ from __future__ import annotations
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from ..config import AppConfig
 from . import changesets
+from .handover import _shared_pair, compare_with_shared, read_master_state
 from .layout import SharedLayout
+
+
+def collect_handover(cfg: AppConfig) -> dict:
+    """Operator-role state: handed over or active, and master seq vs shared manifest seq."""
+    state = read_master_state(cfg.database_path())
+    info = {"handed_over": state.handed_over, "at": state.handed_over_at,
+            "host": state.handed_over_host, "last_seq": state.last_seq,
+            "pending_seq": state.pending_seq, "shared_seq": None, "comparison": None}
+    layout, pair, why = _shared_pair(cfg)
+    if layout is None:
+        info["comparison"] = f"no shared-folder comparison ({why})"
+    else:
+        comparison = compare_with_shared(state, layout, pair)
+        info["shared_seq"] = comparison.shared_seq
+        info["comparison"] = comparison.message()
+    return info
 
 
 def collect_status(session: Session, layout: SharedLayout | None) -> dict:
@@ -84,6 +102,19 @@ def collect_status(session: Session, layout: SharedLayout | None) -> dict:
 
 def format_status(data: dict) -> str:
     lines = []
+    ho = data.get("handover")
+    if ho is not None:
+        if ho["handed_over"]:
+            lines.append(f"operator role: HANDED OVER at {ho['at']} (by host {ho['host']}); "
+                         "cycle/publish/fetch refuse on this machine")
+        else:
+            lines.append("operator role: active (this machine may publish)")
+        mine = ho["last_seq"] if ho["last_seq"] is not None else "none"
+        shared = ho["shared_seq"] if ho["shared_seq"] is not None else "none"
+        lines.append(f"  last published seq: {mine} (this master)  |  {shared} (shared manifest)")
+        if ho["pending_seq"] is not None:
+            lines.append(f"  interrupted publish pending: seq {ho['pending_seq']}")
+        lines.append(f"  {ho['comparison']}")
     lf = data["last_fetch"]
     lines.append(f"last fetch:    {lf[0] if lf else 'never'}")
     lp = data["last_publish"]
