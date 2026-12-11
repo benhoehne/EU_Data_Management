@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - "explorer/**"
+      - "explorer/design/**"
       - "sync/src/portal_sync/publishing/**"
       - "sync/scripts/p0_publish_fixture.py"
       - "sync/scripts/make_release.py"
@@ -13,6 +14,7 @@ on:
   pull_request:
     paths:
       - "explorer/**"
+      - "explorer/design/**"
       - "sync/src/portal_sync/publishing/**"
       - "sync/scripts/p0_publish_fixture.py"
       - "sync/scripts/make_release.py"
@@ -78,10 +80,20 @@ jobs:
           python-version: "3.11"
       - run: python explorer/scripts/check_bundle_config.py
 
+  design:
+    # B0: WCAG contrast of the design tokens (python stdlib only, fast).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -I explorer/design/contrast.py
+
   installers:
     # Unsigned installers for the pilot devices (P0.3). The embedded public key is the one in
     # explorer/src-tauri/pubkey/minisign.pub; the private key never leaves the operator.
-    needs: [check, gate]
+    needs: [check, gate, design]
     strategy:
       fail-fast: false
       matrix:
