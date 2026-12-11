@@ -27,7 +27,7 @@ def test_new_database_uses_versioned_migrations(tmp_path):
     database.upgrade_db(engine)
     assert inspect(engine).has_table("excel_export_states")
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0005"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0006"
         assert connection.scalar(text("PRAGMA user_version")) == 1
 
 
@@ -45,6 +45,10 @@ def test_legacy_create_all_database_is_stamped_and_upgraded(tmp_path):
         for table in ("proposal_partners", "project_partners"):
             for column in ("partner_status", "country", "total_cost", "requested_ec_contribution"):
                 connection.execute(text(f"ALTER TABLE {table} DROP COLUMN {column}"))
+        # ... the link provenance of migration 0006 ...
+        connection.execute(text("DROP TABLE proposal_links"))
+        for column in ("link_source", "candidate_id", "created_at"):
+            connection.execute(text(f"ALTER TABLE proposal_project_links DROP COLUMN {column}"))
         # ... and the match columns / annotation tables replaced by migration 0005.
         for table in ("proposals", "projects"):
             connection.execute(text(f"ALTER TABLE {table} DROP COLUMN merged_into"))
@@ -66,7 +70,7 @@ def test_legacy_create_all_database_is_stamped_and_upgraded(tmp_path):
     database.upgrade_db(engine)
     assert inspect(engine).has_table("export_runs")
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0005"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0006"
         assert connection.scalar(text("SELECT COUNT(*) FROM proposals")) == 1
         # annotation carried over into a user field
         assert connection.scalar(text(

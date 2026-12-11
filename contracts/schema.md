@@ -37,8 +37,14 @@ Common columns: `id` PK, `organisation_key`, `source_number` (portal number), `b
 `total_cost`, `requested_ec_contribution`. (`data_json`, `source_key` not part of the contract.)
 
 ### `proposal_project_links`
-`id` PK, `proposal_id`, `project_id`, `verified_at`, `note`.
-(A3/A4 may add `link_kind` / `link_source` additively.)
+`id` PK, `proposal_id`, `project_id`, `verified_at`, `note`, and (migration `0006`, additive)
+`link_source` (`number` = automatic link on exact portal number, `candidate` = accepted match,
+NULL = older/manual), `candidate_id`, `created_at`.
+
+### `proposal_links` (migration `0006`, additive)
+Resubmission links between two proposals that stay separate records: `id` PK, `left_id`,
+`right_id` (proposals, stored with `left_id < right_id`), `link_kind` (`resubmission`),
+`candidate_id`, `created_by`, `created_at`, `note`.
 
 ## User data
 

@@ -105,6 +105,24 @@ class ImportConfig(BaseModel):
     shrink_ratio: float = 0.5
 
 
+class MatchingConfig(BaseModel):
+    """Candidate generation (step A3). Thresholds are provisional until gateway G2."""
+
+    min_score: dict[str, float] = {
+        "same_proposal": 0.5,
+        "duplicate": 0.5,
+        "resubmission": 0.5,
+        "proposal_project": 0.5,
+    }
+    # Title/acronym similarity (0..1) needed to call two records "similar".
+    min_title_similarity: float = 0.6
+    # Records without PI only get low-score suggestions, capped here (never auto-applied).
+    missing_pi_max_score: float = 0.3
+    missing_pi_min_score: float = 0.1
+    # Deadlines (call closure) within this many days count as "close".
+    deadline_days: int = 14
+
+
 class UiConfig(BaseModel):
     """Local data-explorer UI (read-only; always bound to the loopback interface)."""
 
@@ -122,6 +140,7 @@ class AppConfig(BaseModel):
     database: DatabaseConfig = Field(default_factory=DatabaseConfig)
     acquisition: AcquisitionConfig = Field(default_factory=AcquisitionConfig)
     ui: UiConfig = Field(default_factory=UiConfig)
+    matching: MatchingConfig = Field(default_factory=MatchingConfig)
     import_: ImportConfig = Field(default_factory=ImportConfig, alias="import")
 
     def database_path(self) -> Path:
