@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 
 use explorer_core::db::open_readonly;
-use explorer_core::editing_view::{answer_query, QueryAnswer};
+use explorer_core::editing_view::{answer_query, build_export_pi_missing, QueryAnswer};
 use explorer_core::export::{ExportMeta, Headers};
 use explorer_core::query::detail::{record_detail_as, RecordDetail};
 use explorer_core::query::view::{
@@ -114,7 +114,8 @@ pub struct ExportOutcome {
     pub rows: u64,
 }
 
-/// Exports every row of the filter (visible columns, view sort). The save dialog is opened from
+/// Exports every row of the filter (visible columns, view sort); with `pi_missing` only the rows
+/// of the "PI missing" list. The save dialog is opened from
 /// this async command (a blocking dialog on the main thread would deadlock on macOS).
 #[tauri::command]
 pub async fn export_rows(
@@ -122,6 +123,7 @@ pub async fn export_rows(
     request: QueryRequest,
     format: ExportFormat,
     headers: Option<Headers>,
+    pi_missing: Option<bool>,
 ) -> CmdResult<ExportOutcome> {
     let headers = headers.unwrap_or_default();
     let file = with_snapshot(app.clone(), move |conn, snap, state| {
@@ -132,6 +134,22 @@ pub async fn export_rows(
             .csv_options()
             .map_err(err)?;
         let meta = ExportMeta::now_with_snapshot(snap.seq, &snap.published_at);
+        if pi_missing == Some(true) {
+            // the same rows as the "PI missing" list (pending PI edits counted)
+            let mut slot = state.queue.lock().expect("queue lock");
+            let _ = state.ensure_queue(&mut slot);
+            return build_export_pi_missing(
+                conn,
+                &request,
+                &snap.organisation_key,
+                format,
+                &options,
+                &meta,
+                &headers,
+                slot.as_ref(),
+            )
+            .map_err(err);
+        }
         build_export_with_headers(
             conn,
             &request,

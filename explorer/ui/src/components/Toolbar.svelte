@@ -139,8 +139,8 @@
     <button
       type="button"
       class="tool"
-      disabled={browse.total === 0 || browse.piMissing}
-      title={browse.piMissing ? t("toolbar.exportOffPi") : t("toolbar.export")}
+      disabled={browse.total === 0}
+      title={t("toolbar.export")}
       onclick={() => (ui.exportOpen = true)}
     >
       <Download size={16} aria-hidden="true" />

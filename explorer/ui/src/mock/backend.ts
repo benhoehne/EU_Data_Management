@@ -400,7 +400,7 @@ export function createBackend(options: MockOptions = {}) {
         return detail(args.entity, args.id);
       case "export_rows": {
         const ext = args.format === "csv" ? "csv" : "xlsx";
-        const total = run({ ...args.request, page: 1, page_size: 1 }, false).total;
+        const total = run({ ...args.request, page: 1, page_size: 1 }, false, args.piMissing === true).total;
         return {
           saved: `/Users/synthetic/Downloads/${args.request.entity}-20260315-1100-${total}rows.${ext}`,
           companion: ext === "csv" ? `/Users/synthetic/Downloads/${args.request.entity}-20260315-1100-${total}rows.txt` : null,

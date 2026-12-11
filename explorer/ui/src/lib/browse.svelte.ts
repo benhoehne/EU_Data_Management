@@ -57,7 +57,7 @@ class Browse {
   contains = $state<Record<string, string>>({});
   ranges = $state<Record<string, { min: string; max: string }>>({});
   sort = $state<{ key: string; dir: "asc" | "desc" } | null>(null);
-  /** "PI missing": only rows without a PI (pending PI edits counted). Export is off while it is on. */
+  /** "PI missing": only rows without a PI (pending PI edits counted). Export writes exactly these rows. */
   piMissing = $state(false);
   /** Pending values the rows already carry, by `${row id}|${column key}`. */
   marks = $state<Record<string, PendingCellMark>>({});

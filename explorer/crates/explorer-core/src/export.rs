@@ -9,7 +9,7 @@
 //! The data sheet equals the Python export (`adapters/excel_query.py`); the Rust Filter sheet
 //! additionally names the snapshot. `tests/export_parity.rs` checks both against a shared golden.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, NaiveDate, Utc};
 use rusqlite::Connection;
@@ -48,13 +48,31 @@ fn xlsx_error(error: rust_xlsxwriter::XlsxError) -> Error {
     Error::Other(format!("could not write the Excel file: {error}"))
 }
 
+/// Narrows an export to a named subset of the rows of the query (the "PI missing" view): only
+/// rows whose id is in `ids` are written, in the view's sort order, and the Filter sheet / CSV
+/// summary states `mode`.
+#[derive(Debug, Clone, Copy)]
+pub struct ExportScope<'a> {
+    pub ids: &'a HashSet<String>,
+    pub mode: &'a str,
+}
+
 struct Prepared {
     page: Page,
     columns: Vec<Column>,
 }
 
-fn prepare(conn: &Connection, query: &Query, ctx: &Context) -> Result<Prepared> {
-    let page = run_query(conn, query, ctx, true)?;
+fn prepare(
+    conn: &Connection,
+    query: &Query,
+    ctx: &Context,
+    scope: Option<&ExportScope>,
+) -> Result<Prepared> {
+    let mut page = run_query(conn, query, ctx, true)?;
+    if let Some(scope) = scope {
+        page.rows.retain(|row| scope.ids.contains(&row.id));
+        page.total = page.rows.len() as u64;
+    }
     let all = columns_for(query.entity, &query.user_fields);
     let columns = page
         .columns
@@ -127,8 +145,26 @@ pub fn filter_sheet_lines(
     rows: u64,
     meta: &ExportMeta,
 ) -> Vec<(String, String)> {
+    filter_sheet_lines_scoped(query, ctx, rows, meta, None)
+}
+
+/// [`filter_sheet_lines`] with a `Mode` line right after `Rows` when the export is scoped.
+pub fn filter_sheet_lines_scoped(
+    query: &Query,
+    ctx: &Context,
+    rows: u64,
+    meta: &ExportMeta,
+    scope: Option<&ExportScope>,
+) -> Vec<(String, String)> {
     let filters = describe_filters(query);
     let mut lines = summary_facts(query, ctx, rows, meta);
+    if let Some(scope) = scope {
+        let at = lines
+            .iter()
+            .position(|(k, _)| k == "Rows")
+            .map_or(0, |i| i + 1);
+        lines.insert(at, ("Mode".to_string(), scope.mode.to_string()));
+    }
     lines.push((String::new(), String::new()));
     lines.push((
         "Filters".to_string(),
@@ -252,7 +288,19 @@ pub fn export_xlsx_with_headers(
     meta: &ExportMeta,
     headers: &Headers,
 ) -> Result<(Vec<u8>, u64)> {
-    let Prepared { page, mut columns } = prepare(conn, query, ctx)?;
+    export_xlsx_scoped(conn, query, ctx, meta, headers, None)
+}
+
+/// [`export_xlsx_with_headers`] restricted to a [`ExportScope`] (none = every row).
+pub fn export_xlsx_scoped(
+    conn: &Connection,
+    query: &Query,
+    ctx: &Context,
+    meta: &ExportMeta,
+    headers: &Headers,
+    scope: Option<&ExportScope>,
+) -> Result<(Vec<u8>, u64)> {
+    let Prepared { page, mut columns } = prepare(conn, query, ctx, scope)?;
     relabel(&mut columns, headers);
     let formats = Formats {
         money: Format::new().set_num_format(MONEY_FORMAT),
@@ -290,7 +338,7 @@ pub fn export_xlsx_with_headers(
     {
         let info = workbook.add_worksheet();
         info.set_name("Filter").map_err(xlsx_error)?;
-        for (r, (label, value)) in filter_sheet_lines(query, ctx, page.total, meta)
+        for (r, (label, value)) in filter_sheet_lines_scoped(query, ctx, page.total, meta, scope)
             .iter()
             .enumerate()
         {
@@ -409,7 +457,19 @@ pub fn export_csv_with_headers(
     options: &CsvOptions,
     headers: &Headers,
 ) -> Result<(Vec<u8>, u64)> {
-    let Prepared { page, mut columns } = prepare(conn, query, ctx)?;
+    export_csv_scoped(conn, query, ctx, options, headers, None)
+}
+
+/// [`export_csv_with_headers`] restricted to a [`ExportScope`] (none = every row).
+pub fn export_csv_scoped(
+    conn: &Connection,
+    query: &Query,
+    ctx: &Context,
+    options: &CsvOptions,
+    headers: &Headers,
+    scope: Option<&ExportScope>,
+) -> Result<(Vec<u8>, u64)> {
+    let Prepared { page, mut columns } = prepare(conn, query, ctx, scope)?;
     relabel(&mut columns, headers);
     let mut writer = csv::WriterBuilder::new()
         .delimiter(options.separator)
@@ -433,8 +493,19 @@ pub fn export_csv_with_headers(
 
 /// Companion `.txt` for a CSV export: what was filtered, how many rows, which snapshot.
 pub fn filter_summary_text(query: &Query, ctx: &Context, rows: u64, meta: &ExportMeta) -> String {
+    filter_summary_text_scoped(query, ctx, rows, meta, None)
+}
+
+/// [`filter_summary_text`] that also names the mode of a scoped export.
+pub fn filter_summary_text_scoped(
+    query: &Query,
+    ctx: &Context,
+    rows: u64,
+    meta: &ExportMeta,
+    scope: Option<&ExportScope>,
+) -> String {
     let mut text = String::new();
-    for (label, value) in filter_sheet_lines(query, ctx, rows, meta) {
+    for (label, value) in filter_sheet_lines_scoped(query, ctx, rows, meta, scope) {
         if label.is_empty() && value.is_empty() {
             text.push('\n');
         } else if value.is_empty() {

@@ -16,8 +16,8 @@ use super::{
 };
 use crate::error::{Error, Result};
 use crate::export::{
-    export_csv_with_headers, export_file_name, export_xlsx_with_headers, filter_summary_text,
-    CsvOptions, ExportMeta, Headers,
+    export_csv_scoped, export_file_name, export_xlsx_scoped, filter_summary_text_scoped,
+    CsvOptions, ExportMeta, ExportScope, Headers,
 };
 use crate::snapshot::data_root;
 
@@ -313,13 +313,38 @@ pub fn build_export_with_headers(
     meta: &ExportMeta,
     headers: &Headers,
 ) -> Result<ExportFile> {
+    build_export_scoped(
+        conn,
+        request,
+        organisation_key,
+        format,
+        csv,
+        meta,
+        headers,
+        None,
+    )
+}
+
+/// [`build_export_with_headers`] restricted to the rows of an [`ExportScope`] (the "PI missing"
+/// view); the Filter sheet / summary names its mode.
+#[allow(clippy::too_many_arguments)]
+pub fn build_export_scoped(
+    conn: &Connection,
+    request: &QueryRequest,
+    organisation_key: &str,
+    format: ExportFormat,
+    csv: &CsvOptions,
+    meta: &ExportMeta,
+    headers: &Headers,
+    scope: Option<&ExportScope>,
+) -> Result<ExportFile> {
     let entity = request.entity()?;
     let ctx = Context::load(conn, entity, organisation_key, DISPLAY_TIMEZONE)?;
     let query = ctx.parse_query(&request.params(), 200)?;
     let now: DateTime<Utc> = meta.now;
     match format {
         ExportFormat::Xlsx => {
-            let (bytes, rows) = export_xlsx_with_headers(conn, &query, &ctx, meta, headers)?;
+            let (bytes, rows) = export_xlsx_scoped(conn, &query, &ctx, meta, headers, scope)?;
             Ok(ExportFile {
                 file_name: export_file_name(&query, &ctx, rows, now, "xlsx"),
                 bytes,
@@ -328,11 +353,11 @@ pub fn build_export_with_headers(
             })
         }
         ExportFormat::Csv => {
-            let (bytes, rows) = export_csv_with_headers(conn, &query, &ctx, csv, headers)?;
+            let (bytes, rows) = export_csv_scoped(conn, &query, &ctx, csv, headers, scope)?;
             let name = export_file_name(&query, &ctx, rows, now, "csv");
             let companion = (
                 format!("{}.txt", name.trim_end_matches(".csv")),
-                filter_summary_text(&query, &ctx, rows, meta),
+                filter_summary_text_scoped(&query, &ctx, rows, meta, scope),
             );
             Ok(ExportFile {
                 file_name: name,
