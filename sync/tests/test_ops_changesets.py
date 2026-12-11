@@ -264,7 +264,6 @@ def test_match_operations_go_through_the_hook(env):
                           undo_merge=hook("undo_merge"))
     env.write_changeset(131, [decide(env, "c-open-same"),
                               decide(env, "c-merged", base="open"),         # already accepted
-                              decide(env, "c-resub", base="accepted"),      # base must be open
                               {"op": "create_match", "kind": "duplicate",
                                "left_id": env.uid("p1"), "right_id": env.uid("p4")},
                               {"op": "undo_merge", "merge_id": env.uid("merge:1")},
@@ -272,13 +271,20 @@ def test_match_operations_go_through_the_hook(env):
     run_ingest(env, hooks=hooks)
     status, results = status_of(env, 131)
     assert [r["status"] for r in results] == [
-        "applied", "conflict", "conflict", "applied", "applied", "conflict"]
+        "applied", "conflict", "applied", "applied", "conflict"]
     assert "already accepted" in results[1]["reason"]
-    assert "'open'" in results[2]["reason"]
-    assert "already undone" in results[5]["reason"]
+    assert "already undone" in results[4]["reason"]
     assert [c[0] for c in calls] == ["decide_match", "create_match", "undo_merge"]
     assert calls[0][1]["author"] == "carol" and calls[0][1]["changeset_id"] == cs_id(131)
     assert status == "partial"
+
+
+def test_decide_match_with_a_base_status_other_than_open_is_schema_invalid(env):
+    """Contract v1 (G3): base_status is const 'open'; the file is rejected as a whole."""
+    path = env.write_changeset(133, [decide(env, "c-resub", base="accepted")])
+    result = run_ingest(env, hooks=MatchingHooks())
+    assert result.files[0].status == "rejected"
+    assert path.exists()  # nothing moved during ingest
 
 
 def test_hook_may_signal_a_conflict(env):

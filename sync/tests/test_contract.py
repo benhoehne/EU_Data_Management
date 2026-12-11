@@ -163,6 +163,7 @@ def _mutations():
         "set_value object value": mutate(lambda d: ops(d)[1].update(value={"a": 1})),
         "choice without choices": mutate(lambda d: ops(d)[0].pop("choices")),
         "decide_match bad decision": mutate(lambda d: ops(d)[4].update(decision="maybe")),
+        "decide_match base_status not open": mutate(lambda d: ops(d)[4].update(base_status="accepted")),
         "create_match bad kind": mutate(lambda d: ops(d)[5].update(kind="merge")),
         "undo_merge extra": mutate(lambda d: ops(d)[6].update(force=True)),
         "naive timestamp": mutate(lambda d: d.update(created_at="2026-03-15T09:30:00")),

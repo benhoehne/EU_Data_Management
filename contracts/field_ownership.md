@@ -1,11 +1,13 @@
-# Field ownership - DRAFT until gateway G3
+# Field ownership - FROZEN v1 (G3, 2026-12-11)
+
+Change policy: see `schema.md` (additive = minor, breaking = new major + migration).
 
 Three kinds of fields. The kind decides who may change a value and where it lives.
 
 | Kind | Examples | Stored in | Who changes it | In the app |
 |---|---|---|---|---|
 | **Portal** | acronym, title, status, call, topic, dates, amounts, partners | `proposals`, `projects`, `*_partners` | only the sync import (from the EU portal) | read-only, never editable, never in a changeset |
-| **User** | `pi` and every field created with `define_field` (notes, priority, ...) | `field_definitions` + `entity_field_values` (`owner = 'user'`) | every user, via `set_value` changesets | editable (typed input), conflict check by `value_version` |
+| **User** | `pi` and every field created with `define_field` (notes, priority, ...); types text, number, date, bool, choice, user (a user name) | `field_definitions` + `entity_field_values` (`owner = 'user'`) | every user, via `set_value` changesets | editable (typed input), conflict check by `value_version` |
 | **Computed** | "PI missing", partner counts, days to deadline, display-only derived columns | nowhere (never in the snapshot) | nobody; recomputed locally | read-only; may be exported |
 
 Rules

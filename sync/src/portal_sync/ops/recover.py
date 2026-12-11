@@ -1,10 +1,11 @@
 """``portal-sync recover --from-snapshot``: rebuild a lost master from a published snapshot.
 
 Restores everything the snapshot contains (records, partners, links, user fields and values,
-edit log, applied changesets, match candidates, merge log, aliases).  Portal payloads and
-hashes are not published, so the next weekly ``cycle --fetch`` re-imports them; because the
-stripped ``source_hash`` is blank, that import will see every record as changed once (version
-+1, change events) - expected, documented in the runbook.
+edit log, applied changesets, match candidates, merge log, aliases) including ``source_hash``,
+so the next ``cycle --fetch`` sees unchanged records as unchanged (no version bump).  Raw portal
+payloads are not published; they are refilled when a record next changes on the portal.  A
+snapshot written before G3 has no ``source_hash``: the column is then filled with ``''`` and the
+first fetch bumps every record once (legacy case).
 """
 from __future__ import annotations
 

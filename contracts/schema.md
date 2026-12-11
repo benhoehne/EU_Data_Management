@@ -1,13 +1,29 @@
-# Contract schema (version 1) - DRAFT until gateway G3
+# Contract schema (version 1) - FROZEN v1 (G3, 2026-12-11)
+
+**Status: frozen v1 (G3, 2026-12-11).** This file, `changeset.schema.json`, `manifest.schema.json`
+and `field_ownership.md` form contract v1. Change policy:
+- **Additive change = minor version** (new nullable column, new table, new optional key in a
+  changeset operation, new manifest key, new enum value that readers can ignore). `PRAGMA
+  user_version` and `format_version` stay 1; the change is described here and in the schema files
+  and must not break an installed app. Readers ignore unknown columns, tables and manifest keys.
+- **Breaking change = new major version** (rename/remove/retype a column or table, change the
+  meaning of a value, tighten a rule an existing app relies on, change a required key): bump
+  `user_version` / `schema_version` / `format_version`, ship an Alembic migration, and give the
+  old version a refusal message ("update the app"). Needs an owner decision (gateway).
+- Every change goes through the contract agent; nothing here is edited by other steps.
 
 What the Explorer app may read from a published snapshot. The snapshot is a SQLite file made
 by the operator's `portal-sync` (never modified after publishing); the app opens it read-only.
 `PRAGMA user_version` equals the contract schema version and is copied to `schema_version` in
 `manifest.json`. A snapshot with a higher version than the app knows is refused with a hint to
-update; additive changes (new nullable columns, new tables) do not bump it, anything else does.
+update (verified by the publisher guard on the built snapshot, which is byte-identical to the
+published copy); additive changes (new nullable columns, new tables) do not bump it, anything
+else does.
 
-Source of truth for the DDL: Alembic migration `0005` (`sync/src/portal_sync/persistence/
-migrations/versions/0005_user_fields_contract.py`) on top of `0001`-`0003`. The deterministic
+Source of truth for the DDL: the Alembic migrations (`sync/src/portal_sync/persistence/
+migrations/versions/`): `0005` (user fields, edit log, applied changesets, match candidates,
+merge log), `0006` (`applied_changesets.app_version`/`base_snapshot_seq`; `publish_log` is master
+only), `0007` (link provenance, `proposal_links`) on top of `0001`-`0004`. The deterministic
 test database is built by `contracts/fixtures/build_fixture_db.py`.
 
 Conventions: ids are TEXT UUIDs; timestamps are ISO-8601 UTC strings; money is decimal TEXT;
@@ -29,19 +45,26 @@ Common columns: `id` PK, `organisation_key`, `source_number` (portal number), `b
 - **Hiding merged records:** the default list view shows `WHERE merged_into IS NULL`. An old id
   of a merged record resolves by following `merged_into` (chain length >= 1; follow until NULL;
   `merge_log` explains why).
-- Not part of the contract (publisher may blank them): `source_key`, `source_hash`,
-  `normalizer_version`, `source_payload_json`.
+- **Snapshot content (what the publisher strips and what it keeps).** Stripped: the raw portal
+  payload `source_payload_json` (proposals, projects), `data_json` of the partner tables, and all
+  sync/import bookkeeping tables (see "Not in the contract"). **Kept on purpose:** `source_key`
+  (the Rust layer needs it, also for partners), the partner PIC (`source_key` of the partner
+  rows) and `source_hash`. `source_hash` is a hash of the portal payload and contains no business
+  data; it is published so that `portal-sync recover --from-snapshot` can restore change
+  detection and the first fetch after a recovery bumps no version. `normalizer_version` is kept.
+  The app may read `source_key`/PIC but must not depend on `source_hash`.
 
 ### `proposal_partners`, `project_partners`
 `id` PK, `proposal_id` / `project_id` FK, `name`, `role`, `partner_status`, `country`,
-`total_cost`, `requested_ec_contribution`. (`data_json`, `source_key` not part of the contract.)
+`total_cost`, `requested_ec_contribution`, `source_key` (the partner PIC; kept in the snapshot).
+(`data_json` is stripped.)
 
 ### `proposal_project_links`
-`id` PK, `proposal_id`, `project_id`, `verified_at`, `note`, and (migration `0006`, additive)
+`id` PK, `proposal_id`, `project_id`, `verified_at`, `note`, and (migration `0007`, additive)
 `link_source` (`number` = automatic link on exact portal number, `candidate` = accepted match,
 NULL = older/manual), `candidate_id`, `created_at`.
 
-### `proposal_links` (migration `0006`, additive)
+### `proposal_links` (migration `0007`, additive)
 Resubmission links between two proposals that stay separate records: `id` PK, `left_id`,
 `right_id` (proposals, stored with `left_id < right_id`), `link_kind` (`resubmission`),
 `candidate_id`, `created_by`, `created_at`, `note`.
@@ -74,7 +97,8 @@ choice/user as is, number as decimal text, bool as `true`/`false`, date as `YYYY
 
 ### `applied_changesets`
 `changeset_id` PK, `status` (`applied` \| `partial` \| `conflict` \| `rejected`), `reason`,
-`applied_at`, `author`, `results_json` (array of `{op_index, status, reason?}` per operation).
+`applied_at`, `author`, `results_json` (array of `{op_index, status, reason?}` per operation),
+`app_version`, `base_snapshot_seq` (copied from the changeset; may be NULL).
 After each new snapshot the app clears its pending queue for every changeset listed here and
 shows conflicts from `partial` / `conflict` / `rejected` rows.
 
@@ -85,17 +109,32 @@ shows conflicts from `partial` / `conflict` / `rejected` rows.
 `left_id`, `right_id` (record ids; for `proposal_project` left = proposal, right = project),
 `score` (0..1), `evidence_json`, `status` (`open` \| `accepted` \| `rejected` \|
 `superseded`), `created_at`, `decided_by`, `decided_at`, `decision_changeset_id`.
-`decide_match.base_status` refers to `status`.
+`decide_match.base_status` is always `open` (schema `const`); ingest answers `conflict` when
+the candidate is no longer `open` ("already accepted/rejected by x"; the first ingested decision
+wins). `create_match` inserts a candidate (`score` 1, evidence `created_by_user`) and accepts it
+at once as the **author's own decision**; no second user is needed.
 
 ### `merge_log`
 `id` PK, `entity_type`, `survivor_id`, `merged_id`, `candidate_id` (nullable), `merged_by`,
 `merged_at`, `undone_at`, `undone_by` (non-NULL = merge reversed; `merged_into` is cleared
 again), `detail_json`. `undo_merge.merge_id` refers to `id`.
 
+## Aliases (published when present, not relied on by the app)
+`entity_aliases` (migration `0004`: older portal keys of a record) is copied into the snapshot so
+that `recover` restores identity resolution. It is not part of the app contract.
+
 ## Not in the contract
 Sync/import bookkeeping (`import_*`, `staging_records`, `record_*`, `change_events`,
-`sync_*`, `export_runs`, `excel_export_states`, `alembic_version`): the publisher may keep or
-strip them; the app must not depend on them.
+`sync_*`, `publish_log`, `export_runs`, `excel_export_states`, `alembic_version`): the
+publisher strips them (whitelist, guard 5); the app must not depend on them.
+
+## Manifest compatibility
+`manifest.schema.json` is strict (`additionalProperties: false`): the publisher never writes a
+key that is not in the schema, and adding a key needs a schema revision (additive = minor). The
+Rust reader (`explorer-core/src/manifest.rs`) is **deliberately lenient**: it ignores unknown
+keys, because a strict reader would lock out every installed app as soon as a later minor
+version adds a key. It checks `format_version` first, so a breaking manifest gives the message
+"update the app" instead of a parse error. Required keys and all value rules stay enforced.
 
 ## Computed fields
 Never stored in the snapshot; computed locally by the app (see `field_ownership.md`).

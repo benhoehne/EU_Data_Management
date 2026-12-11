@@ -242,9 +242,17 @@ impl Operation {
                     return Err(at("field_id must be a UUID"));
                 }
             }
-            Operation::DecideMatch { candidate_id, .. } => {
+            Operation::DecideMatch {
+                candidate_id,
+                base_status,
+                ..
+            } => {
                 if !is_uuid(candidate_id, false) {
                     return Err(at("candidate_id must be a UUID"));
+                }
+                // contract v1: only open candidates can be decided
+                if *base_status != CandidateStatus::Open {
+                    return Err(at("base_status must be \"open\""));
                 }
             }
             Operation::CreateMatch {
@@ -473,6 +481,12 @@ mod tests {
         assert!(rejected(|v| v["operations"][1]["value"] = json!(["list"])));
         assert!(rejected(|v| v["operations"][1]["entity_id"] = json!("x")));
         assert!(rejected(|v| v["operations"][4]["decision"] = json!("maybe")));
+        // contract v1: decisions only on open candidates
+        for status in ["accepted", "rejected", "superseded"] {
+            assert!(rejected(
+                |v| v["operations"][4]["base_status"] = json!(status)
+            ));
+        }
         assert!(rejected(|v| v["operations"][5]["kind"] = json!("other")));
         assert!(rejected(
             |v| v["operations"][5]["note"] = json!("x".repeat(1001))

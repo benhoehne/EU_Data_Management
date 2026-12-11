@@ -20,6 +20,7 @@ PUBLISHED_TABLES = (
     "proposal_partners",
     "project_partners",
     "proposal_project_links",
+    "proposal_links",
     "field_definitions",
     "entity_field_values",
     "edit_log",
@@ -29,10 +30,12 @@ PUBLISHED_TABLES = (
 )
 # Added by parallel steps (A2 alias table). Published when present in the master.
 OPTIONAL_PUBLISHED_TABLES = ("proposal_aliases", "project_aliases", "entity_aliases")
-# Columns that must never reach the shared folder.
+# Columns that must never reach the shared folder.  ``source_hash`` and ``source_key`` are
+# deliberately KEPT: the hash contains no business data and lets ``recover`` restore the change
+# detection (no version bump after recovery); the key is needed by the app (contracts/schema.md).
 STRIPPED_COLUMNS = {
-    "proposals": ("source_payload_json", "source_hash"),
-    "projects": ("source_payload_json", "source_hash"),
+    "proposals": ("source_payload_json",),
+    "projects": ("source_payload_json",),
     "proposal_partners": ("data_json",),
     "project_partners": ("data_json",),
 }

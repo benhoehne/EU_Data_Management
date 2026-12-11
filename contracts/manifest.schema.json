@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://eu-data-management.invalid/contracts/manifest.schema.json",
-  "title": "Snapshot manifest (contract format_version 1, DRAFT until gateway G3)",
-  "description": "manifest.json: signed pointer to the current immutable snapshot, written LAST by the publisher. Authenticity comes from the detached minisign signature manifest.json.minisig (checked before this schema is applied); the snapshot file is then verified against sha256 and size.",
+  "title": "Snapshot manifest (contract format_version 1, frozen G3 2026-12-11)",
+  "description": "manifest.json: signed pointer to the current immutable snapshot, written LAST by the publisher. Authenticity comes from the detached minisign signature manifest.json.minisig (checked before this schema is applied); the snapshot file is then verified against sha256 and size. The publisher validates strictly (no unknown keys); the Rust reader deliberately ignores unknown keys (forward compatible), see schema.md.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format_version", "seq", "snapshot", "sha256", "size", "schema_version", "min_app_version", "published_at", "previous_seq", "counts"],
