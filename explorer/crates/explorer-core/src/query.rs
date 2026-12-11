@@ -1047,6 +1047,17 @@ fn order_by(query: &Query, ctx: &Context, b: &mut Binder) -> String {
 }
 
 pub fn run_query(conn: &Connection, query: &Query, ctx: &Context, limit_all: bool) -> Result<Page> {
+    run_query_capped(conn, query, ctx, limit_all, MAX_EXPORT_ROWS)
+}
+
+/// `run_query` with an explicit export cap (`limit_all` refuses more than `max_rows` rows).
+pub fn run_query_capped(
+    conn: &Connection,
+    query: &Query,
+    ctx: &Context,
+    limit_all: bool,
+    max_rows: u64,
+) -> Result<Page> {
     let columns = columns_for(query.entity, &query.user_fields);
     let table = query.entity.as_str();
 
@@ -1058,7 +1069,7 @@ pub fn run_query(conn: &Connection, query: &Query, ctx: &Context, limit_all: boo
         |row| row.get(0),
     )?;
     let total = total as u64;
-    if limit_all && total > MAX_EXPORT_ROWS {
+    if limit_all && total > max_rows {
         return filter_error(format!(
             "Too many rows to export ({total}); narrow the filter"
         ));

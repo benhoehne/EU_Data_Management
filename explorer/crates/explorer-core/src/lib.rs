@@ -7,6 +7,7 @@
 pub mod changeset;
 pub mod db;
 pub mod error;
+pub mod export;
 pub mod fsutil;
 pub mod github;
 pub mod http;

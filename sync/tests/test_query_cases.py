@@ -147,3 +147,79 @@ def test_cases_are_not_vacuous():
     assert any(0 < c["expect"]["total"] < visible[c["entity"]] for c in interesting)
     assert named["proposals_default"]["expect"]["total"] == visible["proposals"]
     assert named["projects_default"]["expect"]["total"] == visible["projects"]
+
+
+# ----------------------------------------------------------------------------- export parity
+
+
+def _normalise_cell(value):
+    """Typed cell value as stored in the golden file: dates as ``{"date": ...}``."""
+    from datetime import date, datetime
+
+    if isinstance(value, datetime):
+        return {"date": value.date().isoformat()}
+    if isinstance(value, date):
+        return {"date": value.isoformat()}
+    if value == "":
+        return None
+    return value
+
+
+def read_export(content: bytes, sheet_name: str) -> dict:
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    workbook = load_workbook(BytesIO(content))
+    assert workbook.sheetnames == [sheet_name, "Filter"]
+    data = [[_normalise_cell(c.value) for c in row] for row in workbook[sheet_name].iter_rows()]
+    filter_rows = [
+        [_normalise_cell(c.value) for c in row] for row in workbook["Filter"].iter_rows()
+    ]
+    return {"sheet": sheet_name, "rows": data, "filter": filter_rows}
+
+
+def run_export(session, spec: dict, case: dict) -> dict:
+    from datetime import datetime
+
+    from portal_sync.adapters.excel_query import export_query_xlsx
+
+    entity = EntityType(case["entity"])
+    ctx = explore.make_context(session, entity, spec["organisation_key"], spec["timezone"])
+    query = explore.parse_query(
+        entity, [tuple(p) for p in case["params"]],
+        user_fields=explore.load_user_fields(session, entity),
+    )
+    now = datetime.fromisoformat(case["now"])
+    content, count = export_query_xlsx(session, query, ctx, now=now)
+    result = read_export(content, entity.value.capitalize())
+    assert count == len(result["rows"]) - 1
+    return result
+
+
+def test_export_cases_match_the_golden_file(session):
+    spec = _load()
+    updating = bool(os.environ.get("UPDATE_QUERY_CASES"))
+    failures = []
+    for case in spec["exports"]:
+        actual = run_export(session, spec, case)
+        if updating:
+            case["expect"] = actual
+        elif case["expect"] != actual:
+            failures.append(case["name"])
+    if updating:
+        CASES_FILE.write_text(
+            json.dumps(spec, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+        return
+    assert not failures, failures
+
+
+def test_export_literal_text_and_real_dates():
+    spec = _load()
+    by_name = {c["name"]: c for c in spec["exports"]}
+    rows = by_name["export_formula_like_text_stays_literal"]["expect"]["rows"]
+    assert rows[1][1] == '=HYPERLINK("http://example.invalid")'
+    assert rows[1][2] == "=1+1"
+    dates = by_name["export_dates_and_money"]["expect"]["rows"]
+    assert {"date": "2026-01-10"} in [r[2] for r in dates]

@@ -6791,5 +6791,1326 @@
     "error": true
    }
   }
+ ],
+ "exports": [
+  {
+   "name": "export_proposals_default",
+   "entity": "proposals",
+   "params": [],
+   "now": "2026-03-15T10:00:00Z",
+   "expect": {
+    "sheet": "Proposals",
+    "rows": [
+     [
+      "Local ID",
+      "Number",
+      "Acronym",
+      "Title",
+      "Status",
+      "Phase",
+      "Programme",
+      "Funding scheme",
+      "Call",
+      "Topic",
+      "Submitted",
+      "Call closure",
+      "Requested EC contribution",
+      "Total cost",
+      "Our role",
+      "In latest import"
+     ],
+     [
+      "70da863d-21bd-5ac7-9a81-053e533a16c1",
+      null,
+      "BETA",
+      "Synthetic Beta Draft",
+      "Draft",
+      "Preparation",
+      "HORIZON",
+      "HORIZON-CSA",
+      "SYN-CALL-1",
+      "T-A",
+      null,
+      {
+       "date": "2026-06-30"
+      },
+      75000.5,
+      75000.5,
+      "BENEFICIARY",
+      "yes"
+     ],
+     [
+      "86cf770c-9695-567f-8800-7fe06f9d4d42",
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      {
+       "date": "2026-01-10"
+      },
+      {
+       "date": "2025-12-15"
+      },
+      200000,
+      250000,
+      "COORDINATOR",
+      "yes"
+     ],
+     [
+      "9dac9a75-9221-5ee6-bbd6-3502ee458924",
+      "SYN-100006",
+      "ZETA",
+      "=HYPERLINK(\"http://example.invalid\")",
+      "Rejected",
+      "Evaluation",
+      "H2020",
+      "H2020-CSA",
+      "LEGACY-CALL",
+      null,
+      {
+       "date": "2025-03-30"
+      },
+      {
+       "date": "2025-03-29"
+      },
+      null,
+      null,
+      "COORDINATOR",
+      "no"
+     ],
+     [
+      "74a98380-017b-5117-845f-f2822851aac3",
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "H2020-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      {
+       "date": "2025-01-01"
+      },
+      {
+       "date": "2024-12-01"
+      },
+      1500000,
+      2000000,
+      null,
+      "yes"
+     ],
+     [
+      "d06354c9-b078-5ce1-8167-52cc859373f4",
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      {
+       "date": "2025-01-01"
+      },
+      {
+       "date": "2024-12-01"
+      },
+      0,
+      0,
+      null,
+      "no"
+     ]
+    ],
+    "filter": [
+     [
+      "Entity",
+      "proposals"
+     ],
+     [
+      "Exported",
+      "2026-03-15 11:00 CET"
+     ],
+     [
+      "Rows",
+      "5"
+     ],
+     [
+      "Latest import finished",
+      "2026-03-08 09:00"
+     ],
+     [
+      "Sorted by",
+      "Call closure (desc)"
+     ],
+     [
+      "Timezone for dates",
+      "Europe/Brussels"
+     ],
+     [
+      null,
+      null
+     ],
+     [
+      "Filters",
+      "(none)"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "export_proposals_all_columns",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "source_number,acronym,title,status_code,phase,program_code,program_name,funding_scheme,funding_scheme_name,call_identifier,call_title,topic,topic_title,submission_date,call_closure_date,requested_ec_contribution,total_cost,duration,number_of_partners,own_total_cost,own_requested_ec,own_role,in_latest_import,first_imported_at,source_changed_at,record_version,internal_id"
+    ],
+    [
+     "sort",
+     "acronym"
+    ]
+   ],
+   "now": "2026-03-15T10:00:00Z",
+   "expect": {
+    "sheet": "Proposals",
+    "rows": [
+     [
+      "Local ID",
+      "Number",
+      "Acronym",
+      "Title",
+      "Status",
+      "Phase",
+      "Programme",
+      "Programme name",
+      "Funding scheme",
+      "Funding scheme name",
+      "Call",
+      "Call title",
+      "Topic",
+      "Topic title",
+      "Submitted",
+      "Call closure",
+      "Requested EC contribution",
+      "Total cost",
+      "Duration",
+      "Partners",
+      "Our total cost",
+      "Our EC contribution",
+      "Our role",
+      "In latest import",
+      "First imported",
+      "Changed (imported)",
+      "Version",
+      "Internal ID"
+     ],
+     [
+      "9dac9a75-9221-5ee6-bbd6-3502ee458924",
+      "SYN-100006",
+      "ZETA",
+      "=HYPERLINK(\"http://example.invalid\")",
+      "Rejected",
+      "Evaluation",
+      "H2020",
+      null,
+      "H2020-CSA",
+      null,
+      "LEGACY-CALL",
+      null,
+      null,
+      "Only a topic title",
+      {
+       "date": "2025-03-30"
+      },
+      {
+       "date": "2025-03-29"
+      },
+      null,
+      null,
+      6,
+      3,
+      0,
+      0,
+      "COORDINATOR",
+      "no",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "97707566"
+     ],
+     [
+      "74a98380-017b-5117-845f-f2822851aac3",
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "Horizon 2020 Synthetic",
+      "H2020-RIA",
+      "Research and Innovation Action",
+      "SYN-CALL-2",
+      "Synthetic call two",
+      "T-B",
+      "Topic B synthetic",
+      {
+       "date": "2025-01-01"
+      },
+      {
+       "date": "2024-12-01"
+      },
+      1500000,
+      2000000,
+      48,
+      4,
+      null,
+      null,
+      null,
+      "yes",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "76374092"
+     ],
+     [
+      "d06354c9-b078-5ce1-8167-52cc859373f4",
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "Horizon Synthetic",
+      "HORIZON-RIA",
+      "Research and Innovation Action",
+      "SYN-CALL-2",
+      "Synthetic call two",
+      "T-B",
+      "Topic B synthetic",
+      {
+       "date": "2025-01-01"
+      },
+      {
+       "date": "2024-12-01"
+      },
+      0,
+      0,
+      0,
+      0,
+      null,
+      null,
+      null,
+      "no",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "99600410"
+     ],
+     [
+      "70da863d-21bd-5ac7-9a81-053e533a16c1",
+      null,
+      "BETA",
+      "Synthetic Beta Draft",
+      "Draft",
+      "Preparation",
+      "HORIZON",
+      "Horizon Synthetic",
+      "HORIZON-CSA",
+      "Coordination and Support Action",
+      "SYN-CALL-1",
+      "Synthetic call one",
+      "T-A",
+      "Topic A synthetic",
+      null,
+      {
+       "date": "2026-06-30"
+      },
+      75000.5,
+      75000.5,
+      12,
+      1,
+      10,
+      5,
+      "BENEFICIARY",
+      "yes",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "60940644"
+     ],
+     [
+      "86cf770c-9695-567f-8800-7fe06f9d4d42",
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "Horizon Synthetic",
+      "HORIZON-RIA",
+      "Research and Innovation Action",
+      "SYN-CALL-1",
+      "Synthetic call one",
+      "T-A",
+      "Topic A synthetic",
+      {
+       "date": "2026-01-10"
+      },
+      {
+       "date": "2025-12-15"
+      },
+      200000,
+      250000,
+      36,
+      2,
+      100000,
+      80000,
+      "COORDINATOR",
+      "yes",
+      "2026-03-01 09:00",
+      "2026-03-08 09:00",
+      1,
+      "31738108"
+     ]
+    ],
+    "filter": [
+     [
+      "Entity",
+      "proposals"
+     ],
+     [
+      "Exported",
+      "2026-03-15 11:00 CET"
+     ],
+     [
+      "Rows",
+      "5"
+     ],
+     [
+      "Latest import finished",
+      "2026-03-08 09:00"
+     ],
+     [
+      "Sorted by",
+      "Acronym (desc)"
+     ],
+     [
+      "Timezone for dates",
+      "Europe/Brussels"
+     ],
+     [
+      null,
+      null
+     ],
+     [
+      "Filters",
+      "(none)"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "export_projects_all_columns",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "source_number,acronym,title,status_code,phase,program_code,program_name,funding_scheme,funding_scheme_name,call_identifier,call_title,topic,topic_title,start_date,end_date,effective_closure_date,requested_ec_contribution,total_cost,duration,partner_rows,own_total_cost,own_requested_ec,own_role,in_latest_import,first_imported_at,source_changed_at,record_version,internal_id"
+    ],
+    [
+     "sort",
+     "acronym"
+    ]
+   ],
+   "now": "2026-03-15T10:00:00Z",
+   "expect": {
+    "sheet": "Projects",
+    "rows": [
+     [
+      "Local ID",
+      "Number",
+      "Acronym",
+      "Title",
+      "Status",
+      "Phase",
+      "Programme",
+      "Programme name",
+      "Funding scheme",
+      "Funding scheme name",
+      "Call",
+      "Call title",
+      "Topic",
+      "Topic title",
+      "Start",
+      "End",
+      "Effective closure",
+      "Requested EC contribution",
+      "Total cost",
+      "Duration",
+      "Partners (listed)",
+      "Our total cost",
+      "Our EC contribution",
+      "Our role",
+      "In latest import",
+      "First imported",
+      "Changed (imported)",
+      "Version",
+      "Internal ID"
+     ],
+     [
+      "4feac418-b78e-5f2b-acd3-fb0b7e351ed7",
+      "SYN-900005",
+      "THETA",
+      "Synthetic Theta (next day)",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      {
+       "date": "2025-03-31"
+      },
+      null,
+      null,
+      10,
+      20,
+      3,
+      0,
+      null,
+      null,
+      null,
+      "no",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "25948286"
+     ],
+     [
+      "100c5585-5082-5a69-a144-554e650629cc",
+      "SYN-900004",
+      "ETA",
+      "Synthetic Eta (DST day, late)",
+      "Closed",
+      "Archive",
+      "FP7",
+      "Seventh Framework",
+      null,
+      null,
+      "SYN-CALL-0",
+      "Synthetic call zero",
+      "T-C",
+      "Topic C synthetic",
+      {
+       "date": "2025-03-30"
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      0,
+      null,
+      null,
+      null,
+      "no",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "75647267"
+     ],
+     [
+      "d83c57a9-32d4-5363-a602-462a61e04602",
+      "SYN-900003",
+      "DELTA-DUP",
+      "Synthetic Delta Project (dup)",
+      "Ongoing",
+      "Grant Management",
+      "FP7",
+      "Seventh Framework",
+      null,
+      null,
+      "SYN-CALL-0",
+      "Synthetic call zero",
+      "T-C",
+      "Topic C synthetic",
+      {
+       "date": "2025-03-30"
+      },
+      null,
+      null,
+      500,
+      900.5,
+      24,
+      1,
+      null,
+      null,
+      null,
+      "no",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "79545961"
+     ],
+     [
+      "05fd7662-8f77-54af-871b-86eefeb6c8d2",
+      "SYN-900002",
+      "DELTA",
+      "Synthetic Delta Project",
+      "Ongoing",
+      "Grant Management",
+      "HORIZON",
+      "Horizon Synthetic",
+      null,
+      null,
+      "SYN-CALL-0",
+      "Synthetic call zero",
+      "T-C",
+      "Topic C synthetic",
+      {
+       "date": "2023-12-31"
+      },
+      null,
+      null,
+      0,
+      0,
+      0,
+      0,
+      null,
+      null,
+      null,
+      "yes",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "61492107"
+     ],
+     [
+      "98770c2c-c094-537c-b2e0-1b3e852ec2dd",
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Ongoing",
+      "Grant Management",
+      "HORIZON",
+      "Horizon Synthetic",
+      "HORIZON-RIA",
+      "Research and Innovation Action",
+      "SYN-CALL-1",
+      "Synthetic call one",
+      "T-A",
+      "Topic A synthetic",
+      {
+       "date": "2024-01-01"
+      },
+      {
+       "date": "2026-12-31"
+      },
+      {
+       "date": "2027-03-01"
+      },
+      800000,
+      1000000,
+      36,
+      2,
+      600000,
+      500000,
+      "COORDINATOR",
+      "yes",
+      "2026-03-01 09:00",
+      "2026-03-08 09:00",
+      1,
+      "36590950"
+     ]
+    ],
+    "filter": [
+     [
+      "Entity",
+      "projects"
+     ],
+     [
+      "Exported",
+      "2026-03-15 11:00 CET"
+     ],
+     [
+      "Rows",
+      "5"
+     ],
+     [
+      "Latest import finished",
+      "2026-03-08 09:00"
+     ],
+     [
+      "Sorted by",
+      "Acronym (desc)"
+     ],
+     [
+      "Timezone for dates",
+      "Europe/Brussels"
+     ],
+     [
+      null,
+      null
+     ],
+     [
+      "Filters",
+      "(none)"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "export_filtered_paging_is_ignored",
+   "entity": "proposals",
+   "params": [
+    [
+     "program_code",
+     "HORIZON"
+    ],
+    [
+     "columns",
+     "acronym,total_cost,call_closure_date"
+    ],
+    [
+     "sort",
+     "acronym"
+    ],
+    [
+     "dir",
+     "asc"
+    ],
+    [
+     "page",
+     "2"
+    ],
+    [
+     "page_size",
+     "1"
+    ]
+   ],
+   "now": "2026-03-15T10:00:00Z",
+   "expect": {
+    "sheet": "Proposals",
+    "rows": [
+     [
+      "Local ID",
+      "Acronym",
+      "Total cost",
+      "Call closure"
+     ],
+     [
+      "86cf770c-9695-567f-8800-7fe06f9d4d42",
+      "ALPHA",
+      250000,
+      {
+       "date": "2025-12-15"
+      }
+     ],
+     [
+      "70da863d-21bd-5ac7-9a81-053e533a16c1",
+      "BETA",
+      75000.5,
+      {
+       "date": "2026-06-30"
+      }
+     ],
+     [
+      "d06354c9-b078-5ce1-8167-52cc859373f4",
+      "EPSILON",
+      0,
+      {
+       "date": "2024-12-01"
+      }
+     ]
+    ],
+    "filter": [
+     [
+      "Entity",
+      "proposals"
+     ],
+     [
+      "Exported",
+      "2026-03-15 11:00 CET"
+     ],
+     [
+      "Rows",
+      "3"
+     ],
+     [
+      "Latest import finished",
+      "2026-03-08 09:00"
+     ],
+     [
+      "Sorted by",
+      "Acronym (asc)"
+     ],
+     [
+      "Timezone for dates",
+      "Europe/Brussels"
+     ],
+     [
+      null,
+      null
+     ],
+     [
+      "Filters",
+      null
+     ],
+     [
+      "Programme",
+      "HORIZON"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "export_formula_like_text_stays_literal",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "zeta"
+    ],
+    [
+     "columns",
+     "title,field:notes,source_number"
+    ]
+   ],
+   "now": "2026-03-15T10:00:00Z",
+   "expect": {
+    "sheet": "Proposals",
+    "rows": [
+     [
+      "Local ID",
+      "Title",
+      "Notes",
+      "Number"
+     ],
+     [
+      "9dac9a75-9221-5ee6-bbd6-3502ee458924",
+      "=HYPERLINK(\"http://example.invalid\")",
+      "=1+1",
+      "SYN-100006"
+     ]
+    ],
+    "filter": [
+     [
+      "Entity",
+      "proposals"
+     ],
+     [
+      "Exported",
+      "2026-03-15 11:00 CET"
+     ],
+     [
+      "Rows",
+      "1"
+     ],
+     [
+      "Latest import finished",
+      "2026-03-08 09:00"
+     ],
+     [
+      "Sorted by",
+      "Call closure (desc)"
+     ],
+     [
+      "Timezone for dates",
+      "Europe/Brussels"
+     ],
+     [
+      null,
+      null
+     ],
+     [
+      "Filters",
+      null
+     ],
+     [
+      "Search",
+      "zeta"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "export_leading_zeros_and_zero_values",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "00123"
+    ],
+    [
+     "columns",
+     "source_number,acronym,duration,total_cost,status_code"
+    ]
+   ],
+   "now": "2026-03-15T10:00:00Z",
+   "expect": {
+    "sheet": "Proposals",
+    "rows": [
+     [
+      "Local ID",
+      "Number",
+      "Acronym",
+      "Duration",
+      "Total cost",
+      "Status"
+     ],
+     [
+      "d06354c9-b078-5ce1-8167-52cc859373f4",
+      "00123",
+      "EPSILON",
+      0,
+      0,
+      null
+     ]
+    ],
+    "filter": [
+     [
+      "Entity",
+      "proposals"
+     ],
+     [
+      "Exported",
+      "2026-03-15 11:00 CET"
+     ],
+     [
+      "Rows",
+      "1"
+     ],
+     [
+      "Latest import finished",
+      "2026-03-08 09:00"
+     ],
+     [
+      "Sorted by",
+      "Call closure (desc)"
+     ],
+     [
+      "Timezone for dates",
+      "Europe/Brussels"
+     ],
+     [
+      null,
+      null
+     ],
+     [
+      "Filters",
+      null
+     ],
+     [
+      "Search",
+      "00123"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "export_user_fields",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,field:pi,field:notes,field:priority"
+    ],
+    [
+     "sort",
+     "acronym"
+    ]
+   ],
+   "now": "2026-03-15T10:00:00Z",
+   "expect": {
+    "sheet": "Proposals",
+    "rows": [
+     [
+      "Local ID",
+      "Acronym",
+      "PI",
+      "Notes",
+      "Priority"
+     ],
+     [
+      "9dac9a75-9221-5ee6-bbd6-3502ee458924",
+      "ZETA",
+      null,
+      "=1+1",
+      null
+     ],
+     [
+      "74a98380-017b-5117-845f-f2822851aac3",
+      "GAMMA",
+      "Gamma, Paul",
+      null,
+      "high"
+     ],
+     [
+      "d06354c9-b078-5ce1-8167-52cc859373f4",
+      "EPSILON",
+      null,
+      "needs Ökologie review",
+      null
+     ],
+     [
+      "70da863d-21bd-5ac7-9a81-053e533a16c1",
+      "BETA",
+      "Prof. Dr. Max Beispiel",
+      null,
+      "medium"
+     ],
+     [
+      "86cf770c-9695-567f-8800-7fe06f9d4d42",
+      "ALPHA",
+      "Mustermann, Erika",
+      "kick-off done",
+      "high"
+     ]
+    ],
+    "filter": [
+     [
+      "Entity",
+      "proposals"
+     ],
+     [
+      "Exported",
+      "2026-03-15 11:00 CET"
+     ],
+     [
+      "Rows",
+      "5"
+     ],
+     [
+      "Latest import finished",
+      "2026-03-08 09:00"
+     ],
+     [
+      "Sorted by",
+      "Acronym (desc)"
+     ],
+     [
+      "Timezone for dates",
+      "Europe/Brussels"
+     ],
+     [
+      null,
+      null
+     ],
+     [
+      "Filters",
+      "(none)"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "export_dates_and_money",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,submission_date,call_closure_date,total_cost,first_imported_at"
+    ],
+    [
+     "sort",
+     "submission_date"
+    ],
+    [
+     "dir",
+     "desc"
+    ]
+   ],
+   "now": "2026-03-15T10:00:00Z",
+   "expect": {
+    "sheet": "Proposals",
+    "rows": [
+     [
+      "Local ID",
+      "Acronym",
+      "Submitted",
+      "Call closure",
+      "Total cost",
+      "First imported"
+     ],
+     [
+      "86cf770c-9695-567f-8800-7fe06f9d4d42",
+      "ALPHA",
+      {
+       "date": "2026-01-10"
+      },
+      {
+       "date": "2025-12-15"
+      },
+      250000,
+      "2026-03-01 09:00"
+     ],
+     [
+      "9dac9a75-9221-5ee6-bbd6-3502ee458924",
+      "ZETA",
+      {
+       "date": "2025-03-30"
+      },
+      {
+       "date": "2025-03-29"
+      },
+      null,
+      "2026-03-01 09:00"
+     ],
+     [
+      "d06354c9-b078-5ce1-8167-52cc859373f4",
+      "EPSILON",
+      {
+       "date": "2025-01-01"
+      },
+      {
+       "date": "2024-12-01"
+      },
+      0,
+      "2026-03-01 09:00"
+     ],
+     [
+      "74a98380-017b-5117-845f-f2822851aac3",
+      "GAMMA",
+      {
+       "date": "2025-01-01"
+      },
+      {
+       "date": "2024-12-01"
+      },
+      2000000,
+      "2026-03-01 09:00"
+     ],
+     [
+      "70da863d-21bd-5ac7-9a81-053e533a16c1",
+      "BETA",
+      null,
+      {
+       "date": "2026-06-30"
+      },
+      75000.5,
+      "2026-03-01 09:00"
+     ]
+    ],
+    "filter": [
+     [
+      "Entity",
+      "proposals"
+     ],
+     [
+      "Exported",
+      "2026-03-15 11:00 CET"
+     ],
+     [
+      "Rows",
+      "5"
+     ],
+     [
+      "Latest import finished",
+      "2026-03-08 09:00"
+     ],
+     [
+      "Sorted by",
+      "Submitted (desc)"
+     ],
+     [
+      "Timezone for dates",
+      "Europe/Brussels"
+     ],
+     [
+      null,
+      null
+     ],
+     [
+      "Filters",
+      "(none)"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "export_filter_sheet_lists_every_filter_kind",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "synthetic"
+    ],
+    [
+     "status_code",
+     "Submitted"
+    ],
+    [
+     "status_code",
+     "(blank)"
+    ],
+    [
+     "call_identifier_contains",
+     "call"
+    ],
+    [
+     "total_cost_min",
+     "1"
+    ],
+    [
+     "submission_date_min",
+     "2025-01-01"
+    ],
+    [
+     "source_changed_at_max",
+     "2026-12-31"
+    ],
+    [
+     "columns",
+     "acronym,status_code"
+    ]
+   ],
+   "now": "2026-03-15T10:00:00Z",
+   "expect": {
+    "sheet": "Proposals",
+    "rows": [
+     [
+      "Local ID",
+      "Acronym",
+      "Status"
+     ],
+     [
+      "86cf770c-9695-567f-8800-7fe06f9d4d42",
+      "ALPHA",
+      "Submitted"
+     ]
+    ],
+    "filter": [
+     [
+      "Entity",
+      "proposals"
+     ],
+     [
+      "Exported",
+      "2026-03-15 11:00 CET"
+     ],
+     [
+      "Rows",
+      "1"
+     ],
+     [
+      "Latest import finished",
+      "2026-03-08 09:00"
+     ],
+     [
+      "Sorted by",
+      "Call closure (desc)"
+     ],
+     [
+      "Timezone for dates",
+      "Europe/Brussels"
+     ],
+     [
+      null,
+      null
+     ],
+     [
+      "Filters",
+      null
+     ],
+     [
+      "Search",
+      "synthetic"
+     ],
+     [
+      "Status",
+      "Submitted | (blank)"
+     ],
+     [
+      "Call",
+      "contains 'call'"
+     ],
+     [
+      "Total cost",
+      "1 to …"
+     ],
+     [
+      "Submitted",
+      "2025-01-01 to …"
+     ],
+     [
+      "Changed (imported)",
+      "… to 2026-12-31"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "export_no_rows",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "no-such-record"
+    ],
+    [
+     "columns",
+     "acronym"
+    ]
+   ],
+   "now": "2026-03-15T10:00:00Z",
+   "expect": {
+    "sheet": "Proposals",
+    "rows": [
+     [
+      "Local ID",
+      "Acronym"
+     ]
+    ],
+    "filter": [
+     [
+      "Entity",
+      "proposals"
+     ],
+     [
+      "Exported",
+      "2026-03-15 11:00 CET"
+     ],
+     [
+      "Rows",
+      "0"
+     ],
+     [
+      "Latest import finished",
+      "2026-03-08 09:00"
+     ],
+     [
+      "Sorted by",
+      "Call closure (desc)"
+     ],
+     [
+      "Timezone for dates",
+      "Europe/Brussels"
+     ],
+     [
+      null,
+      null
+     ],
+     [
+      "Filters",
+      null
+     ],
+     [
+      "Search",
+      "no-such-record"
+     ]
+    ]
+   }
+  }
  ]
 }
