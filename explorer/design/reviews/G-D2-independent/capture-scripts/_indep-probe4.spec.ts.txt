@@ -1,0 +1,17 @@
+import { expect, test } from "@playwright/test";
+const OUT = "../design/reviews/G-D2-independent";
+test("sheet at 200%", async ({ page }) => {
+  await page.setViewportSize({ width: 920, height: 700 });
+  await page.goto("/?mockLang=de");
+  await expect(page.getByRole("row").nth(2)).toBeVisible();
+  await page.addStyleTag({ content: "html{font-size:32px}" });
+  await page.getByRole("button", { name: /Export/ }).first().click();
+  await page.waitForTimeout(400);
+  const m = await page.evaluate(() => { const d = document.querySelector("dialog[open]") as HTMLElement; const r = d.getBoundingClientRect(); const cs = getComputedStyle(d); return { sh: d.scrollHeight, ch: d.clientHeight, top: r.top, bottom: r.bottom, overflowY: cs.overflowY, maxH: cs.maxHeight }; });
+  console.log("SHEET200 " + JSON.stringify(m));
+  const btn = page.locator("dialog[open] button").last();
+  console.log("last button: " + await btn.textContent() + " inViewport=" + await btn.evaluate((b) => { const r = b.getBoundingClientRect(); return r.bottom <= innerHeight && r.top >= 0; }));
+  await btn.focus();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/200pct-de-920-export-scrolled.png` });
+});

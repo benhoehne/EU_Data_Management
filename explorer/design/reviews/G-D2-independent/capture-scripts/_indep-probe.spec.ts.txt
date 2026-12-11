@@ -1,0 +1,104 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+const OUT = "../design/reviews/G-D2-independent";
+test.describe.configure({ timeout: 240_000 });
+
+for (const scheme of ["light", "dark"] as const)
+  for (const delay of [0, 600]) {
+    test(`logo first paint ${scheme} delay=${delay}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width: 1280, height: 800 });
+      if (delay) await page.route(/logo-.*\.png/, async (r) => { if (r.request().resourceType() === "image") await new Promise((s) => setTimeout(s, delay)); await r.continue(); });
+      await page.addInitScript(() => {
+        const log: any[] = [];
+        (window as any).__log = log;
+        const t0 = performance.now();
+        let shifts = 0;
+        try { new PerformanceObserver((l) => { for (const e of l.getEntries() as any[]) shifts += e.value; }).observe({ type: "layout-shift", buffered: true }); } catch {}
+        const tick = () => {
+          const el = document.querySelector(".brand-logo") as HTMLElement | null;
+          const img = el?.querySelector("img") as HTMLImageElement | null;
+          const name = document.querySelector(".brand-name") as HTMLElement | null;
+          if (el) log.push({ t: Math.round(performance.now() - t0), box: el.getBoundingClientRect().height, nameY: Math.round(name?.getBoundingClientRect().y ?? -1), complete: img?.complete, nw: img?.naturalWidth, shifts: Math.round(shifts * 1000) / 1000, src: img?.currentSrc.split("/").pop() });
+          if (performance.now() - t0 < 2500) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+      await page.goto("/");
+      await page.waitForTimeout(2600);
+      const log: any[] = await page.evaluate(() => (window as any).__log);
+      const firstWith = log.findIndex((x) => x.complete && x.nw > 0);
+      const ys = new Set(log.map((x) => x.nameY));
+      const boxes = new Set(log.map((x) => x.box));
+      console.log(`LOGO ${scheme} delay=${delay}: frames=${log.length} firstSidebarFrame_t=${log[0]?.t}ms firstImageDecodedFrame_t=${log[firstWith]?.t}ms nameYvalues=${[...ys]} boxHeights=${[...boxes]} CLS=${log.at(-1)?.shifts} src=${log.at(-1)?.src}`);
+      await page.screenshot({ path: `${OUT}/logo-after-${scheme}-${delay}.png`, clip: { x: 0, y: 0, width: 240, height: 180 } });
+    });
+  }
+
+test("logo early frame under delay (what the user sees before decode)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.route(/logo-.*\.png/, async (r) => { if (r.request().resourceType() === "image") await new Promise((s) => setTimeout(s, 3000)); await r.continue(); });
+  await page.goto("/");
+  await expect(page.locator(".brand-name")).toBeVisible();
+  await page.screenshot({ path: `${OUT}/logo-early-light.png`, clip: { x: 0, y: 0, width: 240, height: 180 } });
+});
+
+// ---- Select All ----
+test("select all routing (menu-command select-all via mock emit)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await expect(page.getByRole("row").nth(2)).toBeVisible();
+  const send = (id = "select-all") => page.evaluate((i) => (window as any).__mock.emit("menu-command", i), id);
+  const sel = (sel: string) => page.evaluate((s) => { const e = document.querySelector(s) as HTMLInputElement; return [e.selectionStart, e.selectionEnd, e.value.length]; }, sel);
+  const out: string[] = [];
+  // 1 search
+  await page.getByRole("searchbox").fill("hello world"); await page.getByRole("searchbox").focus(); await send(); await page.waitForTimeout(200);
+  out.push("search: " + JSON.stringify(await sel("#search")) + " marked=" + await page.locator(".grid-row.marked").count());
+  // 2 table focus
+  await page.getByRole("searchbox").fill("");
+  await page.getByRole("row").nth(3).click(); await page.getByRole("grid").focus();
+  await page.waitForTimeout(300);
+  await new Promise((r) => setTimeout(r, 200));
+  await send(); await page.waitForTimeout(600);
+  out.push("table: marked=" + await page.locator(".grid-row.marked").count() + " pageSelection=" + JSON.stringify(await page.evaluate(() => getSelection()?.toString().length)));
+  // 3 inspector field
+  const pi = page.getByLabel("PI", { exact: true });
+  await pi.fill("Zora Neu"); await pi.focus(); await new Promise((r) => setTimeout(r, 200)); await send(); await page.waitForTimeout(200);
+  out.push("inspector PI: " + JSON.stringify(await page.evaluate(() => { const e = document.activeElement as HTMLInputElement; return [e.tagName, e.selectionStart, e.selectionEnd, e.value.length]; })));
+  const amt = page.getByLabel("Amount (user)");
+  await amt.fill("1234"); await amt.focus(); await new Promise((r) => setTimeout(r, 200)); await send(); await page.waitForTimeout(200);
+  out.push("inspector amount(number): " + JSON.stringify(await page.evaluate(() => { const e = document.activeElement as HTMLInputElement; return [e.tagName, e.type, e.selectionStart, e.selectionEnd, e.value.length, getSelection()?.toString()]; })));
+  // select element focus
+  const sl = page.locator(".inspector select").first();
+  if (await sl.count()) { await sl.focus(); await new Promise((r) => setTimeout(r, 200)); const before = await page.locator(".grid-row.marked").count(); await send(); await page.waitForTimeout(200); out.push("inspector select: markedBefore=" + before + " after=" + await page.locator(".grid-row.marked").count() + " pageSel=" + await page.evaluate(() => getSelection()?.toString().length)); }
+  // 4 add-field sheet
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => (window as any).__mock.emit("menu-command", "add-field"));
+  const dlg = page.getByRole("dialog");
+  await expect(dlg.first()).toBeVisible();
+  const inp = dlg.locator("input[type=text], input:not([type])").first();
+  await inp.fill("Some field"); await inp.focus(); await new Promise((r) => setTimeout(r, 200)); await send(); await page.waitForTimeout(200);
+  out.push("add-field sheet text: " + JSON.stringify(await page.evaluate(() => { const e = document.activeElement as HTMLInputElement; return [e.tagName, e.selectionStart, e.selectionEnd, e.value.length]; })) + " marked=" + await page.locator(".grid-row.marked").count());
+  // keydown path in table without the menu (what a browser / WebView2 that passes the key does)
+  console.log("SELECTALL\n" + out.join("\n"));
+});
+
+test("select all: dialog + table-focus edge cases", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await expect(page.getByRole("row").nth(2)).toBeVisible();
+  const send = () => page.evaluate(() => (window as any).__mock.emit("menu-command", "select-all"));
+  const out: string[] = [];
+  // focus on a toolbar button -> ?
+  await page.getByRole("button", { name: /^Export/ }).focus(); await send(); await page.waitForTimeout(300);
+  out.push("toolbar button focus: marked=" + await page.locator(".grid-row.marked").count() + " pageSel=" + await page.evaluate(() => getSelection()?.toString().length));
+  // Filters popover checkbox
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  await page.locator("details.facet").first().locator("summary").click();
+  const cb = page.locator(".popover input[type=checkbox], [role=dialog] input[type=checkbox]").first();
+  if (await cb.count()) { await cb.focus(); await new Promise((r) => setTimeout(r, 200)); await send(); await page.waitForTimeout(300);
+    out.push("facet checkbox focus: marked=" + await page.locator(".grid-row.marked").count() + " pageSel=" + await page.evaluate(() => getSelection()?.toString().length)); }
+  await page.keyboard.press("Escape");
+  // Matches view: grid not present
+  console.log("SELECTALL2\n" + out.join("\n"));
+});

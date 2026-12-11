@@ -1,0 +1,15 @@
+import { expect, test } from "@playwright/test";
+test("focus after row click", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await expect(page.getByRole("row").nth(2)).toBeVisible();
+  await page.getByRole("row").nth(3).click(); await page.waitForTimeout(400);
+  console.log("FOCUS1 " + await page.evaluate(() => (document.activeElement as HTMLElement).className));
+  await page.evaluate(() => (window as any).__mock.emit("menu-command", "select-all")); await page.waitForTimeout(700);
+  console.log("FOCUS1 marked after click+select-all: " + await page.locator(".grid-row.marked").count());
+  await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+  // filter popover open, focus on a select? Type in search then Ctrl+A natively (no menu): 
+  await page.getByRole("searchbox").fill("abc"); await page.getByRole("searchbox").focus();
+  await page.keyboard.press("Control+a");
+  console.log("FOCUS1 native ctrl+a in search: " + JSON.stringify(await page.evaluate(() => { const e = document.activeElement as HTMLInputElement; return [e.selectionStart, e.selectionEnd]; })) + " marked=" + await page.locator(".grid-row.marked").count());
+});

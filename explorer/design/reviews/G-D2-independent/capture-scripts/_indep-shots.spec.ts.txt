@@ -1,0 +1,86 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const OUT = "../design/reviews/G-D2-independent";
+test.describe.configure({ timeout: 240_000 });
+
+async function boot(page: Page, q = "") {
+  await page.clock.setFixedTime(new Date("2026-12-11T12:00:00Z"));
+  await page.goto("/" + q);
+  await expect(page.getByRole("grid")).toBeVisible();
+  await expect(page.getByRole("row").nth(2)).toBeVisible();
+  await page.waitForTimeout(500);
+}
+const shot = async (page: Page, n: string) => { await page.waitForTimeout(450); await page.screenshot({ path: `${OUT}/${n}.png` }); };
+
+for (const scheme of ["light", "dark"] as const)
+  for (const lang of ["en", "de"] as const) {
+    test(`matrix ${scheme} ${lang}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await boot(page, `?mockLang=${lang}`);
+      for (const open of [false, true]) {
+        if (open) await page.getByRole("row").nth(3).click();
+        for (const w of [1280, 920, 700]) {
+          await page.setViewportSize({ width: w, height: 800 });
+          await shot(page, `${scheme}-${lang}-${w}-${open ? "insp" : "closed"}`);
+        }
+      }
+    });
+  }
+
+for (const scheme of ["light", "dark"] as const)
+  test(`views ${scheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await boot(page);
+    await page.getByRole("button", { name: /^Match suggestions/ }).click();
+    await shot(page, `${scheme}-matches-1280`);
+    await page.getByRole("button", { name: /^Conflicts/ }).click();
+    await shot(page, `${scheme}-conflicts-1280`);
+    await page.setViewportSize({ width: 700, height: 800 });
+    await shot(page, `${scheme}-conflicts-700`);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.getByRole("button", { name: /^Proposals/ }).click();
+    await page.getByRole("searchbox").fill("zzzzqq");
+    await shot(page, `${scheme}-empty-1280`);
+    await page.setViewportSize({ width: 700, height: 800 });
+    await shot(page, `${scheme}-empty-700`);
+    for (const lang of ["en", "de"]) {
+      await page.setViewportSize({ width: 640, height: 900 });
+      await page.goto(`/?window=settings&mockLang=${lang}`);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await shot(page, `${scheme}-settings-${lang}`);
+    }
+  });
+
+for (const [w, h] of [[1280, 800], [920, 700], [700, 800]] as const)
+  for (const open of [false, true])
+    test(`200pct ${w} ${open}`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await boot(page);
+      await page.addStyleTag({ content: "html{font-size:32px}" });
+      if (open) await page.getByRole("row").nth(3).click();
+      await shot(page, `200pct-${w}-${open ? "insp" : "closed"}`);
+      if (!open) {
+        await page.getByRole("button", { name: /^Filters/ }).click();
+        await shot(page, `200pct-${w}-filters`);
+      }
+    });
+
+for (const user of ["Alice Example", "tester", "Carol Demo"])
+  for (const scheme of ["light", "dark"] as const)
+    test(`teams ${user} ${scheme}`, async ({ page }) => {
+      const slug = user.split(" ")[0].toLowerCase();
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await boot(page, `?mockUser=${encodeURIComponent(user)}`);
+      await page.getByRole("row").nth(3).click();
+      await shot(page, `teams-${slug}-${scheme}-inspector`);
+      const pane = page.getByRole("complementary", { name: "Inspector" });
+      for (const d of await pane.locator("details.team-others summary").all()) await d.click();
+      await shot(page, `teams-${slug}-${scheme}-inspector-others-open`);
+      await page.getByRole("button", { name: /^Columns/ }).click();
+      await shot(page, `teams-${slug}-${scheme}-columns`);
+      const cb = page.getByLabel(/Show other teams/);
+      if (await cb.count()) { await cb.check(); await shot(page, `teams-${slug}-${scheme}-columns-others`); }
+    });

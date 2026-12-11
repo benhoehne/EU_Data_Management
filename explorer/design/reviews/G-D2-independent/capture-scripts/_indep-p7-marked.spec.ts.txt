@@ -1,0 +1,11 @@
+import { expect, test } from "@playwright/test";
+for (const scheme of ["light","dark"] as const) test("marked " + scheme, async ({ page }) => {
+  await page.emulateMedia({ colorScheme: scheme });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await expect(page.getByRole("row").nth(2)).toBeVisible();
+  await page.getByRole("row").nth(3).click(); await page.getByRole("grid").focus();
+  await page.keyboard.press("Space"); await page.keyboard.press("Shift+ArrowDown"); await page.keyboard.press("Shift+ArrowDown");
+  await page.getByRole("row").nth(9).hover(); await page.waitForTimeout(500);
+  await page.screenshot({ path: `../design/reviews/G-D2-independent/table-marked-focus-${scheme}.png`, clip: { x: 224, y: 100, width: 720, height: 320 } });
+});

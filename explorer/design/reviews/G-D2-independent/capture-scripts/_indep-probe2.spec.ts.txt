@@ -1,0 +1,94 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+const OUT = "../design/reviews/G-D2-independent";
+test.describe.configure({ timeout: 300_000 });
+
+test("modal inspector sheet", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 700 });
+  await page.goto("/");
+  await expect(page.getByRole("row").nth(2)).toBeVisible();
+  const out: string[] = [];
+  const active = () => page.evaluate(() => { const a = document.activeElement as HTMLElement; return `${a?.tagName}.${a?.className?.toString().slice(0, 30)}|${a?.getAttribute("aria-label") ?? a?.textContent?.slice(0, 20)}`; });
+  // open with a click then Enter in the grid (keyboard path)
+  await page.getByRole("row").nth(3).click();
+  await page.waitForTimeout(400);
+  const dlg = page.getByRole("dialog", { name: "Inspector" });
+  out.push("dialog visible: " + await dlg.isVisible() + " aria-modal=" + await dlg.getAttribute("aria-modal"));
+  out.push("focus on open: " + await active());
+  // shift-tab from the panel itself, then wrap
+  await page.keyboard.press("Shift+Tab"); out.push("shift+tab from panel: " + await active());
+  await page.keyboard.press("Tab"); out.push("tab from last: " + await active());
+  // accessibility tree: is the grid still exposed?
+  out.push("grid role exposed to AT: " + await page.getByRole("grid").count() + " (0 = hidden by inert)");
+  out.push("sidebar buttons exposed: " + await page.getByRole("button", { name: /^Proposals/ }).count());
+  // Add field... inside the inspector -> native dialog on top
+  const addf = page.getByRole("button", { name: /Add field/ }).first();
+  await addf.scrollIntoViewIfNeeded();
+  await addf.click();
+  await page.waitForTimeout(300);
+  const sheet = page.locator("dialog[open]");
+  out.push("sheet open on top of inspector: " + await sheet.count() + " inspector still visible: " + await dlg.isVisible());
+  await page.keyboard.press("Escape"); await page.waitForTimeout(300);
+  out.push("after Esc in sheet: sheets=" + await page.locator("dialog[open]").count() + " inspector=" + await dlg.count() + " focus=" + await active());
+  // type in PI, Escape cancels edit first
+  const pi = page.getByLabel("PI", { exact: true });
+  await pi.fill("Temp value"); await pi.focus(); await page.keyboard.press("Escape");
+  out.push("Esc in edited field: inspector still open=" + (await dlg.count()) + " value=" + await pi.inputValue());
+  await page.keyboard.press("Escape");
+  out.push("2nd Esc: inspector=" + await dlg.count() + " focus=" + await active() + " content inert=" + await page.locator(".content").getAttribute("inert"));
+  // close button return
+  await page.getByRole("row").nth(5).click(); await page.waitForTimeout(400);
+  await page.getByLabel("Close inspector").click(); await page.waitForTimeout(300);
+  out.push("close button focus: " + await active());
+  // Alt+I toggle (cmd path)
+  await page.getByRole("grid").focus();
+  await page.evaluate(() => (window as any).__mock.emit("menu-command", "toggle-inspector")); await page.waitForTimeout(400);
+  out.push("toggle-inspector via menu: dialog=" + await dlg.count() + " focus=" + await active());
+  // resize across breakpoint while open
+  await page.setViewportSize({ width: 1300, height: 700 }); await page.waitForTimeout(500);
+  out.push("after resize to 1300 while open: role=" + await page.locator("aside.inspector").getAttribute("role") + " content inert=" + await page.locator(".content").getAttribute("inert") + " scrim=" + await page.locator(".scrim").count());
+  await page.setViewportSize({ width: 900, height: 700 }); await page.waitForTimeout(500);
+  out.push("back to 900: role=" + await page.locator("aside.inspector").getAttribute("role") + " content inert=" + await page.locator(".content").getAttribute("inert") + " focus=" + await active());
+  // scrim visible in dark
+  await page.emulateMedia({ colorScheme: "dark" }); await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/modal-900-dark.png` });
+  // Context menu key: status line live region inert?
+  out.push("statusline inside inert .content: " + await page.evaluate(() => !!document.querySelector(".content .statusline, .content [role=status]")));
+  console.log("MODAL\n" + out.join("\n"));
+});
+
+for (const lang of ["en", "de"]) for (const open of [false, true]) test(`overflow 200% ${lang} open=${open}`, async ({ page }) => {
+  const res: string[] = [];
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/?mockLang=${lang}`);
+  await expect(page.getByRole("row").nth(2)).toBeVisible();
+  for (const scale of [16, 24, 32]) {
+    await page.evaluate((s) => (document.documentElement.style.fontSize = s + "px"), scale);
+    for (const w of [1280, 1100, 920, 700, 600]) {
+      await page.setViewportSize({ width: w, height: 800 });
+      if (open) { if (!(await page.locator("aside.inspector.open").count())) await page.getByRole("row").nth(3).click(); } 
+      await page.waitForTimeout(450);
+      const r = await page.evaluate(() => {
+        const issues: string[] = [];
+        const vw = innerWidth;
+        if (document.documentElement.scrollWidth > vw + 1) issues.push(`page hscroll ${document.documentElement.scrollWidth}>${vw}`);
+        const vis = (e: Element) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 2 && r.height > 2 && cs.visibility !== "hidden"; };
+        const tb = [...document.querySelectorAll(".toolbar > *, .toolbar .actions > *")].filter(vis);
+        const rects = tb.map((e) => ({ e, r: e.getBoundingClientRect() }));
+        for (const { e, r } of rects) { if (r.right > vw + 1 || r.left < -1) issues.push(`toolbar item out of window: ${e.className || e.tagName} ${Math.round(r.left)}-${Math.round(r.right)}`); }
+        for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) { const a = rects[i], b = rects[j]; if (a.e.contains(b.e) || b.e.contains(a.e)) continue; const ox = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), oy = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top); if (ox > 2 && oy > 2) issues.push(`toolbar overlap ${a.e.className||a.e.tagName} x ${b.e.className||b.e.tagName}`); }
+        // text clipped: elements with overflow hidden and not ellipsis whose scrollWidth > clientWidth
+        for (const e of document.querySelectorAll("button, h1, h2, h3, h4, label, summary, .nav-item, .statusline *")) { if (!vis(e)) continue; const cs = getComputedStyle(e); if (e.scrollWidth > e.clientWidth + 2 && cs.textOverflow !== "ellipsis" && (cs.overflowX === "hidden" || cs.overflowX === "clip")) issues.push(`clipped: ${e.tagName}.${(e as HTMLElement).className} "${(e.textContent||"").trim().slice(0,25)}"`); }
+        // buttons out of window / covered
+        for (const e of document.querySelectorAll(".statusline *, .nav-item, .summary *")) { if (!vis(e)) continue; const r = e.getBoundingClientRect(); if (r.right > vw + 1) issues.push(`out of window: ${e.className||e.tagName}`); }
+        const g = document.querySelector(".grid-scroll")?.getBoundingClientRect();
+        if (g && g.width < 250) issues.push(`table width only ${Math.round(g.width)}px`);
+        const ins = document.querySelector("aside.inspector.open .inspector-inner") as HTMLElement | null;
+        if (ins && ins.scrollWidth > ins.clientWidth + 2) issues.push(`inspector hscroll ${ins.scrollWidth}>${ins.clientWidth}`);
+        return issues;
+      });
+      if (r.length) res.push(`${scale}px@${w}: ${[...new Set(r)].join("; ")}`);
+    }
+  }
+  console.log(`OVERFLOW ${lang} open=${open}\n` + (res.join("\n") || "none"));
+});

@@ -1,0 +1,26 @@
+import { expect, test } from "@playwright/test";
+const OUT = "../design/reviews/G-D2-independent";
+test("AX tree inert + de 200%", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 700 });
+  await page.goto("/");
+  await expect(page.getByRole("row").nth(2)).toBeVisible();
+  await page.getByRole("row").nth(3).click(); await page.waitForTimeout(500);
+  const cdp = await page.context().newCDPSession(page);
+  const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+  const live = nodes.filter((n: any) => !n.ignored).map((n: any) => n.role?.value + ":" + (n.name?.value ?? "")).filter((s: string) => /^(grid|navigation|banner|main|dialog|toolbar|searchbox|button):/.test(s));
+  console.log("AX live nodes: " + JSON.stringify([...new Set(live)].slice(0, 40)));
+  console.log("AX has grid: " + nodes.some((n: any) => !n.ignored && n.role?.value === "grid") + " has nav: " + nodes.some((n: any) => !n.ignored && n.role?.value === "navigation"));
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/?mockLang=de");
+  await expect(page.getByRole("row").nth(2)).toBeVisible();
+  await page.addStyleTag({ content: "html{font-size:32px}" });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/200pct-de-1280-closed.png` });
+  await page.setViewportSize({ width: 920, height: 700 });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/200pct-de-920-closed.png` });
+  await page.getByRole("button", { name: /Export|Exportieren/ }).first().click();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/200pct-de-920-export.png` });
+});
