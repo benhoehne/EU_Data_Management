@@ -260,3 +260,6 @@ docs/corporate_design-handbuch.pdf
 # Explorer UI (Svelte/Vite)
 explorer/ui/node_modules/
 explorer/ui/dist/
+
+# the Python lib/ pattern above must not hide the Svelte UI sources
+!explorer/ui/src/lib/
