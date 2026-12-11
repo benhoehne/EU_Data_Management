@@ -44,3 +44,32 @@ class SourceIncompleteError(PortalSyncError):
 class SourceUnavailableError(PortalSyncError):
     code = "SOURCE_UNAVAILABLE"
     exit_code = 22
+
+
+class SharedFolderError(PortalSyncError):
+    """Preflight/publish problem with the shared folder (unreachable, foreign or unsynced files)."""
+
+    code = "SHARED_FOLDER"
+    exit_code = 30
+
+
+class GuardError(PortalSyncError):
+    """A publish guard failed: nothing was published."""
+
+    code = "PUBLISH_GUARD"
+    exit_code = 31
+
+
+class PublishError(PortalSyncError):
+    code = "PUBLISH_FAILED"
+    exit_code = 32
+
+
+class LockError(PortalSyncError):
+    code = "LOCKED"
+    exit_code = 33
+
+
+class RecoveryError(PortalSyncError):
+    code = "RECOVERY"
+    exit_code = 34

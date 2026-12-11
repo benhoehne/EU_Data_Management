@@ -408,6 +408,115 @@ def fetch(
         raise typer.Exit(code=next(iter(errors.values())).exit_code)
 
 
+def _browser_fetcher(cfg: AppConfig):
+    """Fetcher for ``cycle --fetch``: manual-login browser capture + import into ``factory``."""
+
+    def run(factory) -> str:
+        result = BrowserAcquirer(cfg, notify=typer.echo).acquire(list(ALL_ENTITY_TYPES), auto=False)
+        if result.errors:
+            raise next(iter(dict(result.errors).values()))
+        lines = []
+        for entity_type, acquired in result.exports.items():
+            with factory() as session:
+                outcome = ingest_payload(
+                    session, entity_type, acquired.payload, cfg, run_kind="browser_fetch")
+            lines.append(f"{entity_type.value}: +{outcome.new} ~{outcome.changed} "
+                         f"={outcome.unchanged}")
+        return "; ".join(lines)
+
+    return run
+
+
+def _run_cycle_command(config, **options) -> None:
+    from .ops.cycle import run_cycle
+
+    cfg = _load_config(config)
+    try:
+        report = run_cycle(cfg, fetcher=_browser_fetcher(cfg) if options.get("fetch") else None,
+                           **options)
+    except PortalSyncError as exc:
+        typer.echo(f"error [{exc.code}]: {exc}", err=True)
+        raise typer.Exit(code=exc.exit_code) from exc
+    text_report = report.render()
+    typer.echo(text_report)
+    if not report.dry_run:
+        from .config import resolve_local_path
+        from .publishing.files import now_iso
+
+        reports = resolve_local_path("runtime/reports")
+        reports.mkdir(parents=True, exist_ok=True)
+        (reports / f"run-{now_iso().replace(':', '')}.txt").write_text(
+            text_report, encoding="utf-8")
+    if report.exit_code:
+        raise typer.Exit(code=report.exit_code)
+
+
+@app.command()
+def cycle(
+    fetch: Annotated[bool, typer.Option("--fetch", help="Phase 2: browser fetch (manual login)")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Phases 0-6 on a copy; writes nothing")] = False,
+    until: Annotated[str | None, typer.Option("--until", help="Stop after this phase (0-8 or name)")] = None,
+    config: ConfigOpt = None,
+) -> None:
+    """One locked run: preflight, ingest, [fetch], matching, build, guards, publish, tidy."""
+    from .ops.cycle import parse_until
+
+    try:
+        limit = parse_until(until)
+    except PortalSyncError as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(code=exc.exit_code) from exc
+    _run_cycle_command(config, fetch=fetch, dry_run=dry_run, until=limit)
+
+
+@app.command()
+def publish(
+    dry_run: Annotated[bool, typer.Option("--dry-run")] = False,
+    config: ConfigOpt = None,
+) -> None:
+    """Publish the current master state (phases 0, 5, 6, 7 only; no ingest, no fetch)."""
+    _run_cycle_command(config, dry_run=dry_run, only_publish=True)
+
+
+@app.command()
+def recover(
+    from_snapshot: Annotated[str, typer.Option("--from-snapshot", help="Published snapshot file")],
+    force: Annotated[bool, typer.Option("--force", help="Replace an existing master (kept as backup)")] = False,
+    config: ConfigOpt = None,
+) -> None:
+    """Rebuild a lost master database from a published snapshot."""
+    from .ops.lock import FileLock
+    from .ops.recover import recover_from_snapshot
+
+    cfg = _load_config(config)
+    from .config import resolve_local_path
+
+    try:
+        with FileLock(resolve_local_path("runtime/cycle.lock")):
+            result = recover_from_snapshot(cfg, Path(from_snapshot), force=force)
+    except PortalSyncError as exc:
+        typer.echo(f"error [{exc.code}]: {exc}", err=True)
+        raise typer.Exit(code=exc.exit_code) from exc
+    typer.echo(f"master rebuilt: {result.target}")
+    for table, count in result.counts.items():
+        typer.echo(f"  {table}: {count}")
+    for note in result.notes:
+        typer.echo(f"note: {note}")
+
+
+@app.command()
+def status(config: ConfigOpt = None) -> None:
+    """Last fetch/publish, inbox, conflicts, open match suggestions, PI coverage."""
+    from .ops.layout import SharedLayout
+    from .ops.status import collect_status, format_status
+
+    cfg = _load_config(config)
+    engine = database.make_readonly_engine(cfg.database_path())
+    layout = SharedLayout(cfg.shared.root_path(), cfg.shared.subfolder) if cfg.shared else None
+    with database.make_session_factory(engine)() as session:
+        typer.echo(format_status(collect_status(session, layout)))
+
+
 @sync_app.command()
 def lists(
     target: str = typer.Option(..., "--target", help="Sync target name"),

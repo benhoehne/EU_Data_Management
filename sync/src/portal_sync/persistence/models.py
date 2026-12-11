@@ -189,6 +189,25 @@ class AppliedChangeset(Base):
     applied_at: Mapped[str] = mapped_column(String(40), nullable=False)
     author: Mapped[str | None] = mapped_column(String(100), nullable=True)
     results_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    app_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    base_snapshot_seq: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class PublishLog(Base):
+    """Operator-side record of every publication (never part of the published snapshot)."""
+
+    __tablename__ = "publish_log"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    seq: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)  # pending|published|aborted
+    snapshot: Mapped[str] = mapped_column(String(128), nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    size: Mapped[int] = mapped_column(Integer, nullable=False)
+    manifest_json: Mapped[str] = mapped_column(Text, nullable=False)
+    manifest_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    published_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
 
 class MatchCandidate(Base):

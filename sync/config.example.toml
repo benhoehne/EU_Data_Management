@@ -41,6 +41,15 @@ port = 8765
 timezone = "Europe/Brussels"
 default_page_size = 50
 
+# [shared]   # Phase A6: publishing to the shared (OneDrive/Teams) folder; set once per machine.
+# root = "<path to the linked folder>"      # never commit the real path
+# subfolder = "EU-Data-Explorer"            # everything published lives below root/subfolder
+# keep_snapshots = 5
+# signing_key = "runtime/keys/minisign.key" # relative to sync/, never in Git
+# changeset_quarantine_hours = 24
+# min_app_version = "0.1.0"
+# size_tolerance = 0.5                      # guard 6: +-50 % against the previous snapshot
+
 [import]
 allow_physical_deletes = false
 retain_raw_exports = false

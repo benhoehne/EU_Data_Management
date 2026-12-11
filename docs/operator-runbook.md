@@ -1,0 +1,131 @@
+# Operator runbook (EU Data Sync, plan A6/A8)
+
+For the person who runs `portal-sync`. Everything is started by hand (D9); nothing is scheduled.
+Commands run from `sync/` (or anywhere, if `portal-sync` is on the path). Local data lives in the
+git-ignored `sync/runtime/`. No real path, key or record ever goes into Git.
+
+## One-time setup (per machine)
+
+1. `sync/runtime/config.toml`: add the shared folder (see `sync/config.example.toml`):
+   ```toml
+   [shared]
+   root = "<path to the linked OneDrive/Teams folder>"   # D10; the app uses the same root
+   subfolder = "EU-Data-Explorer"
+   keep_snapshots = 5
+   signing_key = "runtime/keys/minisign.key"
+   changeset_quarantine_hours = 24
+   ```
+2. Signing key: `runtime/keys/minisign.key` must exist (unencrypted minisign key, owner-only
+   permissions). Never copy it into the shared folder, Git, mail or chat. Back it up offline once;
+   losing it means every installed app must be reinstalled (it only trusts this key).
+3. `portal-sync db upgrade` once after every update of the tool (applies migrations, incl. `0006`).
+4. Paths: umlauts, spaces and more than 260 characters are handled (D16). SQLite never opens a file
+   in the shared folder: the snapshot is built locally and copied.
+
+## Weekly routine: `portal-sync cycle --fetch`
+
+1. Optional rehearsal: `portal-sync cycle --fetch --dry-run` (browser still opens; nothing is
+   written to the master or the shared folder, the guards still run).
+2. `portal-sync cycle --fetch`: log in when the browser opens and press the export buttons as in
+   `fetch`. Phases: 0 preflight (lock, shared folder reachable, signed manifest equals the last
+   publish, backup in `runtime/backup/`), 1 ingest `inbox/**/*.json`, 2 fetch + import, 3 matching
+   (hook, no-op until step A3 is merged), 4 Lists (not enabled), 5 build, 6 guards, 7 publish,
+   8 tidy (processed changesets go to `runtime/changesets/`).
+3. Read the report (also saved to `runtime/reports/`): new/changed records, ingested changesets,
+   conflicts, rejected files, guard results. If the fetch failed, the run still publishes the
+   ingested edits and exits with the fetch error code.
+4. `portal-sync status` for the overview.
+
+## Ad hoc: `portal-sync cycle`
+
+No fetch, no login. Use it whenever edits or match decisions should reach everyone (for example
+after a meeting where PIs were entered). `portal-sync publish` is the short form that only builds
+and publishes the current master (no ingest). `--until <phase>` stops after a phase (0-8 or
+name); `--dry-run` works on a temporary copy.
+
+If nothing changed since the last publication, nothing is published ("nothing changed").
+
+## What the guards stop (phase 6) and what to do
+
+| Guard | Message starts with | Typical cause / action |
+|---|---|---|
+| 1 user values | `1 user values` | A user value is missing or differs from the previous snapshot without a changeset behind it. Do not publish; restore the master from `runtime/backup/`, investigate |
+| 2 field definitions | `2 field definitions` | A definition disappeared (archiving must keep it). Restore backup |
+| 3 record counts | `3 record counts` | Shrank below `[import].shrink_ratio`; check the last import (quarantine) |
+| 4 integrity | `4 integrity` | `integrity_check` failed or `user_version` is not the contract version |
+| 5 whitelist | `5 whitelist` | Raw columns or tables outside the whitelist in the build |
+| 6 size | `6 size` | Size changed by more than `size_tolerance` (default +-50 %); if the change is legitimate raise it for one run |
+
+A failed guard publishes nothing and leaves the old manifest in place. Changesets ingested in that
+run stay committed in the master; their files stay in `inbox/` until a run succeeds.
+
+## Preflight stops (exit code 30)
+
+The run stops before touching anything when:
+- the root is not reachable (library not synced),
+- the manifest is missing/unsigned/edited, or its snapshot has not arrived/finished syncing:
+  wait for OneDrive and run again; if it persists, someone changed files in the folder,
+- `snapshots/` contains a foreign file or a snapshot newer than the manifest: check it, then
+  remove it by hand (never edit files in place),
+- the manifest differs from the last publish recorded here (someone else published, or this master
+  is older than the shared folder) or was not published by this master: see Recovery.
+
+An interrupted publish (power loss, closed laptop) is completed or aborted automatically by the
+next `cycle`/`publish`: `publish_log` holds a `pending` row and the preflight finishes the
+manifest/signature pair or marks it aborted.
+
+Write order of a publication: snapshot, `manifest.json`, `manifest.json.minisig`. The last two
+cannot be switched atomically; for a moment a reader sees the new manifest with the old signature,
+fails verification and keeps its cache. That is expected and heals on the next poll.
+
+## Changesets from users
+
+Files arrive in `inbox/<user>/`. Rules (details in `docs/entwicklungsplan_v2.md`, A6):
+- same `changeset_id` again (duplicate, OneDrive conflict copy `... -PC-NAME.json`): no-op,
+- unparseable file: left for the next run; older than 24 h (`changeset_quarantine_hours`) it is
+  moved to `inbox-rejected/` with a `.reason.txt`; a copy is kept in `runtime/changesets/`,
+- unknown `format_version`: rejected with "update the app" (recorded, the author sees it),
+- conflicts (stale value, archived field, same key with another type, undecided match ...) are
+  recorded per operation in `applied_changesets.results_json` and shown to the author in the app;
+  other operations of the same changeset still apply (status `partial`),
+- two users defining the same field key and type become one definition; same key but another type
+  is a conflict for the operator: decide which definition stays and tell both users,
+- match operations (`decide_match`, `create_match`, `undo_merge`) need the matching module (A3);
+  until it exists, such changesets stay in `inbox/` as "pending".
+
+## Recovery: master lost or damaged
+
+1. Find the newest published snapshot (`<root>/EU-Data-Explorer/snapshots/explorer-<seq>.sqlite3`,
+   the one `manifest.json` names).
+2. `portal-sync recover --from-snapshot <that file>` (add `--force` to replace an existing master;
+   the old file is kept in a `backup/` folder next to it). The manifest signature and checksum are
+   verified when the manifest sits next to the snapshot; a loose copy is restored with a warning.
+3. `portal-sync cycle`: re-ingests the inbox (already applied changesets are no-ops) and
+   publishes. Then `portal-sync cycle --fetch` restores the portal data.
+4. Expect one effect: the published snapshot has no raw payloads or hashes, so the first
+   fetch after a recovery sees every record as "changed" once (version +1, change events).
+5. Rehearse this once before relying on it (gateway G7).
+
+## Release routine
+
+Releases are built, signed and published by `.github/workflows/release.yml` on a `v<x.y.z>` tag
+after approval in the `release` environment. Do not sign locally with the production key.
+The shared-folder fallback channel (`releases/` with a signed `latest.json`) exists as library code
+(`portal_sync.publishing.fixture.publish_release`); a `portal-sync release` command is not built yet
+(open point, see `docs/status/A6.md`).
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | ok |
+| 2 | configuration (incl. missing `[shared]`, bad `--until`) |
+| 10 / 11 | portal login required / access denied |
+| 20-23 | portal export: schema changed / incomplete / unavailable / validation |
+| 30 | shared folder preflight problem (see above) |
+| 31 | a publish guard failed, nothing published |
+| 32 | publish failed (checksum mismatch after writing; old manifest untouched) |
+| 33 | another run holds the lock |
+| 34 | recovery refused or failed |
+
+A fetch error code is returned after a run that still published.
