@@ -1,91 +1,62 @@
-# Handover – state on 2026-12-11, evening (Mac session)
+# Handover – state on 2026-12-11, late evening (Mac session)
 
 Coordinator notes for the next Claude Code session. Read after `CLAUDE.md`,
-`docs/entwicklungsplan_v2.md` and `progress.md` (plan v2 status table). Replace this file when the
-next handover is written.
+`docs/entwicklungsplan_v2.md` and `progress.md` (plan v2 status table, the authoritative per-step
+record). Replace this file when the next handover is written.
 
 ## 1. State
 
-`main` = `origin/main`, all agent branches merged and removed (worktrees too). Full checks green on
-the Mac: `pytest`, `ruff check .`, `npm ci && npm run check && npm test && npm run build`
-(`explorer/ui`), `check_bundle_config.py`, `contrast.py`, `cargo fmt --check`,
-`cargo clippy --workspace --all-targets -D warnings`, `cargo test --workspace` with
-`PYTHON=<abs>/.venv/bin/python REQUIRE_PYTHON_PUBLISHER=1`.
+`main` = `origin/main`. Merged agent branches and their worktrees are removed. Full local checks
+green after every merge (commands in §5 and `CLAUDE.md`). Per-step reports: `docs/status/<step>.md`.
 
-Done on 2026-12-11 (Mac session; reports in `docs/status/`):
+**Releases:** v0.0.2 and v0.0.3 published and verified (minisign key id `8F30257548BD49F1`).
+**v0.0.4** is tagged on `468c5ba` (localisation, B7 packaging, B9 teams backend, macOS in-place
+update); release run 48827670049 waits for the owner's approval in the `release` environment (the
+first attempt's macOS job got no runner and was cancelled; failed jobs re-run). After approval:
+verify the published assets (signature, version, sha256, size). 0.0.3 → 0.0.4 is the owner's last
+manual update; **0.0.5** (team screens + G-D2 fixes, on `main` after 0.0.4) would be the first
+automatic in-place update test – propose, do not tag without the owner.
 
-| Item | Result |
-|---|---|
-| Mac setup | `.venv` (Python 3.11), Rust stable 1.100.1 (+ x86_64 target), Node 24, `gh` logged in |
-| Dependabot | PRs #1–#7 merged (checkout v7, setup-python v7, upload/download-artifact v7/v8, calamine 0.40, rust_xlsxwriter 0.105, zip 8) |
-| Release environment | `release` with owner as required reviewer (`prevent_self_review: false`), deploy policies `main` + `v*`; secret `MINISIGN_KEY` set by the owner. Dry run `0.0.2` started (run 48779221917) – see §2 |
-| G3 | **Contract v1 frozen** (`docs/status/G3.md`). Snapshot keeps `source_key`, PIC, `source_hash`; `decide_match.base_status` const `open`; manifest schema strict, Rust reader lenient (`format_version` checked first). v1.1 (additive): `acronym_history` published |
-| G-D1 | **Design approved and finalized against the Heidelberg CD manual** (`docs/status/G-D1.md`, brief §9–§10). Colours confirmed (manual p. 10). Owner: logo bundled in the app, **seal as app icon**; derived assets in `explorer/design/brand/` (NOTICE: © Universität Heidelberg). Originals + manual stay git-ignored in `docs/` |
-| B1 | Svelte 5 + TS + Vite shell, Vitest, Node in CI (`docs/status/B1.md`). P0 functions live in a "Setup" view |
-| Identity backlog | deterministic survivor, PI dedupe on merge (undo-safe), absorbed records keep their own portal updates (owner decision) |
-| Query backlog | umlaut search, acronym history, typed number/date user fields, CSV decimal `,` default, merged records hidden in web UI (Python + Rust, 132 parity cases) |
+**Done on 2026-12-11** (all in `progress.md`): Mac setup, Dependabot, release environment, G3 contract
+freeze (v1 → v1.3 additive since), G-D1 design approval, B1 Svelte shell, identity/query/ops/sync
+backlogs, operator handover (`0008`), B5 screens, B6-core + B6 UI (editing, conflicts, matches),
+owner's list fields (`add_choices`, `fields apply`, derived portal columns, carry-over),
+localisation EN/DE/FR/ES, B7 packaging, macOS in-place update, G7 automated rehearsal, B8 user guide
+(+ refresh with screenshots), D18 teams (B9 backend + UI), G-D2 review + fixes, G2-prep analysis.
 
-Later still: **ops backlog** (`portal-sync release mirror`, status shows hand-over state, readable run
-report), **B6-core** merged (`docs/status/B6-core.md`; open points 1–8 there are inputs for the B6 UI),
-**v0.0.3 tagged** (folder-dialog fix; waits for owner approval), owner's existing EU list analysed
-(decisions pending in git-ignored `tmp/field-decisions.md`; real CSV in `tmp/`, never commit).
-
-Later the same day: operator handover (`0008`, movable single writer, owner decision D9), brand
-follow-up (squircle icon, negative logo), flaky Windows ingest test fixed (negative file age).
-
-Fixes made by the coordinator: `.gitignore` `lib/` (Python) hid `explorer/ui/src/lib/` → negated;
-`acronym_history` was missing from the publisher whitelist → added (otherwise the new search is
-empty in the app).
+**Running at handover time:** B9a backend (personal fields: contract v1.4, migration `0010`, owner
+guard; UI after merge), independent report-only G-D2 re-review (`agent/G-D2-independent`).
 
 ## 2. Next steps
 
-0. **Operator on the Mac (owner, 2026-12-11):** done so far: fresh master on the Mac, first live
-   `fetch --auto` (2040 proposals, 446 projects; `draftId` present in proposals), `cycle` published
-   seq 1 with 10 PI-missing candidates. Then: the owner
-   tests the Explorer with it, then moves the operator role to Windows with
-   `portal-sync handover export/import` (`docs/operator-runbook.md`). Open question to the owner:
-   does the old Windows master hold anything not from the portal (v1 annotations)? If yes, move it
-   to the Mac first instead of starting a fresh master. First live run of `fetch --auto` pending.
-
-1. **v0.0.2 is released** (2026-12-11, verified). Owner installs it on the Mac and Windows (the 0.0.1
-   test build trusts the old key → reinstall once). Verification script used: download the
-   release assets and check the minisign signature of `latest.json` against
-   `explorer/src-tauri/pubkey/minisign.pub`, version, sha256 and size of each installer.
-2. **B5** (rust-ui): screens per brief; integrate the logo (brief §10.2: sidebar header + About,
-   srcset, **negative logo in dark mode**, no plate); move "Setup" into a settings window (⌘,); range filter inputs for
-   `number`/`date` user fields (`Kind` gained `number`, `day`); CSV decimal separator setting passed
-   to `CsvOptions`; Playwright + axe + screenshots; generated TS types instead of hand-copied.
-3. **B6 / B6a UI** after B5: core is merged; build the screens on its API. Warn about overlapping
-   candidates before a merge decision (B6-core open point 1).
-4. **Fields from the owner's list** (owner decided 2026-12-11; decisions in git-ignored
-   `tmp/field-decisions.md`, real definitions in git-ignored `sync/runtime/fields.toml`: Status (14),
-   Fachgebiet (5), Berater (5), Institut (71) as dropdowns; Kontaktdaten Projektleiter, Bemerkung Status,
-   Interne Bemerkung, Anschubfinanzierung as text; Overhead as number; on proposals **and** projects;
-   all visible to all app users; **no import of the old list rows – fields start empty**).
-   - Package a merged: `add_choices` (contract v1.2) + `portal-sync fields apply` (`docs/status/fields-v1.2.md`).
-     The owner applies `sync/runtime/fields.toml` after `git pull`. Open: UI "Add choice" action and
-     `ConflictKind::AddChoices` display (B6 UI); `fields apply` relabels system fields like `pi` if listed.
-   - Package b merged (`docs/status/derived-columns.md`; open label/visibility points there): portal-derived columns in Python explore + Rust query with parity:
-     own organisation's role, own requested EU contribution ("Antragssumme"), call year
-     ("Ausschreibungsjahr"), own EU contribution of the linked project ("Bewilligungssumme"); acronym
-     and title as separate columns. Own row = partner `source_key` == `organisation_key` (no PIC in the
-     repo). Plus carry-over: a project shows its linked proposal's user values when it has none of its
-     own (rules for edits/multiple links to be fixed in the brief). Checked against the owner's list
-     (counts only): role 318/323, call year 304/312, requested sum = own share 98/165 (+56 within 5 %).
-   - Fixed on the way: `cycle` phase 3 now creates the A4 number links (fresh master had 0; 341 on a copy).
+1. v0.0.4: owner approval → verify assets.
+2. Merge B9a backend (test migration `0010` on a scratch copy, never on the real master), then the
+   **B9a UI** (personal fields in inspector, columns, add-field sheet, user guide section). Keep
+   other UI work serial with it.
+3. G-D2: merge the independent re-review; if it agrees, mark G-D2 passed except the on-device
+   checks (VoiceOver, NVDA, native menu Select All, WebView2 text scaling, forced colours).
+4. Propose 0.0.5 to the owner (team screens, G-D2 fixes, personal fields if merged).
+5. Leftover polish from the G-D2 report: A5 (F6 pane cycle), C5 (View/Window/Help menu items), C6
+   (Discard undo), K4/K5/K7, P3–P5.
 
 ## 3. Open owner decisions / questions
 
-- **D1 / G1** – identity of drafts: needs `retain_raw_exports = true` on Windows + weekly
-  `cycle --fetch` across a submission deadline, then `portal-sync identity-report` output.
-- **P0.3 / G-P0** – macOS checks **deferred by owner** (Mac app used only by the owner for now);
-  Win 11 column partly done (`docs/windows-deployment.md` §4).
-- **G2** (later) – matching thresholds; `pi_email` key?
-- Design: done 2026-12-11 (`docs/status/brand-followup.md`): app icon = seal on a sand squircle
-  (owner OK); negative logo derived per manual p. 6 (owner: none exists, create one) – replace it if
-  Kommunikation und Marketing ever supplies an official one. At 16/32 px the seal reads as a red disc.
-- Search: owner 2026-12-11: `ß` and `ss` stay distinct and both searchable – that is the current
-  behaviour (lower case, no casefold). Text sort is not German-aware.
+- **G2 matching sign-off:** gap analysis in `docs/status/G2-prep.md` (same PI, same call, one with a
+  portal number, title and acronym changed → no suggestion). Options A keep / B suggest with capped
+  score and topic guard / C identity-report hint only. Strict `xfail` test documents the gap.
+- **D1 / G1:** weekly `cycle --fetch` on the Mac across a submission deadline, then
+  `portal-sync identity-report` (counts only). `retain_raw_exports = true` is set.
+- **Teams file:** colleagues' names exactly as set in the app + team label →
+  `sync/runtime/teams.toml` (git-ignored), then `portal-sync teams apply`.
+- German texts: `matches.title` key now unused (heading removed in G-D2); "(eigener)" vs "(eigene)".
+- B9: "Show other teams' fields" toggle governs columns/filters only; inspector always lists other
+  teams collapsed. Owner OK?
+- FR/ES native review of `explorer/ui/src/lib/i18n/{fr,es}.ts`.
+- Apple Developer ID / notarisation (paid) would remove *Open Anyway* on fresh installs – owner's call.
+- **P0.3 / G-P0** – macOS checks deferred by owner; Win 11 column partly done.
+- Owner decisions recorded today: personal fields (D18 / B9a), non-team users create only shared
+  fields, glass look dropped, standard Tauri install folder, uninstall Keep/Delete/Cancel, "System"
+  language default, core errors and XLSX sheet names stay English, `ß` ≠ `ss`.
 
 ## 4. Technical backlog (no owner needed)
 
@@ -109,10 +80,11 @@ empty in the app).
 - **Agent worktree traps** (put into every brief): the root `.venv` editable install points at the
   main checkout → run Python with `PYTHONPATH=<worktree>/sync/src` and check `portal_sync.__file__`;
   run `git submodule update --init` in each worktree; only one agent may add an Alembic revision
-  (next: `0009`); after merging, check `git status --ignored` in the worktree for files `.gitignore`
+  (next: `0010`, taken by B9a; then `0011`); after merging, check `git status --ignored` in the worktree for files `.gitignore`
   swallowed.
 - `pytest -q` sometimes prints no summary line; judge by exit code and `-rfE`.
-- The master database has exactly one writer (Windows operator machine).
+- The master database has exactly one writer: currently the **Mac** (operator role movable via
+  `portal-sync handover export/import`, D9).
 
 ## 6. Starting prompt for the next session
 
