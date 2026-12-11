@@ -132,7 +132,9 @@ pub fn on_event(app: &AppHandle, id: &str) {
             });
         }
         other => {
-            let _ = app.emit_to("main", "menu-command", other);
+            // global emit: only the main window listens (a JS listener has target `Any` and would match
+            // a label-filtered emit in every window anyway)
+            let _ = app.emit("menu-command", other);
         }
     }
 }

@@ -244,33 +244,39 @@ fn history(conn: &Connection, ctx: &Context, id: &str) -> Result<Vec<HistoryEntr
     Ok(out)
 }
 
+/// A linked record, looked up with the same organisation rule as the list; `None` when it belongs
+/// to another organisation or does not exist (the link is then not shown).
 fn record_ref(
     conn: &Connection,
+    ctx: &Context,
     entity: Entity,
     id: &str,
     relation: &str,
     note: Option<String>,
-) -> Result<LinkedRecord> {
+) -> Result<Option<LinkedRecord>> {
     let sql = format!(
-        "SELECT acronym, title FROM {} WHERE id = ?1",
+        "SELECT acronym, title FROM {} WHERE id = ?1 AND organisation_key = ?2",
         entity.as_str()
     );
-    let (acronym, title) = conn
-        .query_row(&sql, [id], |row| {
-            Ok((
-                row.get::<_, Option<String>>(0)?,
-                row.get::<_, Option<String>>(1)?,
-            ))
-        })
-        .unwrap_or((None, None));
-    Ok(LinkedRecord {
+    let found = conn.query_row(&sql, [id, ctx.organisation_key.as_str()], |row| {
+        Ok((
+            row.get::<_, Option<String>>(0)?,
+            row.get::<_, Option<String>>(1)?,
+        ))
+    });
+    let (acronym, title) = match found {
+        Ok(pair) => pair,
+        Err(rusqlite::Error::QueryReturnedNoRows) => return Ok(None),
+        Err(other) => return Err(other.into()),
+    };
+    Ok(Some(LinkedRecord {
         relation: relation.into(),
         entity,
         id: id.into(),
         acronym,
         title,
         note,
-    })
+    }))
 }
 
 fn links(conn: &Connection, ctx: &Context, id: &str) -> Result<Vec<LinkedRecord>> {
@@ -299,7 +305,7 @@ fn links(conn: &Connection, ctx: &Context, id: &str) -> Result<Vec<LinkedRecord>
         let mut ids = Vec::new();
         pairs(sql, &mut ids)?;
         for (other_id, note) in ids {
-            out.push(record_ref(conn, other, &other_id, relation, note)?);
+            out.extend(record_ref(conn, ctx, other, &other_id, relation, note)?);
         }
     }
     if ctx.entity == Entity::Proposals && table_exists(conn, "proposal_links")? {
@@ -310,8 +316,9 @@ fn links(conn: &Connection, ctx: &Context, id: &str) -> Result<Vec<LinkedRecord>
             &mut ids,
         )?;
         for (other_id, note) in ids {
-            out.push(record_ref(
+            out.extend(record_ref(
                 conn,
+                ctx,
                 Entity::Proposals,
                 &other_id,
                 "resubmission",
@@ -330,8 +337,9 @@ fn links(conn: &Connection, ctx: &Context, id: &str) -> Result<Vec<LinkedRecord>
             merged.push(row.get::<_, String>(0)?);
         }
         for other_id in merged {
-            out.push(record_ref(
+            out.extend(record_ref(
                 conn,
+                ctx,
                 ctx.entity,
                 &other_id,
                 "merged_from",
@@ -350,7 +358,14 @@ fn links(conn: &Connection, ctx: &Context, id: &str) -> Result<Vec<LinkedRecord>
         )
         .unwrap_or(None);
     if let Some(target) = target.filter(|t| !t.is_empty()) {
-        out.push(record_ref(conn, ctx.entity, &target, "merged_into", None)?);
+        out.extend(record_ref(
+            conn,
+            ctx,
+            ctx.entity,
+            &target,
+            "merged_into",
+            None,
+        )?);
     }
     Ok(out)
 }

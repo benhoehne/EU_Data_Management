@@ -1,6 +1,7 @@
 <script lang="ts">
-  // HIG context-menus.md > Best practices: the same commands as elsewhere, unavailable ones disabled
-  // rather than hidden. Editing and matching arrive with B6/B6a (placeholders).
+  // HIG context-menus.md > Best practices: few items, unavailable items are hidden, not dimmed - so
+  // Edit and "Match with..." are not listed until B6/B6a exist. Copy ID / Copy row are own judgement
+  // (not in the menu bar yet, which the page asks for; Show inspector is View > Hide Inspector).
   import { browse } from "../lib/browse.svelte";
   import { ui } from "../lib/ui.svelte";
 
@@ -56,8 +57,5 @@
     <li role="none">
       <button role="menuitem" type="button" onclick={() => { ui.inspectorOpen = true; ui.contextMenu = null; }}>Show inspector</button>
     </li>
-    <li role="separator"></li>
-    <li role="none"><button role="menuitem" type="button" aria-disabled="true">Edit… (later release)</button></li>
-    <li role="none"><button role="menuitem" type="button" aria-disabled="true">Match with… (later release)</button></li>
   </ul>
 {/if}

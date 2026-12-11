@@ -1,6 +1,6 @@
 // Keyboard-only flows against the mocked IPC, and checks of what the app sends to the backend.
 import { expect, test } from "@playwright/test";
-import { calls, modifier, ready } from "./helpers";
+import { calls, modifier, ready, tabTo } from "./helpers";
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -26,8 +26,8 @@ test("keyboard only: search, filter, export (and what the backend receives)", as
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Filters" })).toBeHidden();
 
-  // sort via the header (keyboard: Tab to the header button is long; use the button focus + Enter)
-  await page.getByRole("columnheader", { name: /Acronym/ }).getByRole("button").focus();
+  // sort via the header: Tab through the toolbar, chips and the grid to the Acronym header button
+  await tabTo(page, page.getByRole("columnheader", { name: /Acronym/ }).getByRole("button"));
   await page.keyboard.press("Enter");
   await expect(page.getByRole("columnheader", { name: /Acronym/ })).toHaveAttribute("aria-sort", "ascending");
 
@@ -35,10 +35,14 @@ test("keyboard only: search, filter, export (and what the backend receives)", as
   await page.keyboard.press(`${mod}+e`);
   const sheet = page.getByRole("dialog", { name: "Export rows" });
   await expect(sheet).toBeVisible();
-  await sheet.getByRole("radio", { name: /Excel/ }).focus();
+  // focus enters the sheet by itself; arrows choose the format; Tab reaches Cancel, then Export…
+  await expect(sheet.getByRole("radio", { name: /Excel/ })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(sheet.getByRole("radio", { name: /CSV/ })).toBeChecked();
-  await sheet.getByRole("button", { name: "Export…" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(sheet.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(sheet.getByRole("button", { name: "Export…" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(sheet.getByText(/rows saved to/)).toBeVisible();
 

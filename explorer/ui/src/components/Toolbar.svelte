@@ -1,7 +1,9 @@
 <script lang="ts">
-  // HIG toolbars.md > Actions / > Item groupings; search-fields.md > Tablet and desktop (search at
-  // the trailing side of the toolbar, results shown in the content below). Own judgement: the
-  // collection title sits in the toolbar (heading for screen readers, brief wireframe narrow).
+  // HIG toolbars.md > Actions / > Item groupings; search-fields.md > Tablet and desktop (iPadOS, macOS):
+  // search lives in the toolbar and its results appear in the content below. The HIG puts the field at
+  // the trailing side; the brief wireframe puts it right after the title (leading), and the brief wins
+  // (own judgement). The collection title in the toolbar is also own judgement (heading for screen
+  // readers, brief wireframe narrow).
   import Columns3 from "@lucide/svelte/icons/columns-3";
   import Download from "@lucide/svelte/icons/download";
   import Search from "@lucide/svelte/icons/search";

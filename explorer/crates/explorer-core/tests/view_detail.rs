@@ -311,3 +311,110 @@ fn exports_never_land_inside_the_shared_data_folder() {
         assert!(check_export_target(&link.join("x.csv"), Some(&root)).is_err());
     }
 }
+
+fn keys(value: &serde_json::Value) -> Vec<String> {
+    let mut keys: Vec<String> = value.as_object().expect("object").keys().cloned().collect();
+    keys.sort();
+    keys
+}
+
+fn expected(shapes: &serde_json::Value, name: &str) -> Vec<String> {
+    let mut list: Vec<String> = shapes[name]
+        .as_array()
+        .unwrap_or_else(|| panic!("shape {name}"))
+        .iter()
+        .map(|v| v.as_str().unwrap().to_string())
+        .collect();
+    list.sort();
+    list
+}
+
+/// The UI (TypeScript) and the backend meet only through JSON: the exact request the UI sends
+/// (with its explicit `null`s) must deserialise, and the answers must have the keys of `types.ts`
+/// (`ui/src/lib/ipc-shapes.json`, also checked against the mock in Vitest).
+#[test]
+fn the_json_crossing_the_ipc_boundary_has_the_shape_the_ui_expects() {
+    let Some((_tmp, conn)) = db() else { return };
+    let shapes: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(fixture_db::repo_root().join("explorer/ui/src/lib/ipc-shapes.json"))
+            .unwrap(),
+    )
+    .unwrap();
+
+    // exactly what `browse.request()` sends for a filtered, sorted first page
+    let sent = json!({
+        "entity": "proposals", "search": "", "multi": [{"key": "status_code", "values": ["Submitted"]}],
+        "contains": [], "ranges": [{"key": "total_cost", "min": "1", "max": null}],
+        "sort": null, "direction": null, "page": 1, "page_size": 200, "columns": ["acronym", "total_cost"]
+    });
+    let request: QueryRequest = serde_json::from_value(sent).unwrap();
+    let view = run_view(&conn, &request, fixture_db::ORG, true).unwrap();
+    let value = serde_json::to_value(&view).unwrap();
+    assert_eq!(keys(&value), expected(&shapes, "ViewResult"));
+    assert_eq!(keys(&value["rows"][0]), expected(&shapes, "Row"));
+    assert_eq!(keys(&value["chips"][0]), expected(&shapes, "FilterChip"));
+    assert_eq!(keys(&value["facets"][0]), expected(&shapes, "Facet"));
+    assert_eq!(
+        keys(&value["facets"][0]["items"][0]),
+        expected(&shapes, "FacetItem")
+    );
+    // cells are plain JSON values (null, string or number), as `Cell` in types.ts
+    for cell in value["rows"][0]["cells"].as_array().unwrap() {
+        assert!(cell.is_null() || cell.is_string() || cell.is_number());
+    }
+
+    let meta = serde_json::to_value(view_meta(&conn, Entity::Proposals, fixture_db::ORG).unwrap())
+        .unwrap();
+    assert_eq!(keys(&meta), expected(&shapes, "ViewMeta"));
+    assert_eq!(keys(&meta["columns"][0]), expected(&shapes, "Column"));
+    assert_eq!(
+        keys(&meta["user_fields"][0]),
+        expected(&shapes, "UserFieldDef")
+    );
+    let c = serde_json::to_value(counts(&conn, fixture_db::ORG).unwrap()).unwrap();
+    assert_eq!(keys(&c), expected(&shapes, "Counts"));
+
+    let ctx = Context::load(&conn, Entity::Proposals, fixture_db::ORG, "Europe/Brussels").unwrap();
+    let d = serde_json::to_value(record_detail(&conn, &ctx, ALPHA_PROPOSAL).unwrap()).unwrap();
+    assert_eq!(keys(&d), expected(&shapes, "RecordDetail"));
+    assert_eq!(keys(&d["fields"][0]), expected(&shapes, "DetailField"));
+    assert_eq!(keys(&d["partners"][0]), expected(&shapes, "Partner"));
+    assert_eq!(keys(&d["history"][0]), expected(&shapes, "HistoryEntry"));
+    assert_eq!(keys(&d["links"][0]), expected(&shapes, "LinkedRecord"));
+    assert_eq!(keys(&d["acronyms"][0]), expected(&shapes, "AcronymEntry"));
+    assert_eq!(
+        keys(&d["user_fields"][0]),
+        expected(&shapes, "UserFieldValue")
+    );
+    assert_eq!(d["entity"], "proposals");
+    assert_eq!(d["links"][0]["entity"], "projects");
+    assert_eq!(
+        meta["columns"][0]["kind"]
+            .as_str()
+            .map(|k| k.contains(char::is_uppercase)),
+        Some(false)
+    );
+}
+
+#[test]
+fn links_to_other_organisations_are_not_shown() {
+    let Some((tmp, conn)) = db() else { return };
+    drop(conn);
+    // make the linked project belong to another organisation in a scratch copy
+    let path = tmp.path().join("fixture.sqlite3");
+    let rw = Connection::open(&path).unwrap();
+    rw.execute(
+        "UPDATE projects SET organisation_key = 'OTHER_ORG' WHERE id = ?1",
+        [ALPHA_PROJECT],
+    )
+    .unwrap();
+    drop(rw);
+    let conn = open_readonly(&path).unwrap();
+    let ctx = Context::load(&conn, Entity::Proposals, fixture_db::ORG, "Europe/Brussels").unwrap();
+    let d = record_detail(&conn, &ctx, ALPHA_PROPOSAL).unwrap();
+    assert!(
+        d.links.iter().all(|l| l.id != ALPHA_PROJECT),
+        "{:?}",
+        d.links
+    );
+}

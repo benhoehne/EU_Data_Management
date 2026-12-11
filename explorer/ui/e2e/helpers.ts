@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 export const SHOTS = "../design/reviews/B5";
 
@@ -12,7 +12,19 @@ export async function calls(page: Page, cmd: string): Promise<any[]> {
   return page.evaluate((c) => (window as any).__mock.calls.filter((x: any) => x.cmd === c).map((x: any) => x.args), cmd);
 }
 
+/** Tab until `target` has focus (keyboard only; fails if it is not reached). */
+export async function tabTo(page: Page, target: Locator, max = 30) {
+  for (let i = 0; i < max; i++) {
+    if (await target.evaluate((el) => el === document.activeElement).catch(() => false)) return;
+    await page.keyboard.press("Tab");
+  }
+  await expect(target).toBeFocused();
+}
+
 export async function ready(page: Page) {
+  // frozen clock: relative times ("271 days ago") stay the same between runs, so screenshots only
+  // change when the UI does
+  await page.clock.setFixedTime(new Date("2026-12-11T12:00:00Z"));
   await page.goto("/");
   await expect(page.getByRole("grid")).toBeVisible();
   await expect(page.getByRole("row").nth(2)).toBeVisible();
