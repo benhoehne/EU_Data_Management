@@ -2,8 +2,10 @@
 
 For research-funding staff who use the EU Data Explorer app. No technical knowledge is needed.
 
-Labels are written as they appear in the app (English). Shortcuts are given as **⌘** (macOS) / **Ctrl** (Windows).
-Labels may change while the translations are added.
+Labels are written as they appear in the app in English. The app can also be switched to Deutsch,
+Français or Español (see [10](#10-language-and-settings)); the labels there are translations of
+these. Shortcuts are given as **⌘** (macOS) / **Ctrl** (Windows). The screenshots show the English app in
+light mode with made-up sample data.
 
 ## Contents
 
@@ -34,7 +36,7 @@ Portal. You can search, filter, sort and export them, and add your own informati
 - Your edits are **not visible to others at once**. They stay on your computer until you send
   them, and then they reach everyone with the operator's next run (see [6](#6-edit)).
 
-<!-- screenshot: main window with sidebar, table and inspector -->
+![Main window: sidebar with Proposals, Projects, Match suggestions and Conflicts; toolbar with search, Filters, Columns, PI missing, Send changes and Export; the table; the inspector on the right; the status bar at the bottom.](images/user-guide/main-window.png)
 
 ## 2. Install
 
@@ -52,36 +54,52 @@ operator gives you the link).
 3. Click **Run anyway** ("Trotzdem ausführen").
 4. Finish the setup. The app is installed for your user only; no password prompt appears.
 
-<!-- screenshot: SmartScreen "More info" and "Run anyway" -->
-
 If there is no "Run anyway" button, the device blocks unsigned apps. Use a university-managed
 device or ask the operator.
 
 ### macOS
 
 1. Open the downloaded `.dmg` file.
-2. Drag **EU Data Explorer** into your own **Applications** folder (`~/Applications`). Putting it in
-   the main `/Applications` folder also works, but automatic updates then need the folder to be
-   writable by you (see [11](#11-troubleshooting)).
+2. Drag **EU Data Explorer** into your own **Applications** folder (`~/Applications`). The app **must
+   live in Applications** (or another folder you own) and not run from the disk image or the
+   Downloads folder: otherwise the in-app update cannot replace it. The main `/Applications` folder
+   also works only if your account may write to it (see [11](#11-troubleshooting)).
 3. Start the app from there. macOS says it cannot verify the app, and the app does not open.
 4. Open **System Settings › Privacy & Security**, scroll down to the message about
    "EU Data Explorer" and click **Open Anyway**. Confirm with your password or Touch ID.
 5. Start the app again. From now on it opens normally.
 
-<!-- screenshot: Privacy & Security "Open Anyway" -->
-
 Do not run the app straight from the disk image; copy it first.
 
 ### Updates
 
-When a new version is available, the status bar shows "Update … available (Settings)".
+The app checks for a new version by itself when it starts and then once a day while it is running.
+You do not have to do anything for that. When a version is available, a notice appears: "Update
+available: version … of EU Data Explorer." with **Install…** and **Later**, and the status bar shows
+"Update … available (Settings)".
 
-1. Open **Settings…** (**⌘,** / **Ctrl+,**).
-2. Under **Update**, click **Check for update**, then **Install update**.
+1. Click **Install…** in the notice, or open **Settings…** (**⌘,** / **Ctrl+,**).
+2. Under **Update**, click **Check for update** (if the notice did not already find one), then
+   **Install update**.
 3. The app closes, updates itself and starts again.
+
+If you do not want the automatic check, untick **Check for updates automatically** under **Update** in
+Settings. You can still use **Check for update** yourself at any time. **Later** hides the notice until the
+next version or the next start.
+
+**macOS:** the app replaces itself in place, so it must sit in Applications as described above. If it
+does not, the update stops with "Move EU Data Explorer to Applications first".
 
 Updates installed this way show **no further warnings**: the first-start confirmation above is a
 one-time step. (On Windows, a manual download of a new setup file would show the blue warning again.)
+
+### Uninstall
+
+**Windows:** remove the app under **Settings › Apps › Installed apps**. If you still have changes that
+were not sent, the uninstaller asks first: **Yes** keeps them (you can send them after installing the app
+again), **No** deletes them, **Cancel** stops the uninstall so you can send them first. **macOS:** drag the
+app from Applications to the Trash; unsent changes stay on your computer and are still there if you install
+the app again.
 
 ## 3. First start
 
@@ -96,18 +114,22 @@ one-time step. (On Windows, a manual download of a new setup file would show the
 **Important: keep the folder on your device.** OneDrive may store files "online only" and
 download them on demand, which can make the app fail or slow. In the OneDrive folder on your computer:
 
-- Windows: right-click the shared folder <!-- verify label: OneDrive wording --> › **Always keep on this device**.
-- macOS: Control-click the folder in Finder › **Always Keep on This Device** (or **Download Now**).
+- Windows: in File Explorer, right-click the shared folder › **Always keep on this device**.
+- macOS: Control-click the folder in Finder › **Always Keep on This Device**. (If you do not see it, **Download Now**
+  fetches the files once.)
 
-<!-- screenshot: OneDrive "Always keep on this device" -->
-<!-- screenshot: first start, Settings, Choose folder -->
+If the folder shows a cloud icon instead of a check mark, it is not yet kept on the device. The exact
+wording of OneDrive's menu depends on its version and language; what matters is that the files are
+stored on your computer, not only online.
+
+![Settings window with the sections General (Language), Shared folder, CSV export, Snapshot and Update.](images/user-guide/settings.png)
 
 The app asks no further questions. Each week, **Reload Snapshot** (**⌘R** / **Ctrl+R**) picks up
 the new data; the status bar shows "New snapshot … available" with a **Reload** link when one is there.
 
 ## 4. Find and filter
 
-Use the sidebar to switch collections:
+Use the sidebar (or the **View** menu) to switch collections:
 
 | Collection | Shortcut | Shows |
 |---|---|---|
@@ -116,7 +138,9 @@ Use the sidebar to switch collections:
 | **Match suggestions** | ⌘3 / Ctrl+3 | possible duplicates and links to review ([9](#9-review-match-suggestions)) |
 | **Conflicts** | ⌘4 / Ctrl+4 | your changes that could not be applied ([7](#7-conflicts)) |
 
-The number next to each name is a count.
+The number next to each name is a count. The toolbar (search, **Filters**, **Columns**, **PI missing**,
+**Export**) appears only on the two lists, **Proposals** and **Projects**; on **Match suggestions** and
+**Conflicts** only **Send changes** stays.
 
 ### Search
 Type in the search box ("Search acronym, title, PI, ID") or press **⌘F** / **Ctrl+F**. The list
@@ -128,12 +152,17 @@ narrows while you type.
    - lists of values: tick one or more values (the number is how many rows have it);
    - text columns: type a word into "contains…";
    - number and date columns: enter **From** and/or **To** to filter a range. Either can stay empty.
+     Text and range entries take effect when you press **Enter** or leave the field; ticking a
+     value takes effect at once.
 3. Active filters appear as chips above the table. Click the **x** on a chip to remove one, or
    **Clear all** in the panel.
 
 The line above the table shows "N of M rows". **PI missing** in the toolbar shows only rows without a PI.
 
-<!-- screenshot: filters panel with a range filter -->
+If no row matches, the table says "No rows match the filter" and offers **Clear filters**, which
+removes all filters and the search at once.
+
+![The Filters panel with a ticked status value, a chip above the table and an open date range (From and To).](images/user-guide/filters.png)
 
 ### Columns and sorting
 - **Columns** (**⌘⇧C** / **Ctrl+Shift+C**): tick the columns you want to see. At least one stays on.
@@ -145,10 +174,20 @@ Click a row to see everything about it in the inspector on the right (hide or sh
 **⌘⌥I** / **Ctrl+Alt+I**). It shows the portal **Details**, your **User fields**, **Partners**,
 **Linked records** (click a name to jump to it), **Version history** and **Acronym history**.
 
+In a **narrow window** (less than about 1100 px wide, which includes the default window size) there is no
+room beside the table, so the inspector opens as a **sheet** on top of the window. While it is open the
+rest of the window is dimmed and cannot be used; close it with the **x**, with **Esc** or by clicking
+outside, and you are back in the table. Make the window wider and it docks to the right again.
+
+![Main window with the inspector scrolled to the user fields (PI, amount, contact person, due date, priority, reviewed) and the folded sections of other teams.](images/user-guide/inspector.png)
+
+![A narrow window: the inspector covers the table as a sheet.](images/user-guide/inspector-sheet.png)
+
 ### Selecting rows
 - Arrow keys, Page Up/Down, Home and End move through the list.
 - **Space** ticks a row; **⌘/Ctrl-click** adds a row; **Shift-click** selects a range;
-  **⌘A** / **Ctrl+A** selects all rows of the current filter. **Esc** clears the selection.
+  **⌘A** / **Ctrl+A** selects all rows of the current filter **when the table has the focus**
+  (click into the table first). In a text field it selects the text instead. **Esc** clears the selection.
 - Right-click a row (or press Shift+F10) for **Edit…**, **Set PI…**, **Match with…**, **Copy ID**,
   **Copy row**, **Show inspector**.
 
@@ -161,7 +200,11 @@ Click a row to see everything about it in the inspector on the right (hide or sh
    - **CSV (.csv)**: plain text. The filter is written to a companion `.txt` file.
 4. Click **Export…**, choose where to save.
 
+![The Export sheet with the format choice Excel workbook or CSV.](images/user-guide/export.png)
+
 The export contains **all rows of the filter** (not only those on screen) and the columns that are visible.
+The column headings follow the language of the app. The filter description (second sheet of the Excel
+file, companion `.txt` of a CSV) is always in English.
 
 **CSV separators:** open **Settings…** › **CSV export** and set **Field separator** (Semicolon,
 Comma, Tab or Bar) and **Decimal separator** (Comma or Point). The default (semicolon and decimal comma) suits a German
@@ -169,8 +212,6 @@ Excel. If your Excel puts everything into one column or shows numbers as text, c
 settings. Excel (.xlsx) files are not affected.
 
 Export is switched off while **PI missing** is on (it would export all rows); turn it off first.
-
-<!-- screenshot: export sheet -->
 
 ## 6. Edit
 
@@ -181,8 +222,12 @@ Portal data (title, budget, dates from the portal) cannot be changed. You edit *
 2. In the inspector under **User fields**, change a field:
    - **dropdown**: pick a value, or "(blank)" to clear it. The **+** button adds a new value ([below](#add-a-dropdown-value));
    - **text**: type; the change is taken when you leave the field or press Enter;
-   - **number**: type a number (decimal comma or point both work) <!-- verify label: number input rules -->;
-   - **date**: type a date;
+   - **number**: type digits. A decimal comma or a decimal point both work (`1234,56`, `1234.56`), and
+     thousands separators are understood if both marks are used (`1.234,56` or `1,234.56`). A single
+     separator with exactly three digits after it, such as `1.234`, is ambiguous: the app says what it
+     could mean ("could mean 1.234 or 1234") and asks you to write it unambiguously. Anything that is not
+     a number is refused with a message. The field shows the number in the decimal mark of the app's language;
+   - **date**: pick a date with the date picker or type it in the format your system uses;
    - **yes / no**: tick the box; **Clear** resets it to "Not set";
    - **person**: type a name; earlier names are suggested.
 3. If the entry is not valid, a message appears below the field; fix it and try again.
@@ -191,10 +236,16 @@ Portal data (title, budget, dates from the portal) cannot be changed. You edit *
 A change is first only **local**. A marker "Unsent" appears at the field and in the table cell, and
 the status bar reads "N unsent".
 
+![A PI entered in the inspector: the field is marked Unsent, the status bar says 1 unsent and Send changes is active.](images/user-guide/editing-unsent.png)
+
 - **Send changes** (**⌘S** / **Ctrl+S**) in the toolbar sends all of them at once. This writes one
   file into your own folder in the shared folder.
 - **Unsent changes…** (File menu, or click the status bar entry) lists everything. **Discard**
   removes a change you do not want to send.
+
+![The Unsent changes sheet listing one change with a Discard button.](images/user-guide/unsent-changes.png)
+
+![After Send changes: the notice "Sent 1 change to the shared folder", and the field says "Sent, waiting for the operator".](images/user-guide/send.png)
 
 After sending, the field says "Sent, waiting for the operator". The change becomes visible for
 everyone, including you, **after the operator's next run** and your next **Reload Snapshot**. Nothing is lost if you
@@ -230,7 +281,7 @@ Fields cannot be deleted in the app. Ask the operator to archive one.
 
 ### Teams
 Teams organise the fields. The operator keeps the list of teams and their members; the app shows it from
-the snapshot. A field belongs either to **one team** or to nobody in particular (a **shared** field such
+the snapshot. If your snapshot has no teams, none of this appears and all fields are shared. A field belongs either to **one team** or to nobody in particular (a **shared** field such
 as PI, which everyone can change).
 
 - In the inspector, **My team: …** comes first (one section for each team you are in), then **Shared
@@ -239,15 +290,24 @@ as PI, which everyone can change).
 - In **Columns**, the columns of your teams are listed in groups. The columns of other teams are hidden;
   tick **Show other teams' fields** to list them. The choice stays on your computer, nothing is deleted
   or unticked, and the export contains the columns you see.
-- Choose who you are in **Settings** under **Your name**: pick yourself from the member list, or
-  **Other…** to type a name if you are in no team. The name is also how others see your edits.
+- Choose who you are in **Settings** under **Your name**: pick yourself from the member list (each entry
+  shows the team or teams), or **Other…** to type a name if you are in no team. Settings then shows
+  "Your teams: …". The name is also how others see your edits, and it decides which team fields you can
+  change. If you are in no team, all team fields are read-only for you, you can still change shared fields,
+  and **Add field…** offers only **Shared (all)**.
 - There are **no logins**. The check protects against mistakes, not against someone who types another
   member's name. If an edit of a team field still reaches the operator from a non-member (for example from an
   older app version), it appears under **Conflicts** with the reason and can only be discarded.
 
 If you are missing from your team's member list, ask the operator.
 
-<!-- screenshot: inspector with user fields -->
+**Personal fields:** coming in a later version.
+
+![Inspector of a member of Team Alpha: "My team: Team Alpha", "Shared fields" and the folded "Other team: Team Beta".](images/user-guide/teams-inspector.png)
+
+![The Columns panel with the groups of your team and the option "Show other teams' fields".](images/user-guide/teams-columns.png)
+
+![Settings with the name picker (members and their teams) and "Your teams: Team Alpha".](images/user-guide/teams-settings.png)
 
 ## 7. Conflicts
 
@@ -263,11 +323,15 @@ The sidebar shows the number next to **Conflicts**, and the status bar says "N n
 3. Choose:
    - **Re-apply on current**: your value is put on top of the current one. Use this if you still want it.
    - **Discard my change**: drop yours and keep the current value.
-4. If the status bar then shows unsent changes, send them. <!-- verify: does Re-apply queue a new unsent change? -->
+   **Re-apply on current** queues a new change ("Queued again on the current value. Send changes to apply
+   it."), so the status bar shows it as unsent. If the current value already is what you wanted, the app
+   says so and nothing is queued.
+4. Send the new change with **Send changes** (**⌘S** / **Ctrl+S**).
 
-If only **Discard my change** is offered, discard it and decide again on the current state if needed.
+If only **Discard my change** is offered (for example a change to a team field you may not edit), discard it
+and decide again on the current state if needed.
 
-<!-- screenshot: conflicts view -->
+![The Conflicts view: one change with the reason and the values Base, Yours and Current, and the buttons Re-apply on current and Discard my change.](images/user-guide/conflicts.png)
 
 ## 8. Enter PIs
 
@@ -288,7 +352,7 @@ call. Without a PI it cannot suggest those matches.
    Leave the field empty and click **Clear PI** to remove the PI from the selected rows.
 5. Send.
 
-<!-- screenshot: Set PI sheet for several rows -->
+![The Set PI sheet for three selected rows.](images/user-guide/set-pi.png)
 
 ## 9. Review match suggestions
 
@@ -329,22 +393,27 @@ At the bottom of Match suggestions, **Merge history** lists merges. Click **Undo
 **Request undo**. The record comes back after the operator's next run, and the pair is not suggested again.
 To link them again later, use **Match with…**.
 
-<!-- screenshot: match suggestion with overlap warning -->
+![Match suggestions: a pair side by side with the reasons, the note that accepting supersedes two other suggestions, and the buttons Accept, Reject and Skip.](images/user-guide/match-review.png)
 
 ## 10. Language and settings
 
 Open **Settings…** with **⌘,** / **Ctrl+,**. On macOS it is in the **EU Data Explorer** menu, on Windows
 in the **File** menu.
 
+Settings is a small window of its own. Its sections:
+
+- **General › Language**: **System default** (the default) uses your computer's language if it is
+  Deutsch, Français or Español, and English otherwise. You can also choose **English**, **Deutsch**,
+  **Français** or **Español**. The change applies to all windows and the menus at once, and to the column
+  headings of Excel and CSV exports. Data from the portal, your own entries and some technical messages
+  (for example the reason text in **Conflicts**) are not translated.
 - **Shared folder** and **Your name**: see [3](#3-first-start). With teams, **Your name** is a list of
   the published members (plus **Other…**) and shows your team(s); see [Teams](#teams).
 - **CSV export**: see [5](#5-export).
 - **Snapshot**: **Reload snapshot**, and details of the data you are looking at.
-- **Update**: see [2](#updates).
-- **Language** <!-- verify label -->: English is the default. You can switch to Deutsch, Français or
-  Español <!-- verify label -->. The app translates its menus, buttons and messages; data from the
-  portal and your own entries are not translated. Some parts may still appear in English while the
-  translations are being completed.
+- **Update**: **Check for update**, **Install update** and **Check for updates automatically**; see
+  [2](#updates).
+- **Advanced**: a test file for the operator's installation check. You normally never need it.
 
 ## 11. Troubleshooting
 
@@ -362,7 +431,33 @@ yet, wait a day or ask the operator.
 
 **The update cannot replace the app ("Move EU Data Explorer to Applications first").** (macOS)
 The app is running from the disk image, a download folder or a location you cannot write to. Drag
-**EU Data Explorer** to `~/Applications`, start it from there once, then update again.
+**EU Data Explorer** to `~/Applications`, start it from there once, then update again. Very old
+installations (0.0.2 and 0.0.3) have to be updated by hand once, with the new `.dmg`.
+
+**No update notice appears.**
+Check that **Check for updates automatically** under **Update** in Settings is ticked, or click **Check for
+update**. The app checks at start and once a day, and stays silent if it cannot reach GitHub or the shared folder.
+If the notice was dismissed with **Later**, it comes back with the next version or the next start.
+
+**The inspector covers the table.**
+The window is narrower than about 1100 px, so the inspector is a sheet. Close it with **Esc** or **x**, or make
+the window wider.
+
+**The Filters, Columns and Export buttons are missing.**
+They appear only on **Proposals** and **Projects**. Switch back with **⌘1** / **Ctrl+1**.
+
+**⌘A / Ctrl+A does not select all rows.**
+Click once into the table first: with the focus in a text field the shortcut selects the text.
+
+**"No rows match the filter."**
+Click **Clear filters**, or check the search box and the **PI missing** toggle.
+
+**The language is wrong.**
+Open **Settings…** › **General** › **Language** and choose it. **System default** follows the computer's
+language and shows English if that is not Deutsch, Français or Español.
+
+**I cannot change a field ("Only members of … can change this field").**
+It belongs to a team you are not in. Check **Your name** in Settings, or ask the operator to add you.
 
 **My change is not visible yet.**
 Sent changes appear for everyone only after the operator's next run (usually weekly). Until then
@@ -398,4 +493,13 @@ If an error message appears that is not covered here, note the exact text and se
 | Set PI | ⌘⇧P | Ctrl+Shift+P |
 | Match with… | ⌘⇧M | Ctrl+Shift+M |
 | Edit selected row | Enter or F2 | Enter or F2 |
-| Tick row / select all | Space / ⌘A | Space / Ctrl+A |
+| Tick row | Space | Space |
+| Select all rows (table has focus) | ⌘A | Ctrl+A |
+| Clear selection, close a sheet or the inspector sheet | Esc | Esc |
+| Row actions (context menu) | Shift+F10 or right-click | Shift+F10 or right-click |
+| Move in the table | Arrow keys, Page Up/Down, Home, End | Arrow keys, Page Up/Down, Home, End |
+
+The commands without a shortcut (**Unsent changes…**, **Edit Value**, **PI missing**) are in the menus:
+**File** (Send Changes, Unsent Changes…, Add Field…, Export…), **Edit** (Select All, Find, Edit Value, Set PI…,
+Match with…) and **View** (collections, Filters, PI Missing, Columns, Inspector, Reload Snapshot). On macOS
+**Settings…** is in the **EU Data Explorer** menu, on Windows in **File**.
