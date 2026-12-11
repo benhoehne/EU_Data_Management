@@ -441,8 +441,16 @@ Run against a temporary config/database in `/tmp` (not committed):
 | P0.1 Prototype app + Python publisher | ✅ 2026-12-10 (built and tested locally; CI not yet run) | See "Step P0.1 result" below |
 | P0.2 Automated checks | ✅ written, CI not yet run | static gate + installer check; unit tests green locally |
 | P0.3 Pilot device matrix | 🛑 **open – owner filling in** (Win 11 first, macOS in the evening) | `docs/windows-deployment.md` §4; then gateway G-P0. **Win 10 out of scope** (no device left, out of support) – decided 2026-12-10 |
-| A1 Identity measurement | ⬜ | needs `retain_raw_exports = true` + weekly fetches |
-| A2–A8, B0–B8 | ⬜ | see plan |
+| A1 Identity measurement | ⏳ code done 2026-12-11 (`identity-report`, `docs/status/A1.md`) | 🛑 needs `retain_raw_exports = true` + weekly fetches across a submission deadline; then D1 / G1 |
+| A2 Alias identity (`0004`) | ✅ 2026-12-11 (`docs/status/A2.md`) | `draftId` linking is a switch `[identity] link_by_draft_id`, **off** until D1 |
+| A3 PI matching, merges, CLI (`0007`) | ✅ 2026-12-11 (`docs/status/A3.md`) | thresholds provisional until G2 |
+| A4 proposal→project links | ✅ 2026-12-11 | exact `number` |
+| A5 Contract (`0005`, `contracts/`) | ✅ drafted 2026-12-11 (`docs/status/A5.md`) | 🛑 **G3 freeze is the owner's**; coordinator drafted answers to the open questions (see A5/A6 reports) |
+| A6 / A8 cycle, publish, recover, status | ✅ 2026-12-11 (`0006`, `docs/status/A6.md`, `docs/operator-runbook.md`) | not tried against a real OneDrive; no `portal-sync release` command yet |
+| B0 Design drafts | ✅ drafts 2026-12-11 (`docs/status/B0.md`) | 🛑 G-D1 owner approval + CD colour check |
+| B2–B4 Rust alignment, query, export | ⏳ agent running | |
+| End-to-end Python loop (QA) | ⏳ agent running | |
+| B1, B5–B8 (UI, packaging) | ⬜ | need Node (not installable on the Windows machine without admin) → Mac |
 | Phase C (Microsoft Lists) | ⏸ deferred | decided last (C0), may be dropped |
 
 ### Step 0.1 result (2026-12-10, Windows, Python 3.11 `.venv`)
