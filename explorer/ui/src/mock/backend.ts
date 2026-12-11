@@ -177,6 +177,7 @@ export function createBackend(options: MockOptions = {}) {
     seq: options.seq ?? 8,
     peekSeq: options.peekSeq ?? options.seq ?? 8,
     publishedAt: "2026-03-15T10:00:00Z",
+    loads: 0,
   };
 
   const snapshot = () => ({
@@ -286,7 +287,8 @@ export function createBackend(options: MockOptions = {}) {
       case "check_update":
         return { offer: null, github_unreachable: null };
       case "load_snapshot":
-        state.seq = Math.max(state.seq, state.peekSeq);
+        // the first load gets the initial snapshot; later loads pick up a newer one (peekSeq)
+        if (state.loads++ > 0) state.seq = Math.max(state.seq, state.peekSeq);
         return snapshot();
       case "snapshot_info":
         return (({ seq, snapshot: name, published_at, path }) => ({ seq, snapshot: name, published_at, path }))(snapshot());

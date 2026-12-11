@@ -3,7 +3,7 @@
 // (WebView2 may let the page see accelerators too), so a repeat within 150 ms is dropped.
 import { listen } from "@tauri-apps/api/event";
 import { api } from "./api";
-import { app } from "./app-state.svelte";
+import { app, safeOff } from "./app-state.svelte";
 import { ui } from "./ui.svelte";
 
 export type CommandId =
@@ -111,13 +111,13 @@ export function installCommands(): () => void {
   let off: (() => void) | undefined;
   let stopped = false;
   listen<string>("menu-command", (event) => runCommand(event.payload)).then((fn) => {
-    if (stopped) fn?.();
+    if (stopped) safeOff(fn);
     else off = fn;
   });
   return () => {
     stopped = true;
     window.removeEventListener("keydown", onKey);
-    off?.();
+    safeOff(off);
   };
 }
 

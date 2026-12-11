@@ -82,6 +82,8 @@
   const pageStep = $derived(Math.max(1, Math.floor(bodyViewport / rowH) - 1));
 
   function onKey(e: KeyboardEvent) {
+    // keys on the header buttons keep their own behaviour (Enter/Space activate the sort)
+    if (e.target !== e.currentTarget) return;
     const at = browse.selectedIndex ?? -1;
     switch (e.key) {
       case "ArrowDown":

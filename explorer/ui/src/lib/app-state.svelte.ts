@@ -10,6 +10,16 @@ import type {
   UpdateOffer,
 } from "./types";
 
+/** Unlisten without ever throwing (the window may already be closing). */
+export function safeOff(off: unknown) {
+  if (typeof off !== "function") return;
+  try {
+    void Promise.resolve(off()).catch(() => {});
+  } catch {
+    /* already gone */
+  }
+}
+
 export type View = "proposals" | "projects" | "matches" | "conflicts";
 
 export const POLL_MS = 2 * 60 * 1000; // plan B2: re-check the manifest every 2 minutes and on focus
@@ -135,7 +145,7 @@ class AppState {
         if (!this.loadingSnapshot) await this.reload();
       }),
     ]);
-    return () => offs.forEach((off) => typeof off === "function" && off());
+    return () => offs.forEach(safeOff);
   }
 }
 

@@ -21,8 +21,9 @@ export function isNumeric(kind: Column["kind"]): boolean {
 
 /** Column width in rem by kind (columns are not resizable in B5). */
 export function columnWidth(column: Pick<Column, "key" | "kind">): number {
-  if (column.key === "title") return 24;
-  if (column.key === "acronym") return 10;
+  if (column.key === "title") return 17;
+  if (column.key === "acronym") return 9;
+  if (column.key === "source_number") return 7.5;
   switch (column.kind) {
     case "money":
       return 9.5;

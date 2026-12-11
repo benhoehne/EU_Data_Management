@@ -1,0 +1,51 @@
+import { mockIPC } from "@tauri-apps/api/mocks";
+import { app } from "../lib/app-state.svelte";
+import { browse } from "../lib/browse.svelte";
+import { ui } from "../lib/ui.svelte";
+import { createBackend, type MockOptions } from "../mock/backend";
+
+export function useMock(options: MockOptions = { proposals: 30, projects: 5 }) {
+  const backend = createBackend(options);
+  mockIPC(backend.handler as never, { shouldMockEvents: true });
+  return backend;
+}
+
+/** The state objects are singletons (one per window); tests start from a clean slate. */
+export function resetState() {
+  app.view = "proposals";
+  app.settings = null;
+  app.snapshot = null;
+  app.snapshotStatus = null;
+  app.counts = null;
+  app.latestSeq = null;
+  app.updateOffer = null;
+  app.loadingSnapshot = false;
+  app.startupChecked = false;
+  browse.entity = "proposals";
+  browse.meta = null;
+  browse.visible = [];
+  browse.search = "";
+  browse.multi = {};
+  browse.contains = {};
+  browse.ranges = {};
+  browse.sort = null;
+  browse.total = 0;
+  browse.unfilteredTotal = 0;
+  browse.chips = [];
+  browse.summary = "";
+  browse.facets = [];
+  browse.columnKeys = [];
+  browse.pages = {};
+  browse.error = null;
+  browse.loading = false;
+  browse.selectedIndex = null;
+  browse.selectedId = null;
+  browse.detail = null;
+  browse.detailError = null;
+  ui.inspectorOpen = false;
+  ui.filtersOpen = false;
+  ui.columnsOpen = false;
+  ui.exportOpen = false;
+  ui.contextMenu = null;
+  localStorage.clear();
+}
