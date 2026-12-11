@@ -1,4 +1,4 @@
-# Handover – state on 2026-12-11 (Windows → Mac)
+# Handover – state on 2026-12-11, evening (Mac session)
 
 Coordinator notes for the next Claude Code session. Read after `CLAUDE.md`,
 `docs/entwicklungsplan_v2.md` and `progress.md` (plan v2 status table). Replace this file when the
@@ -6,96 +6,86 @@ next handover is written.
 
 ## 1. State
 
-`main` = `origin/main`, all agent branches merged, CI-relevant checks green locally:
-`pytest` (exit 0), `ruff check .`, `cargo fmt --check`, `cargo clippy --workspace --all-targets
--D warnings`, `cargo test --workspace`. CI results on GitHub for the latest commits were **not**
-checked yet.
+`main` = `origin/main`, all agent branches merged and removed (worktrees too). Full checks green on
+the Mac: `pytest`, `ruff check .`, `npm ci && npm run check && npm test && npm run build`
+(`explorer/ui`), `check_bundle_config.py`, `contrast.py`, `cargo fmt --check`,
+`cargo clippy --workspace --all-targets -D warnings`, `cargo test --workspace` with
+`PYTHON=<abs>/.venv/bin/python REQUIRE_PYTHON_PUBLISHER=1`.
 
-Done on 2026-12-11 (reports in `docs/status/`):
+Done on 2026-12-11 (Mac session; reports in `docs/status/`):
 
-| Step | Result |
+| Item | Result |
 |---|---|
-| Release automation | `.github/workflows/release.yml`: tag `vX.Y.Z` on `main` → build → approval in environment `release` → minisign signing with secret `MINISIGN_KEY` → GitHub release. `make_release.py --expect-public` refuses a key that does not match the embedded public key. Never run yet. |
-| Production key | New key id `8F30257548BD49F1`, public half in `explorer/src-tauri/pubkey/minisign.pub`. Private key only in git-ignored `sync/runtime/keys/minisign.key` on the Windows machine; owner copies it to the Mac by hand. The installed 0.0.1 test build trusts the old key → reinstall once. |
-| Agents | `CLAUDE.md` + `.claude/agents/*.md` (contract, sync-identity, sync-ops, design, rust-core, rust-ui, qa), all `model: sonnet`. Agents work on `agent/<step>` branches in worktrees, write `docs/status/<step>.md`, never edit `progress.md`, never push. The coordinator merges. |
-| A1 | `portal-sync identity-report` (needs `retain_raw_exports = true`). |
-| A2 | Migration `0004` aliases; `[identity] link_by_draft_id` off until D1. |
-| A3/A4 | Migration `0007`; PI matching, merges with undo, `portal-sync matches …`, proposal→project links. Provisional thresholds. |
-| A5 | Migration `0005`; `contracts/` (schema, changeset/manifest JSON schemas, fixture builder). Draft, not frozen. |
-| A6/A8 | Migration `0006`; `portal-sync cycle|publish|recover|status`, six publish guards, `docs/operator-runbook.md`. |
-| B0 | Design brief, tokens, contrast check (`explorer/design/`), submodule `.design-rules`. |
-| B2–B4 | Rust changeset/manifest aligned to contract, query layer, XLSX/CSV export, parity tests vs Python. |
-| G0 (QA) | CI review, `design` CI job, `docs/status/G0.md`. |
-| e2e | `sync/tests/test_e2e_loop.py`; fix: alias resolution follows `merged_into`. |
+| Mac setup | `.venv` (Python 3.11), Rust stable 1.100.1 (+ x86_64 target), Node 24, `gh` logged in |
+| Dependabot | PRs #1–#7 merged (checkout v7, setup-python v7, upload/download-artifact v7/v8, calamine 0.40, rust_xlsxwriter 0.105, zip 8) |
+| Release environment | `release` with owner as required reviewer (`prevent_self_review: false`), deploy policies `main` + `v*`; secret `MINISIGN_KEY` set by the owner. Dry run `0.0.2` started (run 48779221917) – see §2 |
+| G3 | **Contract v1 frozen** (`docs/status/G3.md`). Snapshot keeps `source_key`, PIC, `source_hash`; `decide_match.base_status` const `open`; manifest schema strict, Rust reader lenient (`format_version` checked first). v1.1 (additive): `acronym_history` published |
+| G-D1 | **Design approved and finalized against the Heidelberg CD manual** (`docs/status/G-D1.md`, brief §9–§10). Colours confirmed (manual p. 10). Owner: logo bundled in the app, **seal as app icon**; derived assets in `explorer/design/brand/` (NOTICE: © Universität Heidelberg). Originals + manual stay git-ignored in `docs/` |
+| B1 | Svelte 5 + TS + Vite shell, Vitest, Node in CI (`docs/status/B1.md`). P0 functions live in a "Setup" view |
+| Identity backlog | deterministic survivor, PI dedupe on merge (undo-safe), absorbed records keep their own portal updates (owner decision) |
+| Query backlog | umlaut search, acronym history, typed number/date user fields, CSV decimal `,` default, merged records hidden in web UI (Python + Rust, 132 parity cases) |
 
-Migration chain: 0001 → 0002 → 0003 → 0004 aliases → 0005 contract → 0006 publish_log → 0007 match_links.
+Fixes made by the coordinator: `.gitignore` `lib/` (Python) hid `explorer/ui/src/lib/` → negated;
+`acronym_history` was missing from the publisher whitelist → added (otherwise the new search is
+empty in the app).
 
-## 2. Owner tasks
+## 2. Next steps
 
-On the Mac (details: `docs/mac-todo.md`):
-1. Copy `minisign.key` from Windows to `sync/runtime/keys/` on the Mac (password manager / USB).
-2. `brew install gh`, `gh auth login`.
-3. Create environment `release` (you as required reviewer, deployments only from `main` / tags `v*`).
-4. `gh secret set MINISIGN_KEY --env release < sync/runtime/keys/minisign.key`; back up key, 2FA on.
-5. Run workflow *release* manually with `0.0.2` (dry run), then tag `v0.0.2` and approve.
-6. P0.3 macOS checks; Mac dev setup (Rust, Node, Python venv) for B1.
-
-On Windows (operator machine): set `retain_raw_exports = true` and keep weekly fetches running
-across a submission deadline (input for D1/G1). Reinstall the 0.0.1 test build.
+1. **Release dry run 0.0.2**: owner approves the `sign-and-publish` job in Actions; then
+   `gh run download 48779221917 -n signed-release-0.0.2` and verify `latest.json.minisig` against
+   `explorer/src-tauri/pubkey/minisign.pub` (no private key needed). If green: **ask the owner**
+   before `git tag v0.0.2 && git push origin v0.0.2`. The 0.0.1 test build trusts the old key →
+   reinstall once from the new release.
+2. **B5** (rust-ui): screens per brief; integrate the logo (brief §10.2: sidebar header + About,
+   srcset, plate in dark mode); move "Setup" into a settings window (⌘,); range filter inputs for
+   `number`/`date` user fields (`Kind` gained `number`, `day`); CSV decimal separator setting passed
+   to `CsvOptions`; Playwright + axe + screenshots; generated TS types instead of hand-copied.
+3. **B6 / B6a** after B5 (editing, PI entry, match review).
 
 ## 3. Open owner decisions / questions
 
-Gateways:
-- **G3 – contract freeze** (`contracts/`, `docs/status/A5.md`, `A6.md`). Coordinator drafts to confirm:
-  - `decide_match` requires the candidate to be `open` (schema could become `const: open`).
-  - `create_match` counts as the author's own decision.
-  - The published snapshot strips raw payload and sync tables, but **keeps** partner PIC and
-    `source_key` (the Rust layer needs them; contract text must say so).
-- **G-D1 – design** (`explorer/design/brief.md`): approve; confirm Heidelberg colours against the
-  CD manual (sand `#F4F1EA` is a placeholder) and permission for seal/logo.
-- **D1 / G1** – identity of drafts, after the identity report on real data.
-- **G2** (later) – matching thresholds; is a `pi_email` match key needed?
-- **P0.3 / G-P0** – pilot device matrix.
+- **D1 / G1** – identity of drafts: needs `retain_raw_exports = true` on Windows + weekly
+  `cycle --fetch` across a submission deadline, then `portal-sync identity-report` output.
+- **P0.3 / G-P0** – macOS checks **deferred by owner** (Mac app used only by the owner for now);
+  Win 11 column partly done (`docs/windows-deployment.md` §4).
+- **G2** (later) – matching thresholds; `pi_email` key?
+- Design follow-ups: request the **negative logo** from Kommunikation und Marketing (dark mode
+  currently uses the colour logo on a sand plate); macOS icon: round seal without a squircle plate
+  may look small – owner's call; at 16/32 px the seal reads as a red disc.
+- Search: `ß`/`ss` do not match (lower case, not full casefold); text sort is not German-aware.
+  Fine unless users complain?
 
-Open questions (unanswered):
-1. Should a record that was merged away keep receiving portal updates? Since the e2e fix, an
-   import that contains a merged-away record is no longer blocked as `conflicting_aliases`
-   (see `docs/status/e2e.md`).
-2. Search is not Unicode-case-insensitive (`ökologie` misses `Ökologie`). Fix on both Python and Rust?
-3. CSV export: decimal separator `.` or `,` by default?
-4. Should merged records also be hidden in the old FastAPI web UI?
+## 4. Technical backlog (no owner needed)
 
-## 4. Technical backlog (can be done without the owner)
-
-- `choose_survivor` tie-break uses a random UUID → make deterministic.
-- A merge leaves an identical PI row on the absorbed record.
-- No `portal-sync release` command (release tooling is `sync/scripts/make_release.py`).
-- Acronym-history search missing in Rust.
-- User fields of type `number`/`date` sort and filter as text.
-- After `recover`, the first fetch bumps every record's version once (`source_hash` not published).
-- Plan says the contrast check is `.mjs`; it is Python (`explorer/design/contrast.py`) → update plan.
-- Check GitHub Actions results for the latest `main` commits (needs `gh` or the web UI).
-- Clean up local agent worktrees/branches on Windows (`.claude/worktrees/`, `agent/*`, `worktree-agent-*`).
-
-Needs the Mac (Node): **B1** Svelte UI shell, then **B5–B8** (screens, settings, packaging).
-Agent: `rust-ui`, after G-D1 (design approval) ideally, but the shell can start on the draft tokens.
+- `portal-sync release`: mirror a GitHub release into the shared `releases/` (D7 fallback channel).
+- Merges recorded before 2026-12-11 moved aliases to the survivor; alias-only portal matches for
+  those absorbed records still go to the survivor. Only relevant if real merges exist (data
+  migration `0008` would fix it).
+- `recover` refuses snapshots published before G3 (no `proposal_links`) – only relevant if a pilot
+  snapshot exists.
+- `typescript` pinned to 6.x (svelte-check 4.7.9 crashes on TS 7).
+- `sync/runtime/cycle.lock` (empty, 12:37) appeared on the Mac during the agent run – check it is
+  stale before deleting; the Mac does not run `portal-sync cycle`.
+- Windows: clean up old `.claude/worktrees/`, `agent/*`, `worktree-agent-*` there.
 
 ## 5. Machine notes
 
 - Windows: no admin → no `gh`, no Node. Python `.venv\Scripts\python.exe`; Rust in `~/.cargo/bin`.
-- Mac: admin. Python `.venv/bin/python`. After cloning: `git submodule update --init` (`.design-rules`).
-- Tests that use the Python publisher from Rust need an **absolute** `PYTHON` path and
-  `REQUIRE_PYTHON_PUBLISHER=1`.
-- `pytest -q` sometimes prints no summary line in Claude Code; judge by exit code and `-rfE`.
-- The master database has exactly one writer (operator machine, Windows for now); the Mac does not
-  run `portal-sync cycle` unless that is decided.
+- Mac: admin. Python `.venv/bin/python`. After cloning: `git submodule update --init`.
+  Owner keeps a personal `sync/config.toml` (git-ignored) next to `config.example.toml` – keep both.
+- **Agent worktree traps** (put into every brief): the root `.venv` editable install points at the
+  main checkout → run Python with `PYTHONPATH=<worktree>/sync/src` and check `portal_sync.__file__`;
+  run `git submodule update --init` in each worktree; only one agent may add an Alembic revision
+  (next: `0008`); after merging, check `git status --ignored` in the worktree for files `.gitignore`
+  swallowed.
+- `pytest -q` sometimes prints no summary line; judge by exit code and `-rfE`.
+- The master database has exactly one writer (Windows operator machine).
 
 ## 6. Starting prompt for the next session
 
 ```text
-We continue the EU_Data_Management project on my Mac (admin machine; the Windows machine has no
-admin rights). Read CLAUDE.md, then docs/handover.md, docs/mac-todo.md, progress.md (plan v2 status
-table) and docs/entwicklungsplan_v2.md.
+We continue the EU_Data_Management project on my Mac. Read CLAUDE.md, then docs/handover.md,
+progress.md (plan v2 status table) and docs/entwicklungsplan_v2.md.
 
 Working rules:
 - You are the coordinator. Subagents use model sonnet (role definitions in .claude/agents/), each in
@@ -106,12 +96,5 @@ Working rules:
   Never print, read or commit key material (sync/runtime/keys/).
 - Stop at 🛑/◆ points in the plan and ask me.
 
-First:
-1. Check the Mac setup (git pull, git submodule update --init, Python venv, Rust, Node, gh) and
-   tell me what is missing, with the commands to install it.
-2. Walk me through docs/mac-todo.md §1 (release environment, secret, dry run of the release
-   workflow); check the CI results of the latest main commits with gh.
-3. Then ask me the open G3 / design / backlog questions from docs/handover.md §3 and start the
-   agents on what is unblocked (B1 Svelte shell needs Node, which is available here; backlog
-   items from §4).
+First: finish the release dry run check (handover §2.1), then start B5 (rust-ui).
 ```
