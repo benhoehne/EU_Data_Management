@@ -13,7 +13,7 @@ testkit = ["dep:minisign"]
 explorer-core = { path = ".", features = ["testkit"] }
 tempfile = "3.27.0"
 calamine = { version = "0.40.0", features = ["chrono"] }
-zip = { version = "7", default-features = false, features = ["deflate"] }
+zip = { version = "8", default-features = false, features = ["deflate"] }
 
 [dependencies]
 minisign = { version = "0.10.1", optional = true }
