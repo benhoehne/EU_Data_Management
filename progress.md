@@ -443,17 +443,20 @@ Handover / next session: `docs/handover.md`.
 | 0.2 Repo split + CI | ✅ 2026-12-10 (CI not yet run on GitHub) | See "Step 0.2 result" below; G0 needs the first green CI run |
 | P0.1 Prototype app + Python publisher | ✅ 2026-12-10 (built and tested locally; CI not yet run) | See "Step P0.1 result" below |
 | P0.2 Automated checks | ✅ written, CI not yet run | static gate + installer check; unit tests green locally |
-| P0.3 Pilot device matrix | 🛑 **open – owner filling in** (Win 11 first, macOS in the evening) | `docs/windows-deployment.md` §4; then gateway G-P0. **Win 10 out of scope** (no device left, out of support) – decided 2026-12-10 |
+| P0.3 Pilot device matrix | 🛑 **open – owner** (Win 11 partly done; macOS checks **deferred by owner 2026-12-11**: the Mac app is used only by the owner for now) | `docs/windows-deployment.md` §4; then gateway G-P0. **Win 10 out of scope** (no device left, out of support) – decided 2026-12-10 |
 | A1 Identity measurement | ⏳ code done 2026-12-11 (`identity-report`, `docs/status/A1.md`) | 🛑 needs `retain_raw_exports = true` + weekly fetches across a submission deadline; then D1 / G1 |
 | A2 Alias identity (`0004`) | ✅ 2026-12-11 (`docs/status/A2.md`) | `draftId` linking is a switch `[identity] link_by_draft_id`, **off** until D1 |
 | A3 PI matching, merges, CLI (`0007`) | ✅ 2026-12-11 (`docs/status/A3.md`) | thresholds provisional until G2 |
+| Identity backlog | ✅ 2026-12-11 (`docs/status/identity-backlog.md`) | deterministic `choose_survivor`; identical PI row removed from the absorbed record (kept in `merge_log` for undo); **owner decision: absorbed records keep receiving their own portal updates** (aliases stay with the absorbed record) |
 | A4 proposal→project links | ✅ 2026-12-11 | exact `number` |
-| A5 Contract (`0005`, `contracts/`) | ✅ drafted 2026-12-11 (`docs/status/A5.md`) | 🛑 **G3 freeze is the owner's**; coordinator drafted answers to the open questions (see A5/A6 reports) |
-| A6 / A8 cycle, publish, recover, status | ✅ 2026-12-11 (`0006`, `docs/status/A6.md`, `docs/operator-runbook.md`) | not tried against a real OneDrive; no `portal-sync release` command yet |
-| B0 Design drafts | ✅ drafts 2026-12-11 (`docs/status/B0.md`) | 🛑 G-D1 owner approval + CD colour check |
+| A5 Contract (`0005`, `contracts/`) | ✅ 2026-12-11 (`docs/status/A5.md`) | **⛩ G3 passed 2026-12-11: contract v1 frozen** (owner accepted the drafted answers; `docs/status/G3.md`). Snapshot keeps `source_key`, PIC, `source_hash`; `decide_match.base_status` = `open`; manifest schema strict, Rust reader lenient |
+| A6 / A8 cycle, publish, recover, status | ✅ 2026-12-11 (`0006`, `docs/status/A6.md`, `docs/operator-runbook.md`) | not tried against a real OneDrive; `recover` no longer bumps versions (G3); no `portal-sync release` command yet (still needed: mirrors a release into shared `releases/`, D7 fallback) |
+| B0 Design | ✅ 2026-12-11 (`docs/status/B0.md`, `G-D1.md`) | **⛩ G-D1 passed 2026-12-11**: colours confirmed against the CD manual p. 10; owner: logo bundled, seal as app icon (`explorer/design/brand/`) |
 | B2–B4 Rust alignment, query, export | ✅ 2026-12-11 (`docs/status/B3-B4.md`) | parity tests vs Python (96 query cases); acronym-history search not in Rust yet |
 | End-to-end Python loop (QA) | ✅ 2026-12-11 (`docs/status/e2e.md`) | Python side of G7; fixed alias resolution after merges |
-| B1, B5–B8 (UI, packaging) | ⬜ | need Node (not installable on the Windows machine without admin) → Mac |
+| B1 Svelte shell | ✅ 2026-12-11 (`docs/status/B1.md`) | Svelte 5 + TS + Vite, Vitest; Node in CI; UI never opened in a real window yet; logo integration per brief §10.2 still to do |
+| Release automation | ⏳ 2026-12-11 | environment `release` + secret set; dry run 0.0.2 started |
+| B5–B8 (UI, packaging) | ⬜ | Mac |
 | Phase C (Microsoft Lists) | ⏸ deferred | decided last (C0), may be dropped |
 
 ### Step 0.1 result (2026-12-10, Windows, Python 3.11 `.venv`)
