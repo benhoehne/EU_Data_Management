@@ -80,6 +80,9 @@ pub enum Error {
     /// Invalid or unknown filter, sort or column parameter of a query.
     #[error("{0}")]
     Filter(String),
+    /// An edit, match decision or queue operation that the contract or the snapshot forbids.
+    #[error("{0}")]
+    Edit(String),
     #[error("{0}")]
     Other(String),
 }

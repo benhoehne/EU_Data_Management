@@ -1,0 +1,422 @@
+//! The local pending queue (plan B6): edits and match decisions of one user that have not been
+//! applied by the operator yet.
+//!
+//! Life of an entry: `Queued` -> (flush) `Staged` -> `Sent` -> cleared by `reconcile` when the
+//! next snapshot lists the changeset in `applied_changesets`, or turned into a `Conflict`.
+//!
+//! * The queue file lives in the app data directory (path passed in) and is replaced
+//!   atomically (temp + rename) after every change, so it survives crashes and restarts.
+//! * `flush` is retry-safe. Before anything is written the batch gets its changeset id and
+//!   creation time and the queue is saved (`Staged`); a failed write (folder unreachable) leaves
+//!   the entries staged, and the retry writes the same changeset id again (the file name is the
+//!   id, ingest is idempotent on it).
+//! * The only thing ever written into the shared folder is the changeset file below
+//!   `inbox/<user>/` (`changeset::write_to_inbox`).
+
+use std::path::{Path, PathBuf};
+
+use chrono::{SecondsFormat, Utc};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+use crate::changeset::{write_to_inbox, Changeset, Operation, MAX_OPERATIONS};
+use crate::error::{Error, IoContext, Result};
+use crate::fsutil::{atomic_write, sanitize_user};
+
+pub const QUEUE_FORMAT: u32 = 1;
+
+pub(crate) fn now() -> String {
+    Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true)
+}
+
+/// Why an entry could not be applied.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConflictOrigin {
+    /// The ingest answered `conflict` for this operation.
+    Ingest,
+    /// The whole changeset was `rejected` by the ingest.
+    Rejected,
+    /// A newer snapshot shows that the operation cannot apply; it was never sent.
+    Stale,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConflictInfo {
+    pub origin: ConflictOrigin,
+    pub reason: String,
+    pub changeset_id: Option<String>,
+    pub detected_at: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum EntryState {
+    /// Waiting for the next flush.
+    Queued,
+    /// Assigned to a changeset that is not (known to be) written yet.
+    Staged {
+        changeset_id: String,
+        op_index: usize,
+        created_at: String,
+    },
+    /// Written to `inbox/<user>/`; waiting for the operator's ingest.
+    Sent {
+        changeset_id: String,
+        op_index: usize,
+        sent_at: String,
+    },
+    Conflict(ConflictInfo),
+}
+
+impl EntryState {
+    pub fn is_unsent(&self) -> bool {
+        matches!(self, EntryState::Queued | EntryState::Staged { .. })
+    }
+    pub fn changeset_id(&self) -> Option<&str> {
+        match self {
+            EntryState::Staged { changeset_id, .. } | EntryState::Sent { changeset_id, .. } => {
+                Some(changeset_id)
+            }
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PendingEntry {
+    /// Local id (UUIDv7); not part of the contract.
+    pub id: String,
+    pub queued_at: String,
+    /// Manifest seq of the snapshot the user saw when making the change.
+    pub base_snapshot_seq: u64,
+    /// For `set_value`: the stored text the user saw (the "base" of a conflict).
+    #[serde(default)]
+    pub base_value: Option<String>,
+    pub operation: Operation,
+    pub state: EntryState,
+}
+
+/// What `flush` wrote.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct WrittenChangeset {
+    pub changeset_id: String,
+    pub path: PathBuf,
+    pub operations: usize,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct FlushReport {
+    pub written: Vec<WrittenChangeset>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct QueueFile {
+    format: u32,
+    user: String,
+    entries: Vec<PendingEntry>,
+}
+
+pub struct PendingQueue {
+    path: PathBuf,
+    user: String,
+    entries: Vec<PendingEntry>,
+}
+
+impl PendingQueue {
+    /// File of one user below the app data directory.
+    pub fn file_for(dir: &Path, user: &str) -> PathBuf {
+        dir.join(format!("pending-{}.json", sanitize_user(user)))
+    }
+
+    /// Open (or start) the queue of `user`. A damaged file is an error, never silently replaced.
+    pub fn open(dir: &Path, user: &str) -> Result<Self> {
+        let path = Self::file_for(dir, user);
+        let entries = match std::fs::read(&path) {
+            Ok(bytes) => {
+                let file: QueueFile =
+                    serde_json::from_slice(&bytes).map_err(|source| Error::Json {
+                        what: format!("pending queue {}", path.display()),
+                        source,
+                    })?;
+                if file.format != QUEUE_FORMAT {
+                    return Err(Error::UnsupportedFormat {
+                        what: "pending queue".into(),
+                        found: file.format,
+                    });
+                }
+                file.entries
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(error) => {
+                return Err(Error::Io {
+                    context: format!("read {}", path.display()),
+                    source: error,
+                })
+            }
+        };
+        Ok(Self {
+            path,
+            user: user.to_string(),
+            entries,
+        })
+    }
+
+    pub fn user(&self) -> &str {
+        &self.user
+    }
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+    pub fn entries(&self) -> &[PendingEntry] {
+        &self.entries
+    }
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+    pub fn get(&self, id: &str) -> Option<&PendingEntry> {
+        self.entries.iter().find(|e| e.id == id)
+    }
+    /// Entries that still have to be written (`Queued` or `Staged`).
+    pub fn unsent(&self) -> impl Iterator<Item = &PendingEntry> {
+        self.entries.iter().filter(|e| e.state.is_unsent())
+    }
+    pub fn conflicts(&self) -> impl Iterator<Item = &PendingEntry> {
+        self.entries
+            .iter()
+            .filter(|e| matches!(e.state, EntryState::Conflict(_)))
+    }
+
+    pub(crate) fn entries_mut(&mut self) -> &mut Vec<PendingEntry> {
+        &mut self.entries
+    }
+
+    pub(crate) fn save(&self) -> Result<()> {
+        let file = QueueFile {
+            format: QUEUE_FORMAT,
+            user: self.user.clone(),
+            entries: self.entries.clone(),
+        };
+        let json = serde_json::to_vec_pretty(&file).map_err(|source| Error::Json {
+            what: "pending queue".into(),
+            source,
+        })?;
+        atomic_write(&self.path, &json)
+    }
+
+    fn new_entry(
+        operation: Operation,
+        base_snapshot_seq: u64,
+        base_value: Option<String>,
+    ) -> PendingEntry {
+        PendingEntry {
+            id: Uuid::now_v7().to_string(),
+            queued_at: now(),
+            base_snapshot_seq,
+            base_value,
+            operation,
+            state: EntryState::Queued,
+        }
+    }
+
+    /// Validate the operation against the contract and append it; returns the entry id.
+    pub fn add(
+        &mut self,
+        operation: Operation,
+        base_snapshot_seq: u64,
+        base_value: Option<String>,
+    ) -> Result<String> {
+        let ids = self.add_many(vec![(operation, base_value)], base_snapshot_seq)?;
+        Ok(ids.into_iter().next().expect("one id"))
+    }
+
+    /// Append several operations with one save (all or nothing).
+    pub fn add_many(
+        &mut self,
+        operations: Vec<(Operation, Option<String>)>,
+        base_snapshot_seq: u64,
+    ) -> Result<Vec<String>> {
+        for (index, (operation, _)) in operations.iter().enumerate() {
+            operation.validate(index)?;
+        }
+        let before = self.entries.len();
+        let mut ids = Vec::new();
+        for (operation, base_value) in operations {
+            let entry = Self::new_entry(operation, base_snapshot_seq, base_value);
+            ids.push(entry.id.clone());
+            self.entries.push(entry);
+        }
+        if let Err(error) = self.save() {
+            self.entries.truncate(before);
+            return Err(error);
+        }
+        Ok(ids)
+    }
+
+    /// Remove entries by id (conflict discard, undo of an edit). Returns how many were removed.
+    pub fn remove(&mut self, ids: &[String]) -> Result<usize> {
+        let before = self.entries.clone();
+        self.entries.retain(|e| !ids.contains(&e.id));
+        let removed = before.len() - self.entries.len();
+        if removed > 0 {
+            if let Err(error) = self.save() {
+                self.entries = before;
+                return Err(error);
+            }
+        }
+        Ok(removed)
+    }
+
+    /// Apply a planned change set with ONE save, all or nothing: remove entries, replace the
+    /// operation of unsent entries (the user edited the same cell again), append new ones.
+    /// Returns the ids of the appended entries.
+    pub(crate) fn apply_batch(
+        &mut self,
+        remove: &[String],
+        replace: Vec<(String, Operation)>,
+        add: Vec<(Operation, Option<String>)>,
+        base_snapshot_seq: u64,
+    ) -> Result<Vec<String>> {
+        for (index, op) in replace
+            .iter()
+            .map(|(_, o)| o)
+            .chain(add.iter().map(|(o, _)| o))
+            .enumerate()
+        {
+            op.validate(index)?;
+        }
+        let before = self.entries.clone();
+        self.entries.retain(|e| !remove.contains(&e.id));
+        for (id, operation) in replace {
+            match self.entries.iter_mut().find(|e| e.id == id) {
+                Some(entry) if entry.state.is_unsent() => entry.operation = operation,
+                _ => {
+                    self.entries = before;
+                    return Err(Error::Edit("this change was already sent".into()));
+                }
+            }
+        }
+        let mut ids = Vec::new();
+        for (operation, base_value) in add {
+            let entry = Self::new_entry(operation, base_snapshot_seq, base_value);
+            ids.push(entry.id.clone());
+            self.entries.push(entry);
+        }
+        if let Err(error) = self.save() {
+            self.entries = before;
+            return Err(error);
+        }
+        Ok(ids)
+    }
+
+    /// Write everything unsent as changesets (normally exactly one) to `inbox/<user>/`.
+    ///
+    /// Folder unreachable (or any write error): returns the error, keeps every entry (as
+    /// `Staged`), and a later call writes the same changeset ids. Nothing is written outside
+    /// `inbox/<user>/`.
+    pub fn flush(&mut self, shared_root: &Path, app_version: &str) -> Result<FlushReport> {
+        self.stage()?;
+        let mut ids: Vec<String> = Vec::new();
+        for entry in self.unsent() {
+            if let EntryState::Staged { changeset_id, .. } = &entry.state {
+                if !ids.contains(changeset_id) {
+                    ids.push(changeset_id.clone());
+                }
+            }
+        }
+        let mut report = FlushReport::default();
+        for changeset_id in ids {
+            let mut members: Vec<&PendingEntry> = self
+                .entries
+                .iter()
+                .filter(|e| matches!(&e.state, EntryState::Staged { changeset_id: c, .. } if *c == changeset_id))
+                .collect();
+            members.sort_by_key(|e| match &e.state {
+                EntryState::Staged { op_index, .. } => *op_index,
+                _ => usize::MAX,
+            });
+            let created_at = match &members[0].state {
+                EntryState::Staged { created_at, .. } => created_at.clone(),
+                _ => now(),
+            };
+            let base_seq = members
+                .iter()
+                .map(|e| e.base_snapshot_seq)
+                .min()
+                .unwrap_or(0);
+            let mut changeset = Changeset::new(
+                &self.user,
+                app_version,
+                base_seq,
+                members.iter().map(|e| e.operation.clone()).collect(),
+            );
+            changeset.changeset_id = changeset_id.clone();
+            changeset.created_at = created_at;
+            let operations = changeset.operations.len();
+            let path = write_to_inbox(shared_root, &self.user, &changeset)?;
+            // renumber to the order of the file that was just written
+            let sent_at = now();
+            let order: Vec<String> = members.iter().map(|e| e.id.clone()).collect();
+            for (index, id) in order.iter().enumerate() {
+                if let Some(entry) = self.entries.iter_mut().find(|e| &e.id == id) {
+                    entry.state = EntryState::Sent {
+                        changeset_id: changeset_id.clone(),
+                        op_index: index,
+                        sent_at: sent_at.clone(),
+                    };
+                }
+            }
+            self.save()?;
+            report.written.push(WrittenChangeset {
+                changeset_id,
+                path,
+                operations,
+            });
+        }
+        Ok(report)
+    }
+
+    /// Give every `Queued` entry a changeset id and persist, so a failed write can be retried
+    /// with the same id.
+    fn stage(&mut self) -> Result<()> {
+        let queued: Vec<usize> = self
+            .entries
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.state == EntryState::Queued)
+            .map(|(i, _)| i)
+            .collect();
+        if queued.is_empty() {
+            return Ok(());
+        }
+        let before = self.entries.clone();
+        let created_at = now();
+        for chunk in queued.chunks(MAX_OPERATIONS) {
+            let changeset_id = Uuid::now_v7().to_string();
+            for (op_index, index) in chunk.iter().enumerate() {
+                self.entries[*index].state = EntryState::Staged {
+                    changeset_id: changeset_id.clone(),
+                    op_index,
+                    created_at: created_at.clone(),
+                };
+            }
+        }
+        if let Err(error) = self.save() {
+            self.entries = before;
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    /// Delete the queue file (sign-out / reset). Never touches the shared folder.
+    pub fn delete_file(self) -> Result<()> {
+        match std::fs::remove_file(&self.path) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(e).ctx(|| format!("delete {}", self.path.display())),
+        }
+    }
+}

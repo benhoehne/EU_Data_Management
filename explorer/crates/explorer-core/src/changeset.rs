@@ -182,7 +182,8 @@ fn char_len(text: &str) -> usize {
 }
 
 impl Operation {
-    fn validate(&self, index: usize) -> Result<()> {
+    /// Contract rules of one operation; `index` only feeds the error message.
+    pub(crate) fn validate(&self, index: usize) -> Result<()> {
         let at = |message: &str| invalid(format!("operations[{index}]: {message}"));
         match self {
             Operation::SetValue {

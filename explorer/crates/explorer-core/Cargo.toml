@@ -14,6 +14,7 @@ explorer-core = { path = ".", features = ["testkit"] }
 tempfile = "3.27.0"
 calamine = { version = "0.40.0", features = ["chrono"] }
 zip = { version = "8", default-features = false, features = ["deflate"] }
+jsonschema = { version = "0.65.0", default-features = false }
 
 [dependencies]
 minisign = { version = "0.10.1", optional = true }
@@ -30,4 +31,6 @@ sha2 = "0.11.3"
 thiserror = "2.0.21"
 uuid = { version = "1.29.3", features = ["v7"] }
 reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "native-tls", "system-proxy"] }
+caseless = "0.2.2"
+unicode-normalization = "0.1.26"
 

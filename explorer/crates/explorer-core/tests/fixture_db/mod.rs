@@ -18,7 +18,7 @@ pub fn repo_root() -> PathBuf {
         .to_path_buf()
 }
 
-fn python() -> PathBuf {
+pub fn python() -> PathBuf {
     if let Ok(path) = std::env::var("PYTHON") {
         return PathBuf::from(path);
     }
