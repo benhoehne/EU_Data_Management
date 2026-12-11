@@ -3,9 +3,9 @@
  * Derived from .design-rules/assets/apple-style.css (semantic names kept), plus the
  * Universitaet Heidelberg brand layer (plan D15).
  *
- * UNCONFIRMED: brand values come from the public "Logo und Farben" page and the CD
- * specification for UKL-HD theses. They are NOT yet checked against the official CD
- * manual. In particular --brand-sand (#F4F1EA) is a placeholder. Confirm before G-D1.
+ * CONFIRMED 2026-12-11 against the official CD manual (Gestaltungshandbuch, p. 10
+ * "Haus- und Zusatzfarben"): Siegel-Hintergrund R198/G24/B38, Siegel-Outline R89/G13/B8,
+ * Zusatzfarbe Sand R244/G241/B234. The dark-mode accent is derived (not in the manual).
  * Fonts: system stack only; the CD typeface (Trade Gothic) is licensed and not embedded.
  * Run `python -I explorer/design/contrast.py` after every change to this file.
  */
@@ -16,7 +16,7 @@
   /* ---- Brand layer (Universitaet Heidelberg) ---- */
   --brand-red: #c61826;       /* RGB 198/24/38, house colour */
   --brand-red-dark: #590d08;  /* seal outline; pressed state / header rule only */
-  --brand-sand: #f4f1ea;      /* additional colour, hex UNCONFIRMED */
+  --brand-sand: #f4f1ea;      /* Zusatzfarbe Sand, RGB 244/241/234 */
   --brand-red-on-dark: #ed6974; /* derived, same hue as brand-red, lighter */
 
   /* ---- Semantic backgrounds ---- */

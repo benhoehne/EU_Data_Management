@@ -14,6 +14,7 @@ excluded by `.gitignore`. Moving it between development machines is a manual ste
 | `sync/runtime/release-<version>/` | Output of `make_release.py`: installer copy, `latest.json`, `latest.json.minisig`, ready to attach to a GitHub Release | No (all of it becomes public) | No, regenerate; delete after publishing |
 | `.venv/`, `explorer/target/`, `~/.cargo`, `~/.rustup` | Python environment, Rust build output, toolchain | No | No, rebuild: see `sync/README.md`; Rust via `rustup` (per-user) |
 | `%APPDATA%\de.eudatamanagement.explorer\settings.json` (Windows), `~/Library/Application Support/…` (macOS) | The Explorer app's per-user settings (shared-folder root, user name) | No | No, set once in the app on each machine |
+| `docs/hd_logo_*.png`, `docs/corporate_design-handbuch.pdf` | Universität Heidelberg logo files and the CD manual (Gestaltungshandbuch), reference for the design work | Not secret, but **not ours to publish**: the logo is "ausschließlich für universitäre Zwecke" and its download is university-network only; the repo is public | Copy by hand if needed on another machine; the brand colour values taken from the manual (p. 10) are recorded in `explorer/ui/src/styles/tokens.css` |
 | Shared-folder root path | Differs per machine (each user's OneDrive path) | Path may name internal sites | No, set once per machine (app and `portal-sync`) |
 
 ## Setting up another development machine

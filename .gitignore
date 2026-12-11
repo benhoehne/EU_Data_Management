@@ -251,3 +251,8 @@ Thumbs.db
 
 # generated contract fixture (contracts/fixtures/build_fixture_db.py)
 contracts/fixtures/fixture.sqlite3
+
+# university CD material: logo files are for university use only and the logo download is
+# university-network only; the CD manual is not ours to redistribute (docs/local-files.md)
+docs/hd_logo_*
+docs/corporate_design-handbuch.pdf

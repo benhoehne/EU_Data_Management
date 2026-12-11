@@ -2,7 +2,7 @@
 
 Status: draft, not approved. HIG citations use `page.md › Heading` from `.design-rules/references/hig/`
 (development reference only, never bundled). Statements marked *own judgement* are not Apple text.
-Brand colours are unconfirmed against the official Heidelberg CD manual (see `tokens.css`).
+Brand colours confirmed against the official Heidelberg CD manual (Gestaltungshandbuch, p. 10 "Haus- und Zusatzfarben"), checked 2026-12-11 (see `tokens.css`).
 
 ## 1. Product and users
 
@@ -145,8 +145,9 @@ sub-bullet within each section is to be cited per UI PR (plan B5).
 ## 9. Open points for G-D1
 
 1. Owner approval of this brief, wireframes and tokens (not yet given).
-2. Heidelberg values (`#C61826`, `#590D08`, sand `#F4F1EA`) to be confirmed against the official CD
-   manual from the communications office; sand is a placeholder.
+2. ~~Heidelberg values to be confirmed~~ **Done 2026-12-11:** `#C61826` (R198/G24/B38, Pantone 1805 C),
+   `#590D08` (R89/G13/B8, Pantone 175 C) and sand `#F4F1EA` (R244/G241/B234, Pantone Warm Gray 1 C)
+   match the CD manual p. 10. The manual's local copy is not in Git (`docs/local-files.md`).
 3. Seal/logo usage approval.
 4. Status colours (`--success/--warning/--danger/--info`) are own choices tuned for contrast, not
    from the CD.

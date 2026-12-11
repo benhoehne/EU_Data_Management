@@ -574,10 +574,10 @@ Deferred to **Phase C** (§10, D17). Nothing in Phase A or B depends on it.
    |---|---|---|---|
    | `--brand-red` | `#C61826` (RGB 198/24/38, CMYK 20/100/90/0) | Rot (Siegel-Hintergrund), house colour | `--accent` in light mode: primary buttons, selection, focus ring, links, active sidebar item |
    | `--brand-red-dark` | `#590D08` (RGB 89/13/8) | Rot-Braun (Siegel-Outline) | Sparingly: pressed state, header rule; never as a large surface |
-   | `--brand-sand` | `#F4F1EA` | Sand (Zusatzfarbe; hex value to be confirmed in the CD manual) | Grouped/secondary background (`--bg-grouped`) in light mode, inspector background |
+   | `--brand-sand` | `#F4F1EA` | Sand (Zusatzfarbe, RGB 244/241/234; confirmed in the CD manual 2026-12-11) | Grouped/secondary background (`--bg-grouped`) in light mode, inspector background |
    | `--accent` (dark mode) | `#ED6974` | derived: same hue as `#C61826`, lighter | Accent text/links/focus in dark mode |
 
-   Contrast (WCAG 2 formula, computed 2026-12-10; re-check with `contrast.mjs`):
+   Contrast (WCAG 2 formula, computed 2026-12-10; re-check with `explorer/design/contrast.py`):
    `#C61826` on white 5.90:1, on `#F4F1EA` 5.23:1 (pass); white text on `#C61826` 5.90:1
    (pass); `#590D08` on white 14.13:1. **Dark mode:** `#C61826` on `#1C1C1E` is 2.88:1 →
    fails for text, so dark mode uses the derived `#ED6974` (5.57:1 on `#1C1C1E`, 4.56:1 on

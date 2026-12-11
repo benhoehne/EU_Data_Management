@@ -6,21 +6,29 @@ as they come up; agents append here instead of editing `progress.md`.
 
 ## 1. Activate the automated release (blocks the first release)
 
-- [ ] `brew install gh`, then `gh auth login` (browser login, scope `repo`).
-- [ ] Clone/pull the repo: `git pull` (needs commit `24d0b2d` or later).
-- [ ] Create the environment `release` (GitHub › Settings › Environments) with yourself as
-      required reviewer; restrict deployment to `main` and tags `v*`:
-      `gh api -X PUT repos/benhoehne/EU_Data_Management/environments/release -f 'deployment_branch_policy[protected_branches]=false' -f 'deployment_branch_policy[custom_branch_policies]=true'`
-      (or in the web UI; the CLI call does not add the reviewer, do that in the UI).
-- [ ] Store the signing key as environment secret `MINISIGN_KEY`. The key file is on the
-      Windows machine (`sync/runtime/keys/minisign.key`) and is to be on both machines (owner
-      moves it by hand, see `docs/local-files.md`). Set the secret from either machine:
-      `gh secret set MINISIGN_KEY --env release < sync/runtime/keys/minisign.key` (Mac), or paste
-      it in the web UI (Settings › Environments › release › Add secret; works on Windows too).
+- [x] `gh` installed and logged in (Mac, 2026-12-11).
+- [x] Repo pulled, submodule initialised.
+- [x] Environment `release` created 2026-12-11 with the owner as required reviewer
+      (`prevent_self_review: false`, because the owner both triggers and approves) and deployment
+      policies `main` (branch) and `v*` (tag). The earlier one-line command in this file turned on
+      custom policies without adding any, which would have blocked every deployment. For reference:
+      ```bash
+      gh api -X PUT repos/benhoehne/EU_Data_Management/environments/release --input - <<'JSON'
+      {"reviewers":[{"type":"User","id":29248203}],"prevent_self_review":false,
+       "deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}
+      JSON
+      gh api -X POST repos/benhoehne/EU_Data_Management/environments/release/deployment-branch-policies -f name=main -f type=branch
+      gh api -X POST repos/benhoehne/EU_Data_Management/environments/release/deployment-branch-policies -f name='v*' -f type=tag
+      ```
+- [x] `minisign.key` copied to the Mac (`sync/runtime/keys/`, git-ignored).
+- [ ] **Owner** stores the key as environment secret (agents never touch key material):
+      `gh secret set MINISIGN_KEY --env release < sync/runtime/keys/minisign.key`.
 - [ ] Back up `minisign.key` in the password manager; enable 2FA on the GitHub account.
-- [ ] Run the workflow *release* manually with version `0.0.2`, publish off (dry run), check the
-      signed artifact.
-- [ ] Then `git tag v0.0.2 && git push origin v0.0.2`, approve in Actions.
+- [ ] Dry run: `gh workflow run release.yml -f version=0.0.2` (from `main`). The sign job waits for
+      approval in Actions even in a dry run. Then download the artifact `signed-release-0.0.2`
+      (`gh run download <run-id> -n signed-release-0.0.2`) and verify `latest.json.minisig`
+      against `explorer/src-tauri/pubkey/minisign.pub`.
+- [ ] Only after asking: `git tag v0.0.2 && git push origin v0.0.2`, approve in Actions.
 
 ## 2. P0.3 pilot checks on macOS (plan §5, `docs/windows-deployment.md` §4)
 
@@ -32,8 +40,8 @@ as they come up; agents append here instead of editing `progress.md`.
 
 ## 3. Mac development setup (needed from B1 on)
 
-- [ ] Rust via `rustup`, Node 18+ (`brew install node`), Xcode command line tools.
-- [ ] Python 3.11 venv: `python3.11 -m venv .venv && .venv/bin/pip install -e "sync[dev,browser]" cryptography`.
+- [x] Rust via `rustup` (stable 1.100.1, targets aarch64 + x86_64), Node 24, Xcode (2026-12-11).
+- [x] Python 3.11 venv (2026-12-11): `python3.11 -m venv .venv && .venv/bin/pip install -e "sync[dev,browser]" cryptography`.
 - [ ] `sync/runtime/` is machine-local: nothing to copy unless you also run `portal-sync` here
       (the master database has exactly one writer, see `docs/local-files.md`).
 
