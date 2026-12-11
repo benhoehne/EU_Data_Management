@@ -471,7 +471,7 @@ Handover / next session: `docs/handover.md`.
 | CI incident | ✅ fixed 2026-12-11 | `explorer.yml` was invalid YAML from the B5 merge (unquoted `: ` in a step name) → explorer CI did not run for 11 pushes; fixed in `7bdc337`; validate workflow YAML after merges |
 | G7 rehearsal (automated) | ✅ 2026-12-11 (`docs/status/G7-rehearsal.md`) | `explorer-core/tests/g7_rehearsal.rs`: all G7 steps on synthetic data with the real Rust core + Python operator (edit, conflict + re-apply, PI → candidate → accept → merge, carry-over, undo, weekly fetch, add_choices, recover). Real G7 on pilot devices stays an owner step. G2 input: equal PI + portal number + different title → no candidate |
 | B8 user guide (draft) | ✅ 2026-12-11 | `docs/user-guide.md`; labels to re-check after i18n; screenshots later |
-| D18 / B9 teams | ◆ open – owner | added to the plan 2026-12-11 (options A/B/C, recommendation B) |
+| D18 / B9 teams | ⏳ D18 decided 2026-12-11 (option B, operator-maintained membership, owner's fields → owner's team) | B9 backend agent running; UI after i18n |
 | B7 packaging | ⏳ agent running | Mac |
 | Phase C (Microsoft Lists) | ⏸ deferred | decided last (C0), may be dropped |
 

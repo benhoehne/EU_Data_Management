@@ -163,7 +163,7 @@ progress.md   stays at the root
 | D12 | CSV dialect | proposed | UTF-8 with BOM, separator configurable, default `;`; decimal separator default `,` (owner 2026-12-11) |
 | D13 | Who may create new fields | **decided 2026-12-11 (owner)** | Everyone may create; field definitions become active on ingest; operator can archive. The operator predefines fields from a local, git-ignored file (`portal-sync fields apply`); dropdown values can be added later (`add_choices`, contract v1.2), never removed or renamed. Optional admin list in the manifest. Field type `match_key` reserved for fields used by matching (PI is the first, predefined by the operator) |
 | D14 | Notification on failed cycle | proposed | Console report only (runs are manual and attended) |
-| D18 | Teams (groups) and shared field sets | **◆ open – owner (raised 2026-12-11)** | Options and recommendation in step B9. Recommendation: option B (teams organise fields and views; editing a team's fields limited to its members, checked by the app and at ingest; no real access control) |
+| D18 | Teams (groups) and shared field sets | **decided 2026-12-11 (owner)** | **Option B** (step B9): teams organise fields and views; editing a team's fields limited to its members, checked by the app and at ingest; no real access control. Membership maintained by the operator in a local file (`portal-sync teams apply`). The owner's list fields (Status, Fachgebiet, Berater, Institut, …) become the owner's team fields |
 
 ---
 
@@ -729,10 +729,9 @@ permissions (option C).
 - **Tests:** contract fixtures with two teams; parity cases for team filtering/visibility in
   Python and Rust; ingest guard; UI: team section, hidden-by-default, read-only for non-members.
 
-**Open questions for the owner (decide with D18):** may other teams *see* a team's field values
-(A/B: yes, one click), or must they not (only C)? Who maintains membership (operator only, or
-team leads via changeset)? Should existing fields (the owner's list fields) become the owner's
-team fields?
+**Decided 2026-12-11 (owner):** option **B**; other teams can see a team's fields (hidden by
+default, one click); membership maintained by the **operator** via a local file; the owner's
+existing list fields become the owner's team fields.
 
 ### ⛩ G6 – Core parity
 All parity tests (query, export) green on Windows and macOS.
@@ -809,7 +808,7 @@ release published via `releases/`.
                                                ├─ A6 cycle/publish/recover/release → A8
                                                └─ B0 → 🛑 G-D1 → B1 → B2 → B3 → B4 → G6
                                                      → B5 → B6 → B6a → G-D2
-                                                               ◆ D18 → B9 teams (optional, after B6a)
+                                                               D18 ✅ → B9 teams (backend now, UI after i18n)
                                                                          ↓
                           G7 (needs A2, A3, A6, B6a) → 🛑 G2 → B7 → 🛑 G8 → B8 → G9
                                                                                    ↓
@@ -836,7 +835,7 @@ release published via `releases/`.
 | 5 | Microsoft Lists: decided last (C0); IT prerequisites only if C0 = yes | C0 |
 | 6 | ✅ Matching decided by users via PI (D11). Open: who reviews the G1 identity report and the G2 sample | G1 / G2 |
 | 7 | Should a second match key besides PI be predefined (e.g. PI e-mail, faculty)? | G2 |
-| 8 | ◆ D18 teams: option A/B/C; may other teams see a team's fields; who maintains membership; do the owner's list fields become a team's fields? | B9 |
+| 8 | ✅ D18 teams decided 2026-12-11: option B, operator-maintained membership, owner's list fields → owner's team | B9 |
 
 ---
 
