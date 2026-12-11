@@ -589,14 +589,17 @@ Deferred to **Phase C** (§10, D17). Nothing in Phase A or B depends on it.
    use the system font stack (`-apple-system, BlinkMacSystemFont, "Segoe UI Variable",
    "Segoe UI", system-ui, sans-serif`) as the skill requires; no SF font files, no SF Symbols;
    one free icon set (e.g. Lucide) with stroke matched to text; no Apple trademark in the app
-   name. The university seal/logo is used only if the communications office approves its use
-   in an internal tool (otherwise a neutral app icon in brand red).
+   name. Owner decision 2026-12-11: the university logo
+   is committed to the repo and bundled in the app, and the seal is the app icon (common practice at the
+   university); the CD manual rules apply (no alteration, protection zone, geöffnetes Siegel for screens,
+   colour version on light grounds). Derived screen assets: `explorer/design/brand/`; originals and the
+   manual stay local.
 7. D4: Apple design language inside the window; on Windows native title bar and controls
    (optionally Mica), Ctrl shortcuts; on macOS traffic lights, ⌘ shortcuts, app menu.
 8. Command map: search ⌘/Ctrl+F, export ⌘/Ctrl+E, settings ⌘/Ctrl+,, reload ⌘/Ctrl+R,
    edit Enter, cancel Esc – every command also in the native menu bar.
 
-**🛑 ⛩ G-D1 – Design brief approved:** brief, wireframes and tokens approved by the owner;
+**🛑 ⛩ G-D1 – Design brief approved (owner, 2026-12-11, on condition of finalization against the CD manual; done, see `explorer/design/brief.md` §10):** brief, wireframes and tokens approved by the owner;
 Heidelberg colour values confirmed against the official CD source; contrast script passes for
 all text pairs in light and dark mode (incl. the derived dark-mode accent).
 
@@ -781,7 +784,7 @@ release published via `releases/`.
 |---|---|---|
 | 1 | Pilot devices available (confirmed): Win 11 and macOS; Win 10 no longer exists (out of scope, see P0.3). Prepare standard (non-admin) accounts | P0.3 |
 | 2 | ✅ Shared folder root known (D10). Open: record the macOS path pattern of the same library during P0.3 | P0.3 |
-| 3 | ✅ Heidelberg colours (D15). Open: confirm values (esp. sand hex) in the official CD manual; permission to use the seal/logo in the app icon | G-D1 |
+| 3 | ✅ Heidelberg colours (D15). Colours confirmed (CD manual p. 10) and seal/logo approved by the owner 2026-12-11; open: negative logo for dark mode | G-D1 |
 | 4 | ✅ Manual triggers only (D9) | – |
 | 5 | Microsoft Lists: decided last (C0); IT prerequisites only if C0 = yes | C0 |
 | 6 | ✅ Matching decided by users via PI (D11). Open: who reviews the G1 identity report and the G2 sample | G1 / G2 |
