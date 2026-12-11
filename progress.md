@@ -462,9 +462,10 @@ Handover / next session: `docs/handover.md`.
 | Brand follow-up | ✅ 2026-12-11 (`docs/status/brand-followup.md`) | app icon = seal on sand squircle; negative logo derived per CD manual p. 6 |
 | Ops backlog | ✅ 2026-12-11 (`docs/status/ops-backlog.md`) | `portal-sync release mirror <version>` (D7 fallback; verifies signature, sha256, size before copying to `releases/`; exit 38); `status` shows the hand-over state; run report details under their phase |
 | B6 / B6a core | ✅ 2026-12-11 (`docs/status/B6-core.md`) | `explorer-core`: pending queue (offline, retry with same changeset id), typed edits, define/archive field, bulk PI, overlay, reconcile + conflict views, match review (decide/create/undo), PI autocomplete; changesets validated against the JSON schema; parity with the Python ingest. UI part comes with B5/B6 screens |
-| v0.0.3 | ⏳ 2026-12-11 | tag `v0.0.3` on `6a19b24` (owner approved the release); fixes the macOS folder-dialog freeze (async Tauri commands + CI guard); waits for owner approval in Actions |
+| v0.0.3 | ⏳ 2026-12-11 | tag `v0.0.3` on `6a19b24` (owner approved the release); fixes the macOS folder-dialog freeze (async Tauri commands + CI guard); build green, **waits for owner approval in Actions** (run 48798125249) |
 | Lists fields (owner's existing EU list) | ⏳ 2026-12-11 | field mapping drafted; owner decides in the git-ignored `tmp/field-decisions.md` (keep/drop, dropdown values, 6 decisions incl. "add values" op = contract v1.2, D13) |
-| B5–B8 (UI, packaging) | ⏳ B5 running (agent) | Mac |
+| B5 Screens | ✅ 2026-12-11 (`docs/status/B5.md`) | table (virtualised), search, filters incl. ranges, inspector, export sheet, Settings window (⌘,) + About, native menus, logo (negative in dark mode), snapshot polling; Vitest 25, Playwright 20 (axe A+AA clean, light/dark); **native windows/menus not yet checked by hand on macOS**; not in a release yet |
+| B6–B8 (editing UI, packaging) | ⬜ | Mac |
 | Phase C (Microsoft Lists) | ⏸ deferred | decided last (C0), may be dropped |
 
 ### Step 0.1 result (2026-12-10, Windows, Python 3.11 `.venv`)
