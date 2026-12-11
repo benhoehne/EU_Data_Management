@@ -23,7 +23,9 @@ import sqlite3
 import sys
 import tempfile
 import uuid
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 NS = uuid.UUID("0d0f6c3e-5b0a-4a52-8f55-6a0a6f4a1e01")
 ORG = "SYNTH_ORG"
@@ -41,33 +43,128 @@ def changeset_id(n: int) -> str:
     return f"01900000-0000-7000-8000-{n:012d}"
 
 
+OTHER_ORG = "OTHER_ORG"
+
+
+def ms(year, month, day, hour=0, minute=0, tz="UTC") -> str:
+    """Portal dates are epoch milliseconds stored as text."""
+    moment = datetime(year, month, day, hour, minute, tzinfo=ZoneInfo(tz))
+    return str(int(moment.timestamp() * 1000))
+
+
+def classification(abbreviation, description) -> str:
+    """Portal classification object as the importer stores it (JSON text)."""
+    return json.dumps(
+        {"abbreviation": abbreviation, "classId": "Call", "context": "HORIZON",
+         "description": description, "id": "1"},
+        sort_keys=True,
+    )
+
+
+BRU = "Europe/Brussels"
+# Proposals.  Besides plain rows there are edge cases used by contracts/fixtures/query_cases.json:
+#   p3 merged (hidden), p5 blank status + zero money + non-ASCII + leading zeros, p6 formula-like
+#   title + legacy plain-text classification + NULL money, p7 belongs to another organisation.
 PROPOSALS = [
-    # key, number, acronym, title, status, call, topic, submission
-    ("p1", "SYN-100001", "ALPHA", "Synthetic Alpha Study", "Submitted", "SYN-CALL-1", "T-A", "2026-01-10"),
-    ("p2", None, "BETA", "Synthetic Beta Draft", "Draft", "SYN-CALL-1", "T-A", None),
-    ("p3", None, "BETA2", "Synthetic Beta Draft (renamed)", "Draft", "SYN-CALL-1", "T-A", None),
-    ("p4", "SYN-100004", "GAMMA", "Synthetic Gamma Network", "Submitted", "SYN-CALL-2", "T-B", "2026-02-01"),
+    dict(key="p1", number="SYN-100001", acronym="ALPHA", title="Synthetic Alpha Study",
+         status="Submitted", phase="Evaluation", program=classification("HORIZON", "Horizon Synthetic"),
+         scheme=classification("HORIZON-RIA", "Research and Innovation Action"),
+         call=classification("SYN-CALL-1", "Synthetic call one"),
+         topic=classification("T-A", "Topic A synthetic"),
+         submission=ms(2026, 1, 10, 12), closure=ms(2025, 12, 15, 17),
+         ec="200000", total="250000", duration="36", partners=2),
+    dict(key="p2", number=None, acronym="BETA", title="Synthetic Beta Draft", status="Draft",
+         phase="Preparation", program=classification("HORIZON", "Horizon Synthetic"),
+         scheme=classification("HORIZON-CSA", "Coordination and Support Action"),
+         call=classification("SYN-CALL-1", "Synthetic call one"),
+         topic=classification("T-A", "Topic A synthetic"),
+         submission=None, closure=ms(2026, 6, 30, 17), ec="75000.50", total="75000.50",
+         duration="12", partners=1),
+    dict(key="p3", number=None, acronym="BETA2", title="Synthetic Beta Draft (renamed)",
+         status="Draft", phase="Preparation", program=classification("HORIZON", "Horizon Synthetic"),
+         scheme=None, call=classification("SYN-CALL-1", "Synthetic call one"),
+         topic=classification("T-A", "Topic A synthetic"), submission=None,
+         closure=ms(2026, 6, 30, 17), ec=None, total=None, duration=None, partners=1),
+    dict(key="p4", number="SYN-100004", acronym="GAMMA", title="Synthetic Gamma Network",
+         status="Submitted", phase="Evaluation", program=classification("H2020", "Horizon 2020 Synthetic"),
+         scheme=classification("H2020-RIA", "Research and Innovation Action"),
+         call=classification("SYN-CALL-2", "Synthetic call two"),
+         topic=classification("T-B", "Topic B synthetic"),
+         submission=ms(2024, 12, 31, 23, 30), closure=ms(2024, 12, 1, 17),
+         ec="1500000", total="2000000", duration="48", partners=4),
+    dict(key="p5", number="00123", acronym="EPSILON", title="Synthetic Zürich-Straße Ökologie",
+         status=" ", phase=None, program=classification("HORIZON", "Horizon Synthetic"),
+         scheme=classification("HORIZON-RIA", "Research and Innovation Action"),
+         call=classification("SYN-CALL-2", "Synthetic call two"),
+         topic=classification("T-B", "Topic B synthetic"),
+         submission=ms(2025, 1, 1, 0, 30), closure=ms(2024, 12, 1, 17),
+         ec="0", total="0", duration="0", partners=0),
+    dict(key="p6", number="SYN-100006", acronym="ZETA", title='=HYPERLINK("http://example.invalid")',
+         status="Rejected", phase="Evaluation", program="H2020", scheme="H2020-CSA",
+         call="LEGACY-CALL", topic=json.dumps({"description": "Only a topic title"}),
+         submission=ms(2025, 3, 30, 0, 0, BRU), closure=ms(2025, 3, 29, 23, 59, BRU),
+         ec=None, total=None, duration="6", partners=3),
+    dict(key="p7", org=OTHER_ORG, number="SYN-777777", acronym="LEAK", title="Other organisation",
+         status="Submitted", phase="Evaluation", program=classification("HORIZON", "Horizon Synthetic"),
+         scheme=None, call=classification("SYN-CALL-1", "Synthetic call one"),
+         topic=classification("T-A", "Topic A synthetic"), submission=ms(2026, 1, 11, 12),
+         closure=ms(2025, 12, 15, 17), ec="1", total="1", duration="1", partners=1),
 ]
 PROJECTS = [
-    ("j1", "SYN-100001", "ALPHA", "Synthetic Alpha Study", "Ongoing", "SYN-CALL-1", "T-A"),
-    ("j2", "SYN-900002", "DELTA", "Synthetic Delta Project", "Ongoing", "SYN-CALL-0", "T-C"),
-    ("j3", "SYN-900003", "DELTA-DUP", "Synthetic Delta Project (dup)", "Ongoing", "SYN-CALL-0", "T-C"),
+    dict(key="j1", number="SYN-100001", acronym="ALPHA", title="Synthetic Alpha Study",
+         status="Ongoing", phase="Grant Management",
+         program=classification("HORIZON", "Horizon Synthetic"),
+         scheme=classification("HORIZON-RIA", "Research and Innovation Action"),
+         call=classification("SYN-CALL-1", "Synthetic call one"),
+         topic=classification("T-A", "Topic A synthetic"),
+         start=ms(2024, 1, 1, 0, 0, BRU), end=ms(2026, 12, 31, 0, 0, BRU),
+         closure=ms(2027, 3, 1, 0, 0, BRU), ec="800000", total="1000000", duration="36",
+         partners=2, summary="Searchable summary about glaciers"),
+    dict(key="j2", number="SYN-900002", acronym="DELTA", title="Synthetic Delta Project",
+         status="Ongoing", phase="Grant Management",
+         program=classification("HORIZON", "Horizon Synthetic"), scheme=None,
+         call=classification("SYN-CALL-0", "Synthetic call zero"),
+         topic=classification("T-C", "Topic C synthetic"),
+         start=ms(2023, 12, 31, 23, 59, BRU), end=None, closure=None, ec="0", total="0.00",
+         duration="0", partners=0, summary=None),
+    dict(key="j3", number="SYN-900003", acronym="DELTA-DUP", title="Synthetic Delta Project (dup)",
+         status="Ongoing", phase="Grant Management", program=classification("FP7", "Seventh Framework"),
+         scheme=None, call=classification("SYN-CALL-0", "Synthetic call zero"),
+         topic=classification("T-C", "Topic C synthetic"),
+         start=ms(2025, 3, 30, 0, 0, BRU), end=None, closure=None, ec="500", total="900.5",
+         duration="24", partners=1, summary=None),
+    dict(key="j4", number="SYN-900004", acronym="ETA", title="Synthetic Eta (DST day, late)",
+         status="Closed", phase="Archive", program=classification("FP7", "Seventh Framework"),
+         scheme=None, call=classification("SYN-CALL-0", "Synthetic call zero"),
+         topic=classification("T-C", "Topic C synthetic"),
+         start=ms(2025, 3, 30, 23, 59, BRU), end=None, closure=None, ec=None, total=None,
+         duration=None, partners=0, summary=None),
+    dict(key="j5", number="SYN-900005", acronym="THETA", title="Synthetic Theta (next day)",
+         status=None, phase=None, program=None, scheme=None, call=None, topic=None,
+         start=ms(2025, 3, 31, 0, 0, BRU), end=None, closure=None, ec="10", total="20",
+         duration="3", partners=0, summary=None),
 ]
-
-
-def _entity_cols(key: str, number, acronym, title, status, call, topic) -> dict:
-    return {
-        "id": uid(key), "organisation_key": ORG, "source_key": f"synthetic:{key}",
-        "source_number": number, "business_identifier": f"SEP-{key.upper()}",
-        "internal_id": f"{abs(hash_int(key)) % 10**8}", "acronym": acronym, "title": title,
-        "status_code": status, "call_identifier": call, "topic": topic,
-        "number_of_partners": 3, "source_hash": hashlib.sha256(key.encode()).hexdigest(),
-        "normalizer_version": "canonical-v1", "record_version": 1, "first_imported_at": T0,
-    }
 
 
 def hash_int(text: str) -> int:
     return int(hashlib.sha256(text.encode()).hexdigest()[:8], 16)
+
+
+def _entity_cols(spec: dict) -> dict:
+    key = spec["key"]
+    return {
+        "id": uid(key), "organisation_key": spec.get("org", ORG), "source_key": f"synthetic:{key}",
+        "source_number": spec["number"], "business_identifier": f"SEP-{key.upper()}",
+        "internal_id": f"{hash_int(key) % 10**8}", "acronym": spec["acronym"],
+        "title": spec["title"], "status_code": spec["status"], "phase": spec["phase"],
+        "program_code": spec["program"], "funding_scheme": spec["scheme"],
+        "call_identifier": spec["call"], "topic": spec["topic"],
+        "requested_ec_contribution": spec["ec"], "total_cost": spec["total"],
+        "duration": spec["duration"], "number_of_partners": spec["partners"],
+        "source_hash": hashlib.sha256(key.encode()).hexdigest(),
+        "normalizer_version": "canonical-v1", "record_version": 1, "first_imported_at": T0,
+        "source_changed_at": T1 if key in ("p1", "j1") else None,
+    }
 
 
 def insert(con: sqlite3.Connection, table: str, row: dict) -> None:
@@ -77,31 +174,68 @@ def insert(con: sqlite3.Connection, table: str, row: dict) -> None:
 
 
 def populate(con: sqlite3.Connection) -> None:
-    for key, number, acr, title, status, call, topic, sub in PROPOSALS:
-        row = _entity_cols(key, number, acr, title, status, call, topic)
-        row["submission_date"] = sub
-        if key == "p3":
+    for spec in PROPOSALS:
+        row = _entity_cols(spec)
+        row["submission_date"] = spec["submission"]
+        row["call_closure_date"] = spec["closure"]
+        if spec["key"] == "p3":
             row["merged_into"] = uid("p2")  # p3 was merged into p2 (see merge_log)
         insert(con, "proposals", row)
-    for key, number, acr, title, status, call, topic in PROJECTS:
-        row = _entity_cols(key, number, acr, title, status, call, topic)
-        row["start_date"] = "2026-01-01"
+    for spec in PROJECTS:
+        row = _entity_cols(spec)
+        row["start_date"] = spec["start"]
+        row["end_date"] = spec["end"]
+        row["effective_closure_date"] = spec["closure"]
+        row["summary"] = spec["summary"]
         insert(con, "projects", row)
 
-    for i, (table, fk, owner) in enumerate(
-        (("proposal_partners", "proposal_id", "p1"), ("project_partners", "project_id", "j1"))
-    ):
-        for n, (name, country) in enumerate((("Synthetic Univ A", "DE"), ("Synthetic Inst B", "FR"))):
-            insert(con, table, {
-                "id": uid(f"partner:{i}:{n}"), fk: uid(owner), "name": name,
-                "role": "coordinator" if n == 0 else "beneficiary",
-                "partner_status": "Active", "country": country, "total_cost": "100000.00",
-                "requested_ec_contribution": "80000.00",
-            })
+    # Partners: ``source_key`` is the PIC; ORG's own row drives the own_* columns.
+    partner_rows = {
+        ("proposal_partners", "proposal_id"): {
+            "p1": [(ORG, "Synthetic Univ A", "COORDINATOR", "DE", "100000.00", "80000.00"),
+                   ("SYN-PIC-2", "Synthetic Inst B", "BENEFICIARY", "FR", "150000.00", "120000.00")],
+            "p2": [(ORG, "Synthetic Univ A", "BENEFICIARY", "DE", "10", "5")],
+            "p3": [(ORG, "Synthetic Univ A", "BENEFICIARY", "DE", "10", "5")],
+            "p4": [("SYN-PIC-3", "Synthetic Gamma Partner", "COORDINATOR", "ES", None, None)],
+            "p6": [(ORG, "Synthetic Univ A", "COORDINATOR", "DE", "0", "0")],
+        },
+        ("project_partners", "project_id"): {
+            "j1": [(ORG, "Synthetic Univ A", "COORDINATOR", "DE", "600000", "500000"),
+                   ("SYN-PIC-2", "Synthetic Inst B", "BENEFICIARY", "FR", "400000", "300000")],
+            "j3": [("SYN-PIC-4", "Synthetic Delta Partner", "BENEFICIARY", "BE", "100", "50")],
+        },
+    }
+    for (table, fk), owners in partner_rows.items():
+        for owner, rows in owners.items():
+            for n, (pic, name, role, country, cost, ec) in enumerate(rows):
+                insert(con, table, {
+                    "id": uid(f"partner:{table}:{owner}:{n}"), fk: uid(owner), "source_key": pic,
+                    "name": name, "role": role, "partner_status": "ACTIVE", "country": country,
+                    "total_cost": cost, "requested_ec_contribution": ec,
+                })
     insert(con, "proposal_project_links", {
         "id": uid("link:1"), "proposal_id": uid("p1"), "project_id": uid("j1"),
         "verified_at": T0, "note": "number",
     })
+
+    # --- import runs (drive "in latest import"); only the newest successful run counts -------
+    for entity, seen in (("proposals", ("p1", "p2", "p4")), ("projects", ("j1", "j2"))):
+        for tag, status, finished in (("old", "success", T0), ("failed", "failed", T2),
+                                      ("latest", "success", T1)):
+            run_id = uid(f"run:{entity}:{tag}")
+            insert(con, "import_runs", {
+                "id": run_id, "run_kind": "import", "entity_type": entity,
+                "organisation_key": ORG, "status": status, "started_at": finished, "received": 0,
+                "valid": 0, "new": 0, "changed": 0, "unchanged": 0, "not_seen": 0, "blocked": 0, "failed": 0,
+                "finished_at": finished,
+            })
+            if tag == "latest":
+                for key in seen:
+                    insert(con, "record_presence", {
+                        "id": uid(f"presence:{run_id}:{key}"), "run_id": run_id,
+                        "entity_type": entity, "entity_id": uid(key), "seen": 1,
+                        "created_at": finished,
+                    })
 
     # --- user fields -------------------------------------------------------------------
     pi_prop = con.execute(
@@ -134,6 +268,13 @@ def populate(con: sqlite3.Connection) -> None:
     value("proposal", "p1", f_notes, "kick-off done", 1, "alice", T1)
     value("proposal", "p1", f_prio, "high", 1, "bob", T1)
     value("project", "j1", pi_proj, "Erika Mustermann", 1, "alice", T1)
+    # extra values for the query/export cases (search, choice facet, archived field not searched)
+    value("proposal", "p2", f_prio, "medium", 1, "alice", T1)
+    value("proposal", "p4", f_prio, "high", 1, "bob", T1)
+    value("proposal", "p4", pi_prop, "Gamma, Paul", 1, "alice", T1)
+    value("proposal", "p5", f_notes, "needs Ökologie review", 1, "alice", T1)
+    value("proposal", "p6", f_notes, "=1+1", 1, "bob", T1)
+    value("proposal", "p2", f_old, "archived-secret", 1, "alice", T1)
 
     def log(i, cs, op, author, at, etype, eid, fid, old, new, detail=None):
         insert(con, "edit_log", {

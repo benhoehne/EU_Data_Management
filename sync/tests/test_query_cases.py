@@ -1,0 +1,225 @@
+"""Shared query parity cases (plan B3): ``contracts/fixtures/query_cases.json``.
+
+The same file is executed by the Rust query layer (``explorer-core/tests/query_parity.rs``).
+Both sides must produce the committed golden values: total, ids in order, visible rows and facet
+counts.  After a deliberate change, regenerate the expectations (and review the diff by hand)::
+
+    UPDATE_QUERY_CASES=1 pytest tests/test_query_cases.py
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from portal_sync.domain.entities import EntityType
+from portal_sync.persistence import database
+from portal_sync.services import explore
+
+CONTRACTS = Path(__file__).resolve().parents[2] / "contracts"
+CASES_FILE = CONTRACTS / "fixtures" / "query_cases.json"
+
+
+def _builder():
+    spec = importlib.util.spec_from_file_location(
+        "build_fixture_db", CONTRACTS / "fixtures" / "build_fixture_db.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture(scope="module")
+def fixture_db(tmp_path_factory):
+    path = tmp_path_factory.mktemp("fixture") / "fixture.sqlite3"
+    _builder().build(path)
+    return path
+
+
+@pytest.fixture(scope="module")
+def session(fixture_db):
+    engine = database.make_readonly_engine(fixture_db)
+    factory = database.make_session_factory(engine)
+    with factory() as session:
+        yield session
+    engine.dispose()
+
+
+def _load() -> dict:
+    return json.loads(CASES_FILE.read_text(encoding="utf-8"))
+
+
+def run_case(session, spec: dict, case: dict) -> dict:
+    """Execute one case and return the observable result (what the golden file stores)."""
+    entity = EntityType(case["entity"])
+    ctx = explore.make_context(session, entity, spec["organisation_key"], spec["timezone"])
+    params = [tuple(pair) for pair in case["params"]]
+    try:
+        query = explore.parse_query(entity, params, user_fields=explore.load_user_fields(session, entity))
+        page = explore.run_query(session, query, ctx)
+    except explore.FilterError:
+        return {"error": True}
+    result = {
+        "total": page.total,
+        "columns": page.columns,
+        "ids": [row["_id"] for row in page.rows],
+        "rows": [[row[key] for key in page.columns] for row in page.rows],
+    }
+    if case.get("facets"):
+        result["facets"] = explore.facets(session, query, ctx)
+    return result
+
+
+def _labels(fixture_db: Path, ids: list[str]) -> list[str]:
+    """Acronyms for the ids, only to make the golden file readable for human review."""
+    con = sqlite3.connect(fixture_db)
+    try:
+        lookup = {}
+        for table in ("proposals", "projects"):
+            lookup.update(dict(con.execute(f"SELECT id, acronym FROM {table}")))
+    finally:
+        con.close()
+    return [lookup[i] for i in ids]
+
+
+def test_query_cases_match_the_golden_file(session, fixture_db):
+    spec = _load()
+    updating = bool(os.environ.get("UPDATE_QUERY_CASES"))
+    failures = []
+    for case in spec["cases"]:
+        actual = run_case(session, spec, case)
+        if updating:
+            expect = {"error": True} if actual.get("error") else {
+                "total": actual["total"], "columns": actual["columns"],
+                "labels": _labels(fixture_db, actual["ids"]), "ids": actual["ids"],
+                "rows": actual["rows"], **({"facets": actual["facets"]} if "facets" in actual else {}),
+            }
+            case["expect"] = expect
+            case.pop("expect_error", None)
+            continue
+        expected = case["expect"]
+        if expected.get("error"):
+            if not actual.get("error"):
+                failures.append(f"{case['name']}: expected an error")
+            continue
+        for key in ("total", "columns", "ids", "rows", "facets"):
+            if expected.get(key) != actual.get(key):
+                failures.append(f"{case['name']}: {key} differs")
+        if _labels(fixture_db, actual["ids"]) != expected["labels"]:
+            failures.append(f"{case['name']}: labels differ")
+    if updating:
+        CASES_FILE.write_text(
+            json.dumps(spec, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+        return
+    assert not failures, "\n".join(failures)
+
+
+def test_cases_are_not_vacuous():
+    """A parity case that always returns nothing (or everything) proves nothing."""
+    spec = _load()
+    named = {case["name"]: case for case in spec["cases"]}
+    visible = {"proposals": 5, "projects": 5}  # merged + other-organisation rows excluded
+    interesting = [
+        c for c in spec["cases"]
+        if not c["expect"].get("error")
+        and c["params"] and not any(k in ("page", "page_size", "sort", "dir", "columns") for k, _ in c["params"])
+    ]
+    assert len(interesting) >= 40
+    empty_allowed = {
+        "search_percent_is_literal", "search_underscore_is_literal", "search_sql_injection_inert",
+        "search_archived_field_is_not_searched", "search_hidden_merged_record",
+        "search_other_organisation", "search_partner_key_partial_is_not_a_match",
+        "call_code_never_matches_json_keys", "call_code_never_matches_title_words",
+        "submission_local_day_max_before", "changed_at_max_before",
+    }
+    for case in interesting:
+        total = case["expect"]["total"]
+        if case["name"] in empty_allowed:
+            assert total == 0, case["name"]
+            continue
+        assert 0 < total, f"{case['name']} is empty"
+    # at least one case selects a strict, non-empty subset
+    assert any(0 < c["expect"]["total"] < visible[c["entity"]] for c in interesting)
+    assert named["proposals_default"]["expect"]["total"] == visible["proposals"]
+    assert named["projects_default"]["expect"]["total"] == visible["projects"]
+
+
+# ----------------------------------------------------------------------------- export parity
+
+
+def _normalise_cell(value):
+    """Typed cell value as stored in the golden file: dates as ``{"date": ...}``."""
+    from datetime import date, datetime
+
+    if isinstance(value, datetime):
+        return {"date": value.date().isoformat()}
+    if isinstance(value, date):
+        return {"date": value.isoformat()}
+    if value == "":
+        return None
+    return value
+
+
+def read_export(content: bytes, sheet_name: str) -> dict:
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    workbook = load_workbook(BytesIO(content))
+    assert workbook.sheetnames == [sheet_name, "Filter"]
+    data = [[_normalise_cell(c.value) for c in row] for row in workbook[sheet_name].iter_rows()]
+    filter_rows = [
+        [_normalise_cell(c.value) for c in row] for row in workbook["Filter"].iter_rows()
+    ]
+    return {"sheet": sheet_name, "rows": data, "filter": filter_rows}
+
+
+def run_export(session, spec: dict, case: dict) -> dict:
+    from datetime import datetime
+
+    from portal_sync.adapters.excel_query import export_query_xlsx
+
+    entity = EntityType(case["entity"])
+    ctx = explore.make_context(session, entity, spec["organisation_key"], spec["timezone"])
+    query = explore.parse_query(
+        entity, [tuple(p) for p in case["params"]],
+        user_fields=explore.load_user_fields(session, entity),
+    )
+    now = datetime.fromisoformat(case["now"])
+    content, count = export_query_xlsx(session, query, ctx, now=now)
+    result = read_export(content, entity.value.capitalize())
+    assert count == len(result["rows"]) - 1
+    return result
+
+
+def test_export_cases_match_the_golden_file(session):
+    spec = _load()
+    updating = bool(os.environ.get("UPDATE_QUERY_CASES"))
+    failures = []
+    for case in spec["exports"]:
+        actual = run_export(session, spec, case)
+        if updating:
+            case["expect"] = actual
+        elif case["expect"] != actual:
+            failures.append(case["name"])
+    if updating:
+        CASES_FILE.write_text(
+            json.dumps(spec, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+        return
+    assert not failures, failures
+
+
+def test_export_literal_text_and_real_dates():
+    spec = _load()
+    by_name = {c["name"]: c for c in spec["exports"]}
+    rows = by_name["export_formula_like_text_stays_literal"]["expect"]["rows"]
+    assert rows[1][1] == '=HYPERLINK("http://example.invalid")'
+    assert rows[1][2] == "=1+1"
+    dates = by_name["export_dates_and_money"]["expect"]["rows"]
+    assert {"date": "2026-01-10"} in [r[2] for r in dates]

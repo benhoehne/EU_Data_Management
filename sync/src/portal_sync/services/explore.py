@@ -30,6 +30,8 @@ from sqlalchemy.orm import Session
 
 from ..domain.entities import EntityType
 from ..persistence.models import (
+    EntityFieldValue,
+    FieldDefinition,
     ImportRun,
     Project,
     ProjectPartner,
@@ -39,6 +41,11 @@ from ..persistence.models import (
 )
 
 BLANK = "(blank)"
+USER_FIELD_PREFIX = "field:"
+# ``entity_field_values.entity_type`` is singular (contract), ``EntityType.value`` is plural.
+SINGULAR = {EntityType.PROPOSALS: "proposal", EntityType.PROJECTS: "project"}
+# Choice/user/bool user fields get a multi-select filter + facet; the rest a contains filter.
+ENUM_FIELD_TYPES = frozenset({"choice", "user", "bool"})
 MAX_PAGE_SIZE = 500
 MAX_EXPORT_ROWS = 100_000
 RESERVED = frozenset({"sort", "dir", "page", "page_size", "columns"})
@@ -138,12 +145,39 @@ COLUMNS: dict[EntityType, tuple[Column, ...]] = {
 }
 
 
-def columns_for(entity: EntityType) -> tuple[Column, ...]:
-    return COLUMNS[entity]
+@dataclass(frozen=True)
+class UserField:
+    """A non-archived user field (contract ``field_definitions``) shown as an extra column."""
+
+    id: str
+    key: str
+    label: str
+    type: str
 
 
-def column_map(entity: EntityType) -> dict[str, Column]:
-    return {column.key: column for column in COLUMNS[entity]}
+def load_user_fields(session: Session, entity: EntityType) -> tuple[UserField, ...]:
+    rows = session.execute(
+        select(FieldDefinition.id, FieldDefinition.key, FieldDefinition.label, FieldDefinition.type)
+        .where(FieldDefinition.entity_type == SINGULAR[entity], FieldDefinition.archived_at.is_(None))
+        .order_by(FieldDefinition.key)
+    )
+    return tuple(UserField(*row) for row in rows)
+
+
+def user_field_column(field_: UserField) -> Column:
+    enum = field_.type in ENUM_FIELD_TYPES
+    return Column(
+        USER_FIELD_PREFIX + field_.key, field_.label, "enum" if enum else "text",
+        field_.id, "multi" if enum else "contains", False,
+    )
+
+
+def columns_for(entity: EntityType, user_fields: tuple[UserField, ...] = ()) -> tuple[Column, ...]:
+    return COLUMNS[entity] + tuple(user_field_column(f) for f in user_fields)
+
+
+def column_map(entity: EntityType, user_fields: tuple[UserField, ...] = ()) -> dict[str, Column]:
+    return {column.key: column for column in columns_for(entity, user_fields)}
 
 
 @dataclass
@@ -205,6 +239,18 @@ def raw_expr(column: Column, ctx: Context):
     if key == "partner_rows":
         partner, fk = PARTNERS[ctx.entity]
         return select(func.count()).where(getattr(partner, fk) == model.id).scalar_subquery()
+    if key.startswith(USER_FIELD_PREFIX):  # column.attr holds the field id
+        stored = (
+            select(EntityFieldValue.value)
+            .where(
+                EntityFieldValue.entity_type == SINGULAR[ctx.entity],
+                EntityFieldValue.entity_id == model.id,
+                EntityFieldValue.field_id == column.attr,
+            )
+            .limit(1)
+            .scalar_subquery()
+        )
+        return func.nullif(func.trim(stored), "")
     if key == "in_latest_import":
         if ctx.latest_run_id is None:
             return literal_unknown()
@@ -282,6 +328,7 @@ class Query:
     page: int = 1
     page_size: int = 50
     columns: list[str] = field(default_factory=list)
+    user_fields: tuple[UserField, ...] = ()
 
 
 def default_sort(entity: EntityType) -> tuple[str, str]:
@@ -299,12 +346,15 @@ def _parse_int(name: str, raw: str, low: int, high: int) -> int:
 
 
 def parse_query(
-    entity: EntityType, params: list[tuple[str, str]], default_page_size: int = 50
+    entity: EntityType,
+    params: list[tuple[str, str]],
+    default_page_size: int = 50,
+    user_fields: tuple[UserField, ...] = (),
 ) -> Query:
-    columns = column_map(entity)
-    query = Query(entity=entity, page_size=default_page_size)
+    columns = column_map(entity, user_fields)
+    query = Query(entity=entity, page_size=default_page_size, user_fields=user_fields)
     query.sort, query.direction = default_sort(entity)
-    query.columns = [c.key for c in COLUMNS[entity] if c.default]
+    query.columns = [c.key for c in columns.values() if c.default]
     for key, value in params:
         value = value.strip()
         if key == "q":
@@ -419,6 +469,18 @@ def _search_clause(ctx: Context, term: str):
         if hasattr(model, attr)
     ]
     by_key = column_map(ctx.entity)
+    parts.append(
+        exists(
+            select(EntityFieldValue.field_id)
+            .join(FieldDefinition, FieldDefinition.id == EntityFieldValue.field_id)
+            .where(
+                EntityFieldValue.entity_type == SINGULAR[ctx.entity],
+                EntityFieldValue.entity_id == model.id,
+                FieldDefinition.archived_at.is_(None),
+                func.lower(EntityFieldValue.value).contains(needle, autoescape=True),
+            )
+        )
+    )
     parts.extend(
         func.lower(raw_expr(by_key[key], ctx)).contains(needle, autoescape=True)
         for key in CLASSIFICATION_PARTS
@@ -439,8 +501,12 @@ def _search_clause(ctx: Context, term: str):
 
 
 def build_where(query: Query, ctx: Context, *, skip_multi: str | None = None) -> list:
-    columns = column_map(query.entity)
-    clauses: list = [ctx.model.organisation_key == ctx.organisation_key]
+    columns = column_map(query.entity, query.user_fields)
+    # Records merged into another one are hidden (contract schema.md).
+    clauses: list = [
+        ctx.model.organisation_key == ctx.organisation_key,
+        ctx.model.merged_into.is_(None),
+    ]
     if query.search:
         clauses.append(_search_clause(ctx, query.search))
     for key, values in query.multi.items():
@@ -514,14 +580,14 @@ def display_value(column: Column, raw: Any, tz: ZoneInfo) -> Any:
 
 
 def _select_columns(query: Query, ctx: Context, keys: list[str]):
-    columns = column_map(query.entity)
+    columns = column_map(query.entity, query.user_fields)
     return [ctx.model.id.label("_id")] + [
         raw_expr(columns[key], ctx).label(f"c_{index}") for index, key in enumerate(keys)
     ]
 
 
 def _order(query: Query, ctx: Context):
-    columns = column_map(query.entity)
+    columns = column_map(query.entity, query.user_fields)
     sort_key, direction = (query.sort, query.direction)
     expr = sort_expr(columns[sort_key], ctx)
     ordering = desc(expr) if direction == "desc" else expr
@@ -530,7 +596,7 @@ def _order(query: Query, ctx: Context):
 
 
 def run_query(session: Session, query: Query, ctx: Context, *, limit_all: bool = False) -> Page:
-    columns = column_map(query.entity)
+    columns = column_map(query.entity, query.user_fields)
     keys = query.columns
     where = build_where(query, ctx)
     total = session.scalar(select(func.count()).select_from(ctx.model).where(*where)) or 0
@@ -552,7 +618,7 @@ def run_query(session: Session, query: Query, ctx: Context, *, limit_all: bool =
 def facets(session: Session, query: Query, ctx: Context) -> dict[str, list[dict[str, Any]]]:
     """Value counts per multi-select column, respecting all *other* active filters."""
     result: dict[str, list[dict[str, Any]]] = {}
-    for column in COLUMNS[query.entity]:
+    for column in columns_for(query.entity, query.user_fields):
         if column.filter != "multi":
             continue
         expr = raw_expr(column, ctx)
@@ -572,7 +638,7 @@ def facets(session: Session, query: Query, ctx: Context) -> dict[str, list[dict[
 
 def describe_filters(query: Query) -> list[tuple[str, str]]:
     """Human-readable filter list (used in the export's Filter sheet)."""
-    labels = {c.key: c.label for c in COLUMNS[query.entity]}
+    labels = {c.key: c.label for c in columns_for(query.entity, query.user_fields)}
     lines: list[tuple[str, str]] = []
     if query.search:
         lines.append(("Search", query.search))

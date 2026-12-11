@@ -5,7 +5,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use explorer_core::changeset::{write_to_inbox, Changeset, Operation};
+use explorer_core::changeset::{write_to_inbox, Changeset, EntityType, Operation};
 use explorer_core::snapshot::{data_root, Loader, Source};
 use explorer_core::testkit::{keys, publish};
 use semver::Version;
@@ -62,9 +62,9 @@ fn snapshot_and_changeset_work_on_a_unicode_path_longer_than_260_characters() {
         "0.0.1",
         loaded.seq,
         vec![Operation::SetValue {
-            entity_type: "proposals".into(),
-            entity_id: "id".into(),
-            field_id: "pi".into(),
+            entity_type: EntityType::Proposal,
+            entity_id: "00000000-0000-4000-8000-000000000001".into(),
+            field_id: "00000000-0000-4000-8000-000000000002".into(),
             base_value_version: 0,
             value: serde_json::json!("Müller"),
         }],
@@ -91,7 +91,14 @@ fn app_only_writes_below_inbox() {
         "loading must not write into the shared folder"
     );
 
-    let cs = Changeset::new("u", "0.0.1", 1, vec![]);
+    let cs = Changeset::new(
+        "u",
+        "0.0.1",
+        1,
+        vec![Operation::ArchiveField {
+            field_id: "00000000-0000-4000-8000-000000000002".into(),
+        }],
+    );
     write_to_inbox(&root, "u", &cs).unwrap();
     let after = tree(&root);
     let added: Vec<_> = after.difference(&before).collect();

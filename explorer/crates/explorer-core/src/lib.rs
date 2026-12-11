@@ -2,15 +2,17 @@
 //!
 //! Prototype P0 scope: shared-folder access with signed manifests, checksum-verified snapshot
 //! cache opened read-only, atomic changeset writing, and the signed release/update flow.
-//! The query layer, export and editing follow in steps B2-B6.
+//! Query layer (B3), export (B4) and editing (B6) build on it.
 
 pub mod changeset;
 pub mod db;
 pub mod error;
+pub mod export;
 pub mod fsutil;
 pub mod github;
 pub mod http;
 pub mod manifest;
+pub mod query;
 pub mod release;
 pub mod settings;
 pub mod signing;

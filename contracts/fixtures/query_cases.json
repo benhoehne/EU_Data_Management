@@ -1,0 +1,8116 @@
+{
+ "organisation_key": "SYNTH_ORG",
+ "timezone": "Europe/Brussels",
+ "cases": [
+  {
+   "name": "proposals_default",
+   "entity": "proposals",
+   "params": [],
+   "facets": true,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "BETA",
+     "ALPHA",
+     "ZETA",
+     "GAMMA",
+     "EPSILON"
+    ],
+    "ids": [
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924",
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      null,
+      "BETA",
+      "Synthetic Beta Draft",
+      "Draft",
+      "Preparation",
+      "HORIZON",
+      "HORIZON-CSA",
+      "SYN-CALL-1",
+      "T-A",
+      null,
+      "2026-06-30",
+      75000.5,
+      75000.5,
+      "BENEFICIARY",
+      "yes"
+     ],
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ],
+     [
+      "SYN-100006",
+      "ZETA",
+      "=HYPERLINK(\"http://example.invalid\")",
+      "Rejected",
+      "Evaluation",
+      "H2020",
+      "H2020-CSA",
+      "LEGACY-CALL",
+      null,
+      "2025-03-30",
+      "2025-03-29",
+      null,
+      null,
+      "COORDINATOR",
+      "no"
+     ],
+     [
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "H2020-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      1500000.0,
+      2000000.0,
+      null,
+      "yes"
+     ],
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      null,
+      "no"
+     ]
+    ],
+    "facets": {
+     "status_code": [
+      {
+       "value": "Submitted",
+       "count": 2
+      },
+      {
+       "value": "Draft",
+       "count": 1
+      },
+      {
+       "value": "Rejected",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "phase": [
+      {
+       "value": "Evaluation",
+       "count": 3
+      },
+      {
+       "value": "Preparation",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "program_code": [
+      {
+       "value": "HORIZON",
+       "count": 3
+      },
+      {
+       "value": "H2020",
+       "count": 2
+      }
+     ],
+     "funding_scheme": [
+      {
+       "value": "HORIZON-RIA",
+       "count": 2
+      },
+      {
+       "value": "H2020-CSA",
+       "count": 1
+      },
+      {
+       "value": "H2020-RIA",
+       "count": 1
+      },
+      {
+       "value": "HORIZON-CSA",
+       "count": 1
+      }
+     ],
+     "own_role": [
+      {
+       "value": "COORDINATOR",
+       "count": 2
+      },
+      {
+       "value": "BENEFICIARY",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 2
+      }
+     ],
+     "in_latest_import": [
+      {
+       "value": "yes",
+       "count": 3
+      },
+      {
+       "value": "no",
+       "count": 2
+      }
+     ],
+     "field:priority": [
+      {
+       "value": "high",
+       "count": 2
+      },
+      {
+       "value": "medium",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 2
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "projects_default",
+   "entity": "projects",
+   "params": [],
+   "facets": true,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "start_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "partner_rows",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "THETA",
+     "ETA",
+     "DELTA-DUP",
+     "ALPHA",
+     "DELTA"
+    ],
+    "ids": [
+     "4feac418-b78e-5f2b-acd3-fb0b7e351ed7",
+     "100c5585-5082-5a69-a144-554e650629cc",
+     "d83c57a9-32d4-5363-a602-462a61e04602",
+     "98770c2c-c094-537c-b2e0-1b3e852ec2dd",
+     "05fd7662-8f77-54af-871b-86eefeb6c8d2"
+    ],
+    "rows": [
+     [
+      "SYN-900005",
+      "THETA",
+      "Synthetic Theta (next day)",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "2025-03-31",
+      10.0,
+      20.0,
+      0,
+      null,
+      "no"
+     ],
+     [
+      "SYN-900004",
+      "ETA",
+      "Synthetic Eta (DST day, late)",
+      "Closed",
+      "Archive",
+      "FP7",
+      null,
+      "SYN-CALL-0",
+      "T-C",
+      "2025-03-30",
+      null,
+      null,
+      0,
+      null,
+      "no"
+     ],
+     [
+      "SYN-900003",
+      "DELTA-DUP",
+      "Synthetic Delta Project (dup)",
+      "Ongoing",
+      "Grant Management",
+      "FP7",
+      null,
+      "SYN-CALL-0",
+      "T-C",
+      "2025-03-30",
+      500.0,
+      900.5,
+      1,
+      null,
+      "no"
+     ],
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Ongoing",
+      "Grant Management",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2024-01-01",
+      800000.0,
+      1000000.0,
+      2,
+      "COORDINATOR",
+      "yes"
+     ],
+     [
+      "SYN-900002",
+      "DELTA",
+      "Synthetic Delta Project",
+      "Ongoing",
+      "Grant Management",
+      "HORIZON",
+      null,
+      "SYN-CALL-0",
+      "T-C",
+      "2023-12-31",
+      0.0,
+      0.0,
+      0,
+      null,
+      "yes"
+     ]
+    ],
+    "facets": {
+     "status_code": [
+      {
+       "value": "Ongoing",
+       "count": 3
+      },
+      {
+       "value": "Closed",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "phase": [
+      {
+       "value": "Grant Management",
+       "count": 3
+      },
+      {
+       "value": "Archive",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "program_code": [
+      {
+       "value": "FP7",
+       "count": 2
+      },
+      {
+       "value": "HORIZON",
+       "count": 2
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "funding_scheme": [
+      {
+       "value": "HORIZON-RIA",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 4
+      }
+     ],
+     "own_role": [
+      {
+       "value": "COORDINATOR",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 4
+      }
+     ],
+     "in_latest_import": [
+      {
+       "value": "no",
+       "count": 3
+      },
+      {
+       "value": "yes",
+       "count": 2
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "proposals_all_columns",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "source_number,acronym,title,status_code,phase,program_code,program_name,funding_scheme,funding_scheme_name,call_identifier,call_title,topic,topic_title,submission_date,call_closure_date,requested_ec_contribution,total_cost,duration,number_of_partners,own_total_cost,own_requested_ec,own_role,in_latest_import,first_imported_at,source_changed_at,record_version,internal_id"
+    ],
+    [
+     "sort",
+     "acronym"
+    ],
+    [
+     "dir",
+     "asc"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "program_name",
+     "funding_scheme",
+     "funding_scheme_name",
+     "call_identifier",
+     "call_title",
+     "topic",
+     "topic_title",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "duration",
+     "number_of_partners",
+     "own_total_cost",
+     "own_requested_ec",
+     "own_role",
+     "in_latest_import",
+     "first_imported_at",
+     "source_changed_at",
+     "record_version",
+     "internal_id"
+    ],
+    "labels": [
+     "ALPHA",
+     "BETA",
+     "EPSILON",
+     "GAMMA",
+     "ZETA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "d06354c9-b078-5ce1-8167-52cc859373f4",
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "Horizon Synthetic",
+      "HORIZON-RIA",
+      "Research and Innovation Action",
+      "SYN-CALL-1",
+      "Synthetic call one",
+      "T-A",
+      "Topic A synthetic",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      36,
+      2,
+      100000.0,
+      80000.0,
+      "COORDINATOR",
+      "yes",
+      "2026-03-01 09:00",
+      "2026-03-08 09:00",
+      1,
+      "31738108"
+     ],
+     [
+      null,
+      "BETA",
+      "Synthetic Beta Draft",
+      "Draft",
+      "Preparation",
+      "HORIZON",
+      "Horizon Synthetic",
+      "HORIZON-CSA",
+      "Coordination and Support Action",
+      "SYN-CALL-1",
+      "Synthetic call one",
+      "T-A",
+      "Topic A synthetic",
+      null,
+      "2026-06-30",
+      75000.5,
+      75000.5,
+      12,
+      1,
+      10.0,
+      5.0,
+      "BENEFICIARY",
+      "yes",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "60940644"
+     ],
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "Horizon Synthetic",
+      "HORIZON-RIA",
+      "Research and Innovation Action",
+      "SYN-CALL-2",
+      "Synthetic call two",
+      "T-B",
+      "Topic B synthetic",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      0,
+      0,
+      null,
+      null,
+      null,
+      "no",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "99600410"
+     ],
+     [
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "Horizon 2020 Synthetic",
+      "H2020-RIA",
+      "Research and Innovation Action",
+      "SYN-CALL-2",
+      "Synthetic call two",
+      "T-B",
+      "Topic B synthetic",
+      "2025-01-01",
+      "2024-12-01",
+      1500000.0,
+      2000000.0,
+      48,
+      4,
+      null,
+      null,
+      null,
+      "yes",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "76374092"
+     ],
+     [
+      "SYN-100006",
+      "ZETA",
+      "=HYPERLINK(\"http://example.invalid\")",
+      "Rejected",
+      "Evaluation",
+      "H2020",
+      null,
+      "H2020-CSA",
+      null,
+      "LEGACY-CALL",
+      null,
+      null,
+      "Only a topic title",
+      "2025-03-30",
+      "2025-03-29",
+      null,
+      null,
+      6,
+      3,
+      0.0,
+      0.0,
+      "COORDINATOR",
+      "no",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "97707566"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "projects_all_columns",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "source_number,acronym,title,status_code,phase,program_code,program_name,funding_scheme,funding_scheme_name,call_identifier,call_title,topic,topic_title,start_date,end_date,effective_closure_date,requested_ec_contribution,total_cost,duration,partner_rows,own_total_cost,own_requested_ec,own_role,in_latest_import,first_imported_at,source_changed_at,record_version,internal_id"
+    ],
+    [
+     "sort",
+     "acronym"
+    ],
+    [
+     "dir",
+     "asc"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "program_name",
+     "funding_scheme",
+     "funding_scheme_name",
+     "call_identifier",
+     "call_title",
+     "topic",
+     "topic_title",
+     "start_date",
+     "end_date",
+     "effective_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "duration",
+     "partner_rows",
+     "own_total_cost",
+     "own_requested_ec",
+     "own_role",
+     "in_latest_import",
+     "first_imported_at",
+     "source_changed_at",
+     "record_version",
+     "internal_id"
+    ],
+    "labels": [
+     "ALPHA",
+     "DELTA",
+     "DELTA-DUP",
+     "ETA",
+     "THETA"
+    ],
+    "ids": [
+     "98770c2c-c094-537c-b2e0-1b3e852ec2dd",
+     "05fd7662-8f77-54af-871b-86eefeb6c8d2",
+     "d83c57a9-32d4-5363-a602-462a61e04602",
+     "100c5585-5082-5a69-a144-554e650629cc",
+     "4feac418-b78e-5f2b-acd3-fb0b7e351ed7"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Ongoing",
+      "Grant Management",
+      "HORIZON",
+      "Horizon Synthetic",
+      "HORIZON-RIA",
+      "Research and Innovation Action",
+      "SYN-CALL-1",
+      "Synthetic call one",
+      "T-A",
+      "Topic A synthetic",
+      "2024-01-01",
+      "2026-12-31",
+      "2027-03-01",
+      800000.0,
+      1000000.0,
+      36,
+      2,
+      600000.0,
+      500000.0,
+      "COORDINATOR",
+      "yes",
+      "2026-03-01 09:00",
+      "2026-03-08 09:00",
+      1,
+      "36590950"
+     ],
+     [
+      "SYN-900002",
+      "DELTA",
+      "Synthetic Delta Project",
+      "Ongoing",
+      "Grant Management",
+      "HORIZON",
+      "Horizon Synthetic",
+      null,
+      null,
+      "SYN-CALL-0",
+      "Synthetic call zero",
+      "T-C",
+      "Topic C synthetic",
+      "2023-12-31",
+      null,
+      null,
+      0.0,
+      0.0,
+      0,
+      0,
+      null,
+      null,
+      null,
+      "yes",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "61492107"
+     ],
+     [
+      "SYN-900003",
+      "DELTA-DUP",
+      "Synthetic Delta Project (dup)",
+      "Ongoing",
+      "Grant Management",
+      "FP7",
+      "Seventh Framework",
+      null,
+      null,
+      "SYN-CALL-0",
+      "Synthetic call zero",
+      "T-C",
+      "Topic C synthetic",
+      "2025-03-30",
+      null,
+      null,
+      500.0,
+      900.5,
+      24,
+      1,
+      null,
+      null,
+      null,
+      "no",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "79545961"
+     ],
+     [
+      "SYN-900004",
+      "ETA",
+      "Synthetic Eta (DST day, late)",
+      "Closed",
+      "Archive",
+      "FP7",
+      "Seventh Framework",
+      null,
+      null,
+      "SYN-CALL-0",
+      "Synthetic call zero",
+      "T-C",
+      "Topic C synthetic",
+      "2025-03-30",
+      null,
+      null,
+      null,
+      null,
+      null,
+      0,
+      null,
+      null,
+      null,
+      "no",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "75647267"
+     ],
+     [
+      "SYN-900005",
+      "THETA",
+      "Synthetic Theta (next day)",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "2025-03-31",
+      null,
+      null,
+      10.0,
+      20.0,
+      3,
+      0,
+      null,
+      null,
+      null,
+      "no",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "25948286"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "multi_status_submitted",
+   "entity": "proposals",
+   "params": [
+    [
+     "status_code",
+     "Submitted"
+    ]
+   ],
+   "facets": true,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ALPHA",
+     "GAMMA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "74a98380-017b-5117-845f-f2822851aac3"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ],
+     [
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "H2020-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      1500000.0,
+      2000000.0,
+      null,
+      "yes"
+     ]
+    ],
+    "facets": {
+     "status_code": [
+      {
+       "value": "Submitted",
+       "count": 2
+      },
+      {
+       "value": "Draft",
+       "count": 1
+      },
+      {
+       "value": "Rejected",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "phase": [
+      {
+       "value": "Evaluation",
+       "count": 2
+      }
+     ],
+     "program_code": [
+      {
+       "value": "H2020",
+       "count": 1
+      },
+      {
+       "value": "HORIZON",
+       "count": 1
+      }
+     ],
+     "funding_scheme": [
+      {
+       "value": "H2020-RIA",
+       "count": 1
+      },
+      {
+       "value": "HORIZON-RIA",
+       "count": 1
+      }
+     ],
+     "own_role": [
+      {
+       "value": "COORDINATOR",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "in_latest_import": [
+      {
+       "value": "yes",
+       "count": 2
+      }
+     ],
+     "field:priority": [
+      {
+       "value": "high",
+       "count": 2
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "multi_blank_status",
+   "entity": "proposals",
+   "params": [
+    [
+     "status_code",
+     "(blank)"
+    ]
+   ],
+   "facets": true,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "EPSILON"
+    ],
+    "ids": [
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      null,
+      "no"
+     ]
+    ],
+    "facets": {
+     "status_code": [
+      {
+       "value": "Submitted",
+       "count": 2
+      },
+      {
+       "value": "Draft",
+       "count": 1
+      },
+      {
+       "value": "Rejected",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "phase": [
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "program_code": [
+      {
+       "value": "HORIZON",
+       "count": 1
+      }
+     ],
+     "funding_scheme": [
+      {
+       "value": "HORIZON-RIA",
+       "count": 1
+      }
+     ],
+     "own_role": [
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "in_latest_import": [
+      {
+       "value": "no",
+       "count": 1
+      }
+     ],
+     "field:priority": [
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "multi_status_or_blank",
+   "entity": "proposals",
+   "params": [
+    [
+     "status_code",
+     "Submitted"
+    ],
+    [
+     "status_code",
+     "(blank)"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 3,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ALPHA",
+     "GAMMA",
+     "EPSILON"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ],
+     [
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "H2020-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      1500000.0,
+      2000000.0,
+      null,
+      "yes"
+     ],
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      null,
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "projects_blank_status",
+   "entity": "projects",
+   "params": [
+    [
+     "status_code",
+     "(blank)"
+    ]
+   ],
+   "facets": true,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "start_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "partner_rows",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "THETA"
+    ],
+    "ids": [
+     "4feac418-b78e-5f2b-acd3-fb0b7e351ed7"
+    ],
+    "rows": [
+     [
+      "SYN-900005",
+      "THETA",
+      "Synthetic Theta (next day)",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "2025-03-31",
+      10.0,
+      20.0,
+      0,
+      null,
+      "no"
+     ]
+    ],
+    "facets": {
+     "status_code": [
+      {
+       "value": "Ongoing",
+       "count": 3
+      },
+      {
+       "value": "Closed",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "phase": [
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "program_code": [
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "funding_scheme": [
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "own_role": [
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "in_latest_import": [
+      {
+       "value": "no",
+       "count": 1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "programme_horizon",
+   "entity": "proposals",
+   "params": [
+    [
+     "program_code",
+     "HORIZON"
+    ]
+   ],
+   "facets": true,
+   "expect": {
+    "total": 3,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "BETA",
+     "ALPHA",
+     "EPSILON"
+    ],
+    "ids": [
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      null,
+      "BETA",
+      "Synthetic Beta Draft",
+      "Draft",
+      "Preparation",
+      "HORIZON",
+      "HORIZON-CSA",
+      "SYN-CALL-1",
+      "T-A",
+      null,
+      "2026-06-30",
+      75000.5,
+      75000.5,
+      "BENEFICIARY",
+      "yes"
+     ],
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ],
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      null,
+      "no"
+     ]
+    ],
+    "facets": {
+     "status_code": [
+      {
+       "value": "Draft",
+       "count": 1
+      },
+      {
+       "value": "Submitted",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "phase": [
+      {
+       "value": "Evaluation",
+       "count": 1
+      },
+      {
+       "value": "Preparation",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "program_code": [
+      {
+       "value": "HORIZON",
+       "count": 3
+      },
+      {
+       "value": "H2020",
+       "count": 2
+      }
+     ],
+     "funding_scheme": [
+      {
+       "value": "HORIZON-RIA",
+       "count": 2
+      },
+      {
+       "value": "HORIZON-CSA",
+       "count": 1
+      }
+     ],
+     "own_role": [
+      {
+       "value": "BENEFICIARY",
+       "count": 1
+      },
+      {
+       "value": "COORDINATOR",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "in_latest_import": [
+      {
+       "value": "yes",
+       "count": 2
+      },
+      {
+       "value": "no",
+       "count": 1
+      }
+     ],
+     "field:priority": [
+      {
+       "value": "high",
+       "count": 1
+      },
+      {
+       "value": "medium",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "programme_legacy_plain_text",
+   "entity": "proposals",
+   "params": [
+    [
+     "program_code",
+     "H2020"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ZETA",
+     "GAMMA"
+    ],
+    "ids": [
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924",
+     "74a98380-017b-5117-845f-f2822851aac3"
+    ],
+    "rows": [
+     [
+      "SYN-100006",
+      "ZETA",
+      "=HYPERLINK(\"http://example.invalid\")",
+      "Rejected",
+      "Evaluation",
+      "H2020",
+      "H2020-CSA",
+      "LEGACY-CALL",
+      null,
+      "2025-03-30",
+      "2025-03-29",
+      null,
+      null,
+      "COORDINATOR",
+      "no"
+     ],
+     [
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "H2020-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      1500000.0,
+      2000000.0,
+      null,
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "programme_name_contains",
+   "entity": "proposals",
+   "params": [
+    [
+     "program_name_contains",
+     "horizon 2020"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "GAMMA"
+    ],
+    "ids": [
+     "74a98380-017b-5117-845f-f2822851aac3"
+    ],
+    "rows": [
+     [
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "H2020-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      1500000.0,
+      2000000.0,
+      null,
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "funding_scheme_name_contains",
+   "entity": "proposals",
+   "params": [
+    [
+     "funding_scheme_name_contains",
+     "action"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 4,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "BETA",
+     "ALPHA",
+     "GAMMA",
+     "EPSILON"
+    ],
+    "ids": [
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      null,
+      "BETA",
+      "Synthetic Beta Draft",
+      "Draft",
+      "Preparation",
+      "HORIZON",
+      "HORIZON-CSA",
+      "SYN-CALL-1",
+      "T-A",
+      null,
+      "2026-06-30",
+      75000.5,
+      75000.5,
+      "BENEFICIARY",
+      "yes"
+     ],
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ],
+     [
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "H2020-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      1500000.0,
+      2000000.0,
+      null,
+      "yes"
+     ],
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      null,
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "call_code_contains",
+   "entity": "proposals",
+   "params": [
+    [
+     "call_identifier_contains",
+     "call-1"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "BETA",
+     "ALPHA"
+    ],
+    "ids": [
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "86cf770c-9695-567f-8800-7fe06f9d4d42"
+    ],
+    "rows": [
+     [
+      null,
+      "BETA",
+      "Synthetic Beta Draft",
+      "Draft",
+      "Preparation",
+      "HORIZON",
+      "HORIZON-CSA",
+      "SYN-CALL-1",
+      "T-A",
+      null,
+      "2026-06-30",
+      75000.5,
+      75000.5,
+      "BENEFICIARY",
+      "yes"
+     ],
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "call_title_contains",
+   "entity": "proposals",
+   "params": [
+    [
+     "call_title_contains",
+     "call two"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "GAMMA",
+     "EPSILON"
+    ],
+    "ids": [
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "H2020-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      1500000.0,
+      2000000.0,
+      null,
+      "yes"
+     ],
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      null,
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "call_code_legacy_text",
+   "entity": "proposals",
+   "params": [
+    [
+     "call_identifier_contains",
+     "legacy"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ZETA"
+    ],
+    "ids": [
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924"
+    ],
+    "rows": [
+     [
+      "SYN-100006",
+      "ZETA",
+      "=HYPERLINK(\"http://example.invalid\")",
+      "Rejected",
+      "Evaluation",
+      "H2020",
+      "H2020-CSA",
+      "LEGACY-CALL",
+      null,
+      "2025-03-30",
+      "2025-03-29",
+      null,
+      null,
+      "COORDINATOR",
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "call_code_never_matches_json_keys",
+   "entity": "proposals",
+   "params": [
+    [
+     "call_identifier_contains",
+     "classId"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 0,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [],
+    "ids": [],
+    "rows": []
+   }
+  },
+  {
+   "name": "call_code_never_matches_title_words",
+   "entity": "proposals",
+   "params": [
+    [
+     "call_identifier_contains",
+     "synthetic call"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 0,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [],
+    "ids": [],
+    "rows": []
+   }
+  },
+  {
+   "name": "topic_title_only",
+   "entity": "proposals",
+   "params": [
+    [
+     "topic_title_contains",
+     "only a topic"
+    ],
+    [
+     "columns",
+     "acronym,topic,topic_title"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "acronym",
+     "topic",
+     "topic_title"
+    ],
+    "labels": [
+     "ZETA"
+    ],
+    "ids": [
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924"
+    ],
+    "rows": [
+     [
+      "ZETA",
+      null,
+      "Only a topic title"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "submission_local_day_min",
+   "entity": "proposals",
+   "params": [
+    [
+     "submission_date_min",
+     "2025-01-01"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 4,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ALPHA",
+     "ZETA",
+     "GAMMA",
+     "EPSILON"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924",
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ],
+     [
+      "SYN-100006",
+      "ZETA",
+      "=HYPERLINK(\"http://example.invalid\")",
+      "Rejected",
+      "Evaluation",
+      "H2020",
+      "H2020-CSA",
+      "LEGACY-CALL",
+      null,
+      "2025-03-30",
+      "2025-03-29",
+      null,
+      null,
+      "COORDINATOR",
+      "no"
+     ],
+     [
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "H2020-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      1500000.0,
+      2000000.0,
+      null,
+      "yes"
+     ],
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      null,
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "submission_local_day_window",
+   "entity": "proposals",
+   "params": [
+    [
+     "submission_date_min",
+     "2025-01-01"
+    ],
+    [
+     "submission_date_max",
+     "2025-01-01"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "GAMMA",
+     "EPSILON"
+    ],
+    "ids": [
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "H2020-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      1500000.0,
+      2000000.0,
+      null,
+      "yes"
+     ],
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      null,
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "submission_local_day_max_before",
+   "entity": "proposals",
+   "params": [
+    [
+     "submission_date_max",
+     "2024-12-31"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 0,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [],
+    "ids": [],
+    "rows": []
+   }
+  },
+  {
+   "name": "submission_dst_day_start",
+   "entity": "proposals",
+   "params": [
+    [
+     "submission_date_min",
+     "2025-03-30"
+    ],
+    [
+     "submission_date_max",
+     "2025-03-30"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ZETA"
+    ],
+    "ids": [
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924"
+    ],
+    "rows": [
+     [
+      "SYN-100006",
+      "ZETA",
+      "=HYPERLINK(\"http://example.invalid\")",
+      "Rejected",
+      "Evaluation",
+      "H2020",
+      "H2020-CSA",
+      "LEGACY-CALL",
+      null,
+      "2025-03-30",
+      "2025-03-29",
+      null,
+      null,
+      "COORDINATOR",
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "projects_start_dst_day",
+   "entity": "projects",
+   "params": [
+    [
+     "start_date_min",
+     "2025-03-30"
+    ],
+    [
+     "start_date_max",
+     "2025-03-30"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "start_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "partner_rows",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ETA",
+     "DELTA-DUP"
+    ],
+    "ids": [
+     "100c5585-5082-5a69-a144-554e650629cc",
+     "d83c57a9-32d4-5363-a602-462a61e04602"
+    ],
+    "rows": [
+     [
+      "SYN-900004",
+      "ETA",
+      "Synthetic Eta (DST day, late)",
+      "Closed",
+      "Archive",
+      "FP7",
+      null,
+      "SYN-CALL-0",
+      "T-C",
+      "2025-03-30",
+      null,
+      null,
+      0,
+      null,
+      "no"
+     ],
+     [
+      "SYN-900003",
+      "DELTA-DUP",
+      "Synthetic Delta Project (dup)",
+      "Ongoing",
+      "Grant Management",
+      "FP7",
+      null,
+      "SYN-CALL-0",
+      "T-C",
+      "2025-03-30",
+      500.0,
+      900.5,
+      1,
+      null,
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "projects_start_after_dst_day",
+   "entity": "projects",
+   "params": [
+    [
+     "start_date_min",
+     "2025-03-31"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "start_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "partner_rows",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "THETA"
+    ],
+    "ids": [
+     "4feac418-b78e-5f2b-acd3-fb0b7e351ed7"
+    ],
+    "rows": [
+     [
+      "SYN-900005",
+      "THETA",
+      "Synthetic Theta (next day)",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "2025-03-31",
+      10.0,
+      20.0,
+      0,
+      null,
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "projects_start_local_midnight",
+   "entity": "projects",
+   "params": [
+    [
+     "start_date_min",
+     "2024-01-01"
+    ],
+    [
+     "start_date_max",
+     "2024-01-01"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "start_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "partner_rows",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ALPHA"
+    ],
+    "ids": [
+     "98770c2c-c094-537c-b2e0-1b3e852ec2dd"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Ongoing",
+      "Grant Management",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2024-01-01",
+      800000.0,
+      1000000.0,
+      2,
+      "COORDINATOR",
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "projects_start_before_local_midnight",
+   "entity": "projects",
+   "params": [
+    [
+     "start_date_max",
+     "2023-12-31"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "start_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "partner_rows",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "DELTA"
+    ],
+    "ids": [
+     "05fd7662-8f77-54af-871b-86eefeb6c8d2"
+    ],
+    "rows": [
+     [
+      "SYN-900002",
+      "DELTA",
+      "Synthetic Delta Project",
+      "Ongoing",
+      "Grant Management",
+      "HORIZON",
+      null,
+      "SYN-CALL-0",
+      "T-C",
+      "2023-12-31",
+      0.0,
+      0.0,
+      0,
+      null,
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "changed_at_min_inclusive",
+   "entity": "proposals",
+   "params": [
+    [
+     "source_changed_at_min",
+     "2026-03-08"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ALPHA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "changed_at_max_inclusive",
+   "entity": "proposals",
+   "params": [
+    [
+     "source_changed_at_max",
+     "2026-03-08"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ALPHA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "changed_at_max_before",
+   "entity": "proposals",
+   "params": [
+    [
+     "source_changed_at_max",
+     "2026-03-07"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 0,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [],
+    "ids": [],
+    "rows": []
+   }
+  },
+  {
+   "name": "money_min_numeric_not_text",
+   "entity": "proposals",
+   "params": [
+    [
+     "total_cost_min",
+     "100000"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ALPHA",
+     "GAMMA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "74a98380-017b-5117-845f-f2822851aac3"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ],
+     [
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "H2020-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      1500000.0,
+      2000000.0,
+      null,
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "money_max_excludes_null",
+   "entity": "proposals",
+   "params": [
+    [
+     "total_cost_max",
+     "80000"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "BETA",
+     "EPSILON"
+    ],
+    "ids": [
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      null,
+      "BETA",
+      "Synthetic Beta Draft",
+      "Draft",
+      "Preparation",
+      "HORIZON",
+      "HORIZON-CSA",
+      "SYN-CALL-1",
+      "T-A",
+      null,
+      "2026-06-30",
+      75000.5,
+      75000.5,
+      "BENEFICIARY",
+      "yes"
+     ],
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      null,
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "money_zero_is_a_value",
+   "entity": "proposals",
+   "params": [
+    [
+     "total_cost_max",
+     "0"
+    ],
+    [
+     "columns",
+     "acronym,total_cost"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "acronym",
+     "total_cost"
+    ],
+    "labels": [
+     "EPSILON"
+    ],
+    "ids": [
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      "EPSILON",
+      0.0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "projects_money_zero_text",
+   "entity": "projects",
+   "params": [
+    [
+     "total_cost_max",
+     "0"
+    ],
+    [
+     "columns",
+     "acronym,total_cost"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "acronym",
+     "total_cost"
+    ],
+    "labels": [
+     "DELTA"
+    ],
+    "ids": [
+     "05fd7662-8f77-54af-871b-86eefeb6c8d2"
+    ],
+    "rows": [
+     [
+      "DELTA",
+      0.0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "money_decimal_bound",
+   "entity": "proposals",
+   "params": [
+    [
+     "requested_ec_contribution_min",
+     "75000.5"
+    ],
+    [
+     "requested_ec_contribution_max",
+     "75000.5"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "BETA"
+    ],
+    "ids": [
+     "70da863d-21bd-5ac7-9a81-053e533a16c1"
+    ],
+    "rows": [
+     [
+      null,
+      "BETA",
+      "Synthetic Beta Draft",
+      "Draft",
+      "Preparation",
+      "HORIZON",
+      "HORIZON-CSA",
+      "SYN-CALL-1",
+      "T-A",
+      null,
+      "2026-06-30",
+      75000.5,
+      75000.5,
+      "BENEFICIARY",
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "int_range_min",
+   "entity": "proposals",
+   "params": [
+    [
+     "duration_min",
+     "36"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ALPHA",
+     "GAMMA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "74a98380-017b-5117-845f-f2822851aac3"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ],
+     [
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "H2020-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      1500000.0,
+      2000000.0,
+      null,
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "int_range_zero",
+   "entity": "proposals",
+   "params": [
+    [
+     "duration_max",
+     "0"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "EPSILON"
+    ],
+    "ids": [
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      null,
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "partner_rows_min",
+   "entity": "projects",
+   "params": [
+    [
+     "partner_rows_min",
+     "2"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "start_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "partner_rows",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ALPHA"
+    ],
+    "ids": [
+     "98770c2c-c094-537c-b2e0-1b3e852ec2dd"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Ongoing",
+      "Grant Management",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2024-01-01",
+      800000.0,
+      1000000.0,
+      2,
+      "COORDINATOR",
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "partner_rows_zero",
+   "entity": "projects",
+   "params": [
+    [
+     "partner_rows_max",
+     "0"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 3,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "start_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "partner_rows",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "THETA",
+     "ETA",
+     "DELTA"
+    ],
+    "ids": [
+     "4feac418-b78e-5f2b-acd3-fb0b7e351ed7",
+     "100c5585-5082-5a69-a144-554e650629cc",
+     "05fd7662-8f77-54af-871b-86eefeb6c8d2"
+    ],
+    "rows": [
+     [
+      "SYN-900005",
+      "THETA",
+      "Synthetic Theta (next day)",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "2025-03-31",
+      10.0,
+      20.0,
+      0,
+      null,
+      "no"
+     ],
+     [
+      "SYN-900004",
+      "ETA",
+      "Synthetic Eta (DST day, late)",
+      "Closed",
+      "Archive",
+      "FP7",
+      null,
+      "SYN-CALL-0",
+      "T-C",
+      "2025-03-30",
+      null,
+      null,
+      0,
+      null,
+      "no"
+     ],
+     [
+      "SYN-900002",
+      "DELTA",
+      "Synthetic Delta Project",
+      "Ongoing",
+      "Grant Management",
+      "HORIZON",
+      null,
+      "SYN-CALL-0",
+      "T-C",
+      "2023-12-31",
+      0.0,
+      0.0,
+      0,
+      null,
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "search_acronym",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "alpha"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ALPHA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "search_trimmed",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "  alpha  "
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ALPHA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "search_number_leading_zeros",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "00123"
+    ],
+    [
+     "columns",
+     "source_number,acronym"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym"
+    ],
+    "labels": [
+     "EPSILON"
+    ],
+    "ids": [
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      "00123",
+      "EPSILON"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "search_projects_summary",
+   "entity": "projects",
+   "params": [
+    [
+     "q",
+     "glaciers"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "start_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "partner_rows",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ALPHA"
+    ],
+    "ids": [
+     "98770c2c-c094-537c-b2e0-1b3e852ec2dd"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Ongoing",
+      "Grant Management",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2024-01-01",
+      800000.0,
+      1000000.0,
+      2,
+      "COORDINATOR",
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "search_partner_name",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "inst b"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ALPHA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "search_partner_key_exact",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "SYN-PIC-3"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "GAMMA"
+    ],
+    "ids": [
+     "74a98380-017b-5117-845f-f2822851aac3"
+    ],
+    "rows": [
+     [
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "H2020-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      1500000.0,
+      2000000.0,
+      null,
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "search_partner_key_partial_is_not_a_match",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "syn-pic"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 0,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [],
+    "ids": [],
+    "rows": []
+   }
+  },
+  {
+   "name": "search_percent_is_literal",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "%"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 0,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [],
+    "ids": [],
+    "rows": []
+   }
+  },
+  {
+   "name": "search_underscore_is_literal",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "_"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 0,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [],
+    "ids": [],
+    "rows": []
+   }
+  },
+  {
+   "name": "search_sql_injection_inert",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "'; DROP TABLE proposals; --"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 0,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [],
+    "ids": [],
+    "rows": []
+   }
+  },
+  {
+   "name": "search_classification_text",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "only a topic"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ZETA"
+    ],
+    "ids": [
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924"
+    ],
+    "rows": [
+     [
+      "SYN-100006",
+      "ZETA",
+      "=HYPERLINK(\"http://example.invalid\")",
+      "Rejected",
+      "Evaluation",
+      "H2020",
+      "H2020-CSA",
+      "LEGACY-CALL",
+      null,
+      "2025-03-30",
+      "2025-03-29",
+      null,
+      null,
+      "COORDINATOR",
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "search_user_field_pi",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "mustermann"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ALPHA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "search_user_field_notes",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "kick-off"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ALPHA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "search_user_field_value_with_comma",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "gamma, paul"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "GAMMA"
+    ],
+    "ids": [
+     "74a98380-017b-5117-845f-f2822851aac3"
+    ],
+    "rows": [
+     [
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "H2020-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      1500000.0,
+      2000000.0,
+      null,
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "search_archived_field_is_not_searched",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "archived-secret"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 0,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [],
+    "ids": [],
+    "rows": []
+   }
+  },
+  {
+   "name": "search_non_ascii_lowercase",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "zürich"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "EPSILON"
+    ],
+    "ids": [
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      null,
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "search_hidden_merged_record",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "renamed"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 0,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [],
+    "ids": [],
+    "rows": []
+   }
+  },
+  {
+   "name": "search_other_organisation",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "leak"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 0,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [],
+    "ids": [],
+    "rows": []
+   }
+  },
+  {
+   "name": "own_role_coordinator",
+   "entity": "proposals",
+   "params": [
+    [
+     "own_role",
+     "COORDINATOR"
+    ]
+   ],
+   "facets": true,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ALPHA",
+     "ZETA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ],
+     [
+      "SYN-100006",
+      "ZETA",
+      "=HYPERLINK(\"http://example.invalid\")",
+      "Rejected",
+      "Evaluation",
+      "H2020",
+      "H2020-CSA",
+      "LEGACY-CALL",
+      null,
+      "2025-03-30",
+      "2025-03-29",
+      null,
+      null,
+      "COORDINATOR",
+      "no"
+     ]
+    ],
+    "facets": {
+     "status_code": [
+      {
+       "value": "Rejected",
+       "count": 1
+      },
+      {
+       "value": "Submitted",
+       "count": 1
+      }
+     ],
+     "phase": [
+      {
+       "value": "Evaluation",
+       "count": 2
+      }
+     ],
+     "program_code": [
+      {
+       "value": "H2020",
+       "count": 1
+      },
+      {
+       "value": "HORIZON",
+       "count": 1
+      }
+     ],
+     "funding_scheme": [
+      {
+       "value": "H2020-CSA",
+       "count": 1
+      },
+      {
+       "value": "HORIZON-RIA",
+       "count": 1
+      }
+     ],
+     "own_role": [
+      {
+       "value": "COORDINATOR",
+       "count": 2
+      },
+      {
+       "value": "BENEFICIARY",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 2
+      }
+     ],
+     "in_latest_import": [
+      {
+       "value": "no",
+       "count": 1
+      },
+      {
+       "value": "yes",
+       "count": 1
+      }
+     ],
+     "field:priority": [
+      {
+       "value": "high",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "own_role_blank",
+   "entity": "proposals",
+   "params": [
+    [
+     "own_role",
+     "(blank)"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "GAMMA",
+     "EPSILON"
+    ],
+    "ids": [
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "H2020-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      1500000.0,
+      2000000.0,
+      null,
+      "yes"
+     ],
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      null,
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "projects_own_role",
+   "entity": "projects",
+   "params": [
+    [
+     "own_role",
+     "COORDINATOR"
+    ]
+   ],
+   "facets": true,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "start_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "partner_rows",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ALPHA"
+    ],
+    "ids": [
+     "98770c2c-c094-537c-b2e0-1b3e852ec2dd"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Ongoing",
+      "Grant Management",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2024-01-01",
+      800000.0,
+      1000000.0,
+      2,
+      "COORDINATOR",
+      "yes"
+     ]
+    ],
+    "facets": {
+     "status_code": [
+      {
+       "value": "Ongoing",
+       "count": 1
+      }
+     ],
+     "phase": [
+      {
+       "value": "Grant Management",
+       "count": 1
+      }
+     ],
+     "program_code": [
+      {
+       "value": "HORIZON",
+       "count": 1
+      }
+     ],
+     "funding_scheme": [
+      {
+       "value": "HORIZON-RIA",
+       "count": 1
+      }
+     ],
+     "own_role": [
+      {
+       "value": "COORDINATOR",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 4
+      }
+     ],
+     "in_latest_import": [
+      {
+       "value": "yes",
+       "count": 1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "own_cost_min",
+   "entity": "proposals",
+   "params": [
+    [
+     "own_total_cost_min",
+     "50"
+    ],
+    [
+     "columns",
+     "acronym,own_total_cost,own_role,own_requested_ec"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "acronym",
+     "own_total_cost",
+     "own_role",
+     "own_requested_ec"
+    ],
+    "labels": [
+     "ALPHA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42"
+    ],
+    "rows": [
+     [
+      "ALPHA",
+      100000.0,
+      "COORDINATOR",
+      80000.0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "own_ec_max_zero_included",
+   "entity": "proposals",
+   "params": [
+    [
+     "own_requested_ec_max",
+     "5"
+    ],
+    [
+     "columns",
+     "acronym,own_requested_ec"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "acronym",
+     "own_requested_ec"
+    ],
+    "labels": [
+     "BETA",
+     "ZETA"
+    ],
+    "ids": [
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924"
+    ],
+    "rows": [
+     [
+      "BETA",
+      5.0
+     ],
+     [
+      "ZETA",
+      0.0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "latest_import_yes",
+   "entity": "proposals",
+   "params": [
+    [
+     "in_latest_import",
+     "yes"
+    ]
+   ],
+   "facets": true,
+   "expect": {
+    "total": 3,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "BETA",
+     "ALPHA",
+     "GAMMA"
+    ],
+    "ids": [
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "74a98380-017b-5117-845f-f2822851aac3"
+    ],
+    "rows": [
+     [
+      null,
+      "BETA",
+      "Synthetic Beta Draft",
+      "Draft",
+      "Preparation",
+      "HORIZON",
+      "HORIZON-CSA",
+      "SYN-CALL-1",
+      "T-A",
+      null,
+      "2026-06-30",
+      75000.5,
+      75000.5,
+      "BENEFICIARY",
+      "yes"
+     ],
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ],
+     [
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "H2020-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      1500000.0,
+      2000000.0,
+      null,
+      "yes"
+     ]
+    ],
+    "facets": {
+     "status_code": [
+      {
+       "value": "Submitted",
+       "count": 2
+      },
+      {
+       "value": "Draft",
+       "count": 1
+      }
+     ],
+     "phase": [
+      {
+       "value": "Evaluation",
+       "count": 2
+      },
+      {
+       "value": "Preparation",
+       "count": 1
+      }
+     ],
+     "program_code": [
+      {
+       "value": "HORIZON",
+       "count": 2
+      },
+      {
+       "value": "H2020",
+       "count": 1
+      }
+     ],
+     "funding_scheme": [
+      {
+       "value": "H2020-RIA",
+       "count": 1
+      },
+      {
+       "value": "HORIZON-CSA",
+       "count": 1
+      },
+      {
+       "value": "HORIZON-RIA",
+       "count": 1
+      }
+     ],
+     "own_role": [
+      {
+       "value": "BENEFICIARY",
+       "count": 1
+      },
+      {
+       "value": "COORDINATOR",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "in_latest_import": [
+      {
+       "value": "yes",
+       "count": 3
+      },
+      {
+       "value": "no",
+       "count": 2
+      }
+     ],
+     "field:priority": [
+      {
+       "value": "high",
+       "count": 2
+      },
+      {
+       "value": "medium",
+       "count": 1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "projects_latest_import_no",
+   "entity": "projects",
+   "params": [
+    [
+     "in_latest_import",
+     "no"
+    ]
+   ],
+   "facets": true,
+   "expect": {
+    "total": 3,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "start_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "partner_rows",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "THETA",
+     "ETA",
+     "DELTA-DUP"
+    ],
+    "ids": [
+     "4feac418-b78e-5f2b-acd3-fb0b7e351ed7",
+     "100c5585-5082-5a69-a144-554e650629cc",
+     "d83c57a9-32d4-5363-a602-462a61e04602"
+    ],
+    "rows": [
+     [
+      "SYN-900005",
+      "THETA",
+      "Synthetic Theta (next day)",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "2025-03-31",
+      10.0,
+      20.0,
+      0,
+      null,
+      "no"
+     ],
+     [
+      "SYN-900004",
+      "ETA",
+      "Synthetic Eta (DST day, late)",
+      "Closed",
+      "Archive",
+      "FP7",
+      null,
+      "SYN-CALL-0",
+      "T-C",
+      "2025-03-30",
+      null,
+      null,
+      0,
+      null,
+      "no"
+     ],
+     [
+      "SYN-900003",
+      "DELTA-DUP",
+      "Synthetic Delta Project (dup)",
+      "Ongoing",
+      "Grant Management",
+      "FP7",
+      null,
+      "SYN-CALL-0",
+      "T-C",
+      "2025-03-30",
+      500.0,
+      900.5,
+      1,
+      null,
+      "no"
+     ]
+    ],
+    "facets": {
+     "status_code": [
+      {
+       "value": "Closed",
+       "count": 1
+      },
+      {
+       "value": "Ongoing",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "phase": [
+      {
+       "value": "Archive",
+       "count": 1
+      },
+      {
+       "value": "Grant Management",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "program_code": [
+      {
+       "value": "FP7",
+       "count": 2
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "funding_scheme": [
+      {
+       "value": "(blank)",
+       "count": 3
+      }
+     ],
+     "own_role": [
+      {
+       "value": "(blank)",
+       "count": 3
+      }
+     ],
+     "in_latest_import": [
+      {
+       "value": "no",
+       "count": 3
+      },
+      {
+       "value": "yes",
+       "count": 2
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "sort_submission_desc_nulls_last",
+   "entity": "proposals",
+   "params": [
+    [
+     "sort",
+     "submission_date"
+    ],
+    [
+     "dir",
+     "desc"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ALPHA",
+     "ZETA",
+     "EPSILON",
+     "GAMMA",
+     "BETA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924",
+     "d06354c9-b078-5ce1-8167-52cc859373f4",
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "70da863d-21bd-5ac7-9a81-053e533a16c1"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ],
+     [
+      "SYN-100006",
+      "ZETA",
+      "=HYPERLINK(\"http://example.invalid\")",
+      "Rejected",
+      "Evaluation",
+      "H2020",
+      "H2020-CSA",
+      "LEGACY-CALL",
+      null,
+      "2025-03-30",
+      "2025-03-29",
+      null,
+      null,
+      "COORDINATOR",
+      "no"
+     ],
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      null,
+      "no"
+     ],
+     [
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "H2020-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      1500000.0,
+      2000000.0,
+      null,
+      "yes"
+     ],
+     [
+      null,
+      "BETA",
+      "Synthetic Beta Draft",
+      "Draft",
+      "Preparation",
+      "HORIZON",
+      "HORIZON-CSA",
+      "SYN-CALL-1",
+      "T-A",
+      null,
+      "2026-06-30",
+      75000.5,
+      75000.5,
+      "BENEFICIARY",
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "sort_submission_asc_nulls_last",
+   "entity": "proposals",
+   "params": [
+    [
+     "sort",
+     "submission_date"
+    ],
+    [
+     "dir",
+     "asc"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "GAMMA",
+     "EPSILON",
+     "ZETA",
+     "ALPHA",
+     "BETA"
+    ],
+    "ids": [
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "d06354c9-b078-5ce1-8167-52cc859373f4",
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924",
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "70da863d-21bd-5ac7-9a81-053e533a16c1"
+    ],
+    "rows": [
+     [
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "H2020-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      1500000.0,
+      2000000.0,
+      null,
+      "yes"
+     ],
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      null,
+      "no"
+     ],
+     [
+      "SYN-100006",
+      "ZETA",
+      "=HYPERLINK(\"http://example.invalid\")",
+      "Rejected",
+      "Evaluation",
+      "H2020",
+      "H2020-CSA",
+      "LEGACY-CALL",
+      null,
+      "2025-03-30",
+      "2025-03-29",
+      null,
+      null,
+      "COORDINATOR",
+      "no"
+     ],
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ],
+     [
+      null,
+      "BETA",
+      "Synthetic Beta Draft",
+      "Draft",
+      "Preparation",
+      "HORIZON",
+      "HORIZON-CSA",
+      "SYN-CALL-1",
+      "T-A",
+      null,
+      "2026-06-30",
+      75000.5,
+      75000.5,
+      "BENEFICIARY",
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "sort_title_case_insensitive",
+   "entity": "proposals",
+   "params": [
+    [
+     "sort",
+     "title"
+    ],
+    [
+     "dir",
+     "asc"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ZETA",
+     "ALPHA",
+     "BETA",
+     "GAMMA",
+     "EPSILON"
+    ],
+    "ids": [
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924",
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      "SYN-100006",
+      "ZETA",
+      "=HYPERLINK(\"http://example.invalid\")",
+      "Rejected",
+      "Evaluation",
+      "H2020",
+      "H2020-CSA",
+      "LEGACY-CALL",
+      null,
+      "2025-03-30",
+      "2025-03-29",
+      null,
+      null,
+      "COORDINATOR",
+      "no"
+     ],
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ],
+     [
+      null,
+      "BETA",
+      "Synthetic Beta Draft",
+      "Draft",
+      "Preparation",
+      "HORIZON",
+      "HORIZON-CSA",
+      "SYN-CALL-1",
+      "T-A",
+      null,
+      "2026-06-30",
+      75000.5,
+      75000.5,
+      "BENEFICIARY",
+      "yes"
+     ],
+     [
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "H2020-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      1500000.0,
+      2000000.0,
+      null,
+      "yes"
+     ],
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      null,
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "sort_total_cost_desc",
+   "entity": "proposals",
+   "params": [
+    [
+     "sort",
+     "total_cost"
+    ],
+    [
+     "dir",
+     "desc"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "GAMMA",
+     "ALPHA",
+     "BETA",
+     "EPSILON",
+     "ZETA"
+    ],
+    "ids": [
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "d06354c9-b078-5ce1-8167-52cc859373f4",
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924"
+    ],
+    "rows": [
+     [
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "H2020-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      1500000.0,
+      2000000.0,
+      null,
+      "yes"
+     ],
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ],
+     [
+      null,
+      "BETA",
+      "Synthetic Beta Draft",
+      "Draft",
+      "Preparation",
+      "HORIZON",
+      "HORIZON-CSA",
+      "SYN-CALL-1",
+      "T-A",
+      null,
+      "2026-06-30",
+      75000.5,
+      75000.5,
+      "BENEFICIARY",
+      "yes"
+     ],
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      null,
+      "no"
+     ],
+     [
+      "SYN-100006",
+      "ZETA",
+      "=HYPERLINK(\"http://example.invalid\")",
+      "Rejected",
+      "Evaluation",
+      "H2020",
+      "H2020-CSA",
+      "LEGACY-CALL",
+      null,
+      "2025-03-30",
+      "2025-03-29",
+      null,
+      null,
+      "COORDINATOR",
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "sort_status_blank_last",
+   "entity": "proposals",
+   "params": [
+    [
+     "sort",
+     "status_code"
+    ],
+    [
+     "dir",
+     "asc"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "BETA",
+     "ZETA",
+     "ALPHA",
+     "GAMMA",
+     "EPSILON"
+    ],
+    "ids": [
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924",
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      null,
+      "BETA",
+      "Synthetic Beta Draft",
+      "Draft",
+      "Preparation",
+      "HORIZON",
+      "HORIZON-CSA",
+      "SYN-CALL-1",
+      "T-A",
+      null,
+      "2026-06-30",
+      75000.5,
+      75000.5,
+      "BENEFICIARY",
+      "yes"
+     ],
+     [
+      "SYN-100006",
+      "ZETA",
+      "=HYPERLINK(\"http://example.invalid\")",
+      "Rejected",
+      "Evaluation",
+      "H2020",
+      "H2020-CSA",
+      "LEGACY-CALL",
+      null,
+      "2025-03-30",
+      "2025-03-29",
+      null,
+      null,
+      "COORDINATOR",
+      "no"
+     ],
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ],
+     [
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "H2020-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      1500000.0,
+      2000000.0,
+      null,
+      "yes"
+     ],
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      null,
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "sort_own_role_ties_by_key",
+   "entity": "proposals",
+   "params": [
+    [
+     "sort",
+     "own_role"
+    ],
+    [
+     "dir",
+     "asc"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "BETA",
+     "ALPHA",
+     "ZETA",
+     "GAMMA",
+     "EPSILON"
+    ],
+    "ids": [
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924",
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      null,
+      "BETA",
+      "Synthetic Beta Draft",
+      "Draft",
+      "Preparation",
+      "HORIZON",
+      "HORIZON-CSA",
+      "SYN-CALL-1",
+      "T-A",
+      null,
+      "2026-06-30",
+      75000.5,
+      75000.5,
+      "BENEFICIARY",
+      "yes"
+     ],
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ],
+     [
+      "SYN-100006",
+      "ZETA",
+      "=HYPERLINK(\"http://example.invalid\")",
+      "Rejected",
+      "Evaluation",
+      "H2020",
+      "H2020-CSA",
+      "LEGACY-CALL",
+      null,
+      "2025-03-30",
+      "2025-03-29",
+      null,
+      null,
+      "COORDINATOR",
+      "no"
+     ],
+     [
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "H2020-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      1500000.0,
+      2000000.0,
+      null,
+      "yes"
+     ],
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      null,
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "sort_partner_rows_desc",
+   "entity": "projects",
+   "params": [
+    [
+     "sort",
+     "partner_rows"
+    ],
+    [
+     "dir",
+     "desc"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "start_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "partner_rows",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ALPHA",
+     "DELTA-DUP",
+     "DELTA",
+     "ETA",
+     "THETA"
+    ],
+    "ids": [
+     "98770c2c-c094-537c-b2e0-1b3e852ec2dd",
+     "d83c57a9-32d4-5363-a602-462a61e04602",
+     "05fd7662-8f77-54af-871b-86eefeb6c8d2",
+     "100c5585-5082-5a69-a144-554e650629cc",
+     "4feac418-b78e-5f2b-acd3-fb0b7e351ed7"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Ongoing",
+      "Grant Management",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2024-01-01",
+      800000.0,
+      1000000.0,
+      2,
+      "COORDINATOR",
+      "yes"
+     ],
+     [
+      "SYN-900003",
+      "DELTA-DUP",
+      "Synthetic Delta Project (dup)",
+      "Ongoing",
+      "Grant Management",
+      "FP7",
+      null,
+      "SYN-CALL-0",
+      "T-C",
+      "2025-03-30",
+      500.0,
+      900.5,
+      1,
+      null,
+      "no"
+     ],
+     [
+      "SYN-900002",
+      "DELTA",
+      "Synthetic Delta Project",
+      "Ongoing",
+      "Grant Management",
+      "HORIZON",
+      null,
+      "SYN-CALL-0",
+      "T-C",
+      "2023-12-31",
+      0.0,
+      0.0,
+      0,
+      null,
+      "yes"
+     ],
+     [
+      "SYN-900004",
+      "ETA",
+      "Synthetic Eta (DST day, late)",
+      "Closed",
+      "Archive",
+      "FP7",
+      null,
+      "SYN-CALL-0",
+      "T-C",
+      "2025-03-30",
+      null,
+      null,
+      0,
+      null,
+      "no"
+     ],
+     [
+      "SYN-900005",
+      "THETA",
+      "Synthetic Theta (next day)",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "2025-03-31",
+      10.0,
+      20.0,
+      0,
+      null,
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "page_1_of_size_2",
+   "entity": "proposals",
+   "params": [
+    [
+     "page_size",
+     "2"
+    ],
+    [
+     "page",
+     "1"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "BETA",
+     "ALPHA"
+    ],
+    "ids": [
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "86cf770c-9695-567f-8800-7fe06f9d4d42"
+    ],
+    "rows": [
+     [
+      null,
+      "BETA",
+      "Synthetic Beta Draft",
+      "Draft",
+      "Preparation",
+      "HORIZON",
+      "HORIZON-CSA",
+      "SYN-CALL-1",
+      "T-A",
+      null,
+      "2026-06-30",
+      75000.5,
+      75000.5,
+      "BENEFICIARY",
+      "yes"
+     ],
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "page_2_of_size_2",
+   "entity": "proposals",
+   "params": [
+    [
+     "page_size",
+     "2"
+    ],
+    [
+     "page",
+     "2"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ZETA",
+     "GAMMA"
+    ],
+    "ids": [
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924",
+     "74a98380-017b-5117-845f-f2822851aac3"
+    ],
+    "rows": [
+     [
+      "SYN-100006",
+      "ZETA",
+      "=HYPERLINK(\"http://example.invalid\")",
+      "Rejected",
+      "Evaluation",
+      "H2020",
+      "H2020-CSA",
+      "LEGACY-CALL",
+      null,
+      "2025-03-30",
+      "2025-03-29",
+      null,
+      null,
+      "COORDINATOR",
+      "no"
+     ],
+     [
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "H2020-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      1500000.0,
+      2000000.0,
+      null,
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "page_3_of_size_2",
+   "entity": "proposals",
+   "params": [
+    [
+     "page_size",
+     "2"
+    ],
+    [
+     "page",
+     "3"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "EPSILON"
+    ],
+    "ids": [
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      null,
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "page_beyond_end",
+   "entity": "proposals",
+   "params": [
+    [
+     "page_size",
+     "2"
+    ],
+    [
+     "page",
+     "9"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [],
+    "ids": [],
+    "rows": []
+   }
+  },
+  {
+   "name": "user_field_columns",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,field:pi,field:notes,field:priority"
+    ],
+    [
+     "sort",
+     "field:pi"
+    ],
+    [
+     "dir",
+     "asc"
+    ]
+   ],
+   "facets": true,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "acronym",
+     "field:pi",
+     "field:notes",
+     "field:priority"
+    ],
+    "labels": [
+     "GAMMA",
+     "ALPHA",
+     "BETA",
+     "EPSILON",
+     "ZETA"
+    ],
+    "ids": [
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "d06354c9-b078-5ce1-8167-52cc859373f4",
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924"
+    ],
+    "rows": [
+     [
+      "GAMMA",
+      "Gamma, Paul",
+      null,
+      "high"
+     ],
+     [
+      "ALPHA",
+      "Mustermann, Erika",
+      "kick-off done",
+      "high"
+     ],
+     [
+      "BETA",
+      "Prof. Dr. Max Beispiel",
+      null,
+      "medium"
+     ],
+     [
+      "EPSILON",
+      null,
+      "needs Ökologie review",
+      null
+     ],
+     [
+      "ZETA",
+      null,
+      "=1+1",
+      null
+     ]
+    ],
+    "facets": {
+     "status_code": [
+      {
+       "value": "Submitted",
+       "count": 2
+      },
+      {
+       "value": "Draft",
+       "count": 1
+      },
+      {
+       "value": "Rejected",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "phase": [
+      {
+       "value": "Evaluation",
+       "count": 3
+      },
+      {
+       "value": "Preparation",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "program_code": [
+      {
+       "value": "HORIZON",
+       "count": 3
+      },
+      {
+       "value": "H2020",
+       "count": 2
+      }
+     ],
+     "funding_scheme": [
+      {
+       "value": "HORIZON-RIA",
+       "count": 2
+      },
+      {
+       "value": "H2020-CSA",
+       "count": 1
+      },
+      {
+       "value": "H2020-RIA",
+       "count": 1
+      },
+      {
+       "value": "HORIZON-CSA",
+       "count": 1
+      }
+     ],
+     "own_role": [
+      {
+       "value": "COORDINATOR",
+       "count": 2
+      },
+      {
+       "value": "BENEFICIARY",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 2
+      }
+     ],
+     "in_latest_import": [
+      {
+       "value": "yes",
+       "count": 3
+      },
+      {
+       "value": "no",
+       "count": 2
+      }
+     ],
+     "field:priority": [
+      {
+       "value": "high",
+       "count": 2
+      },
+      {
+       "value": "medium",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 2
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "user_field_choice_filter",
+   "entity": "proposals",
+   "params": [
+    [
+     "field:priority",
+     "high"
+    ],
+    [
+     "columns",
+     "acronym,field:priority"
+    ]
+   ],
+   "facets": true,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "acronym",
+     "field:priority"
+    ],
+    "labels": [
+     "ALPHA",
+     "GAMMA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "74a98380-017b-5117-845f-f2822851aac3"
+    ],
+    "rows": [
+     [
+      "ALPHA",
+      "high"
+     ],
+     [
+      "GAMMA",
+      "high"
+     ]
+    ],
+    "facets": {
+     "status_code": [
+      {
+       "value": "Submitted",
+       "count": 2
+      }
+     ],
+     "phase": [
+      {
+       "value": "Evaluation",
+       "count": 2
+      }
+     ],
+     "program_code": [
+      {
+       "value": "H2020",
+       "count": 1
+      },
+      {
+       "value": "HORIZON",
+       "count": 1
+      }
+     ],
+     "funding_scheme": [
+      {
+       "value": "H2020-RIA",
+       "count": 1
+      },
+      {
+       "value": "HORIZON-RIA",
+       "count": 1
+      }
+     ],
+     "own_role": [
+      {
+       "value": "COORDINATOR",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "in_latest_import": [
+      {
+       "value": "yes",
+       "count": 2
+      }
+     ],
+     "field:priority": [
+      {
+       "value": "high",
+       "count": 2
+      },
+      {
+       "value": "medium",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 2
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "user_field_contains_filter",
+   "entity": "proposals",
+   "params": [
+    [
+     "field:notes_contains",
+     "kick"
+    ],
+    [
+     "columns",
+     "acronym,field:notes"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "acronym",
+     "field:notes"
+    ],
+    "labels": [
+     "ALPHA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42"
+    ],
+    "rows": [
+     [
+      "ALPHA",
+      "kick-off done"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "user_field_blank_choice",
+   "entity": "proposals",
+   "params": [
+    [
+     "field:priority",
+     "(blank)"
+    ],
+    [
+     "columns",
+     "acronym,field:priority"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "acronym",
+     "field:priority"
+    ],
+    "labels": [
+     "ZETA",
+     "EPSILON"
+    ],
+    "ids": [
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924",
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      "ZETA",
+      null
+     ],
+     [
+      "EPSILON",
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "name": "projects_user_field_pi",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "acronym,field:pi"
+    ],
+    [
+     "field:pi_contains",
+     "erika"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "acronym",
+     "field:pi"
+    ],
+    "labels": [
+     "ALPHA"
+    ],
+    "ids": [
+     "98770c2c-c094-537c-b2e0-1b3e852ec2dd"
+    ],
+    "rows": [
+     [
+      "ALPHA",
+      "Erika Mustermann"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "combined_filters",
+   "entity": "proposals",
+   "params": [
+    [
+     "program_code",
+     "HORIZON"
+    ],
+    [
+     "status_code",
+     "Submitted"
+    ],
+    [
+     "total_cost_min",
+     "1"
+    ],
+    [
+     "q",
+     "synthetic"
+    ]
+   ],
+   "facets": true,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ALPHA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ]
+    ],
+    "facets": {
+     "status_code": [
+      {
+       "value": "Draft",
+       "count": 1
+      },
+      {
+       "value": "Submitted",
+       "count": 1
+      }
+     ],
+     "phase": [
+      {
+       "value": "Evaluation",
+       "count": 1
+      }
+     ],
+     "program_code": [
+      {
+       "value": "H2020",
+       "count": 1
+      },
+      {
+       "value": "HORIZON",
+       "count": 1
+      }
+     ],
+     "funding_scheme": [
+      {
+       "value": "HORIZON-RIA",
+       "count": 1
+      }
+     ],
+     "own_role": [
+      {
+       "value": "COORDINATOR",
+       "count": 1
+      }
+     ],
+     "in_latest_import": [
+      {
+       "value": "yes",
+       "count": 1
+      }
+     ],
+     "field:priority": [
+      {
+       "value": "high",
+       "count": 1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "error_0",
+   "entity": "proposals",
+   "params": [
+    [
+     "nope",
+     "x"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_1",
+   "entity": "proposals",
+   "params": [
+    [
+     "sort",
+     "nope"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_2",
+   "entity": "proposals",
+   "params": [
+    [
+     "dir",
+     "sideways"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_3",
+   "entity": "proposals",
+   "params": [
+    [
+     "page",
+     "0"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_4",
+   "entity": "proposals",
+   "params": [
+    [
+     "page",
+     "x"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_5",
+   "entity": "proposals",
+   "params": [
+    [
+     "page_size",
+     "501"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_6",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "title,nope"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_7",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     ""
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_8",
+   "entity": "proposals",
+   "params": [
+    [
+     "title_contains",
+     "x"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_9",
+   "entity": "proposals",
+   "params": [
+    [
+     "title",
+     "x"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_10",
+   "entity": "proposals",
+   "params": [
+    [
+     "status_code_min",
+     "1"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_11",
+   "entity": "proposals",
+   "params": [
+    [
+     "total_cost_min",
+     "abc"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_12",
+   "entity": "proposals",
+   "params": [
+    [
+     "duration_min",
+     "1.5"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_13",
+   "entity": "proposals",
+   "params": [
+    [
+     "submission_date_min",
+     "31.12.2024"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_14",
+   "entity": "proposals",
+   "params": [
+    [
+     "field:nope",
+     "x"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_15",
+   "entity": "proposals",
+   "params": [
+    [
+     "field:priority_min",
+     "1"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  }
+ ],
+ "exports": [
+  {
+   "name": "export_proposals_default",
+   "entity": "proposals",
+   "params": [],
+   "now": "2026-03-15T10:00:00Z",
+   "expect": {
+    "sheet": "Proposals",
+    "rows": [
+     [
+      "Local ID",
+      "Number",
+      "Acronym",
+      "Title",
+      "Status",
+      "Phase",
+      "Programme",
+      "Funding scheme",
+      "Call",
+      "Topic",
+      "Submitted",
+      "Call closure",
+      "Requested EC contribution",
+      "Total cost",
+      "Our role",
+      "In latest import"
+     ],
+     [
+      "70da863d-21bd-5ac7-9a81-053e533a16c1",
+      null,
+      "BETA",
+      "Synthetic Beta Draft",
+      "Draft",
+      "Preparation",
+      "HORIZON",
+      "HORIZON-CSA",
+      "SYN-CALL-1",
+      "T-A",
+      null,
+      {
+       "date": "2026-06-30"
+      },
+      75000.5,
+      75000.5,
+      "BENEFICIARY",
+      "yes"
+     ],
+     [
+      "86cf770c-9695-567f-8800-7fe06f9d4d42",
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      {
+       "date": "2026-01-10"
+      },
+      {
+       "date": "2025-12-15"
+      },
+      200000,
+      250000,
+      "COORDINATOR",
+      "yes"
+     ],
+     [
+      "9dac9a75-9221-5ee6-bbd6-3502ee458924",
+      "SYN-100006",
+      "ZETA",
+      "=HYPERLINK(\"http://example.invalid\")",
+      "Rejected",
+      "Evaluation",
+      "H2020",
+      "H2020-CSA",
+      "LEGACY-CALL",
+      null,
+      {
+       "date": "2025-03-30"
+      },
+      {
+       "date": "2025-03-29"
+      },
+      null,
+      null,
+      "COORDINATOR",
+      "no"
+     ],
+     [
+      "74a98380-017b-5117-845f-f2822851aac3",
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "H2020-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      {
+       "date": "2025-01-01"
+      },
+      {
+       "date": "2024-12-01"
+      },
+      1500000,
+      2000000,
+      null,
+      "yes"
+     ],
+     [
+      "d06354c9-b078-5ce1-8167-52cc859373f4",
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      {
+       "date": "2025-01-01"
+      },
+      {
+       "date": "2024-12-01"
+      },
+      0,
+      0,
+      null,
+      "no"
+     ]
+    ],
+    "filter": [
+     [
+      "Entity",
+      "proposals"
+     ],
+     [
+      "Exported",
+      "2026-03-15 11:00 CET"
+     ],
+     [
+      "Rows",
+      "5"
+     ],
+     [
+      "Latest import finished",
+      "2026-03-08 09:00"
+     ],
+     [
+      "Sorted by",
+      "Call closure (desc)"
+     ],
+     [
+      "Timezone for dates",
+      "Europe/Brussels"
+     ],
+     [
+      null,
+      null
+     ],
+     [
+      "Filters",
+      "(none)"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "export_proposals_all_columns",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "source_number,acronym,title,status_code,phase,program_code,program_name,funding_scheme,funding_scheme_name,call_identifier,call_title,topic,topic_title,submission_date,call_closure_date,requested_ec_contribution,total_cost,duration,number_of_partners,own_total_cost,own_requested_ec,own_role,in_latest_import,first_imported_at,source_changed_at,record_version,internal_id"
+    ],
+    [
+     "sort",
+     "acronym"
+    ]
+   ],
+   "now": "2026-03-15T10:00:00Z",
+   "expect": {
+    "sheet": "Proposals",
+    "rows": [
+     [
+      "Local ID",
+      "Number",
+      "Acronym",
+      "Title",
+      "Status",
+      "Phase",
+      "Programme",
+      "Programme name",
+      "Funding scheme",
+      "Funding scheme name",
+      "Call",
+      "Call title",
+      "Topic",
+      "Topic title",
+      "Submitted",
+      "Call closure",
+      "Requested EC contribution",
+      "Total cost",
+      "Duration",
+      "Partners",
+      "Our total cost",
+      "Our EC contribution",
+      "Our role",
+      "In latest import",
+      "First imported",
+      "Changed (imported)",
+      "Version",
+      "Internal ID"
+     ],
+     [
+      "9dac9a75-9221-5ee6-bbd6-3502ee458924",
+      "SYN-100006",
+      "ZETA",
+      "=HYPERLINK(\"http://example.invalid\")",
+      "Rejected",
+      "Evaluation",
+      "H2020",
+      null,
+      "H2020-CSA",
+      null,
+      "LEGACY-CALL",
+      null,
+      null,
+      "Only a topic title",
+      {
+       "date": "2025-03-30"
+      },
+      {
+       "date": "2025-03-29"
+      },
+      null,
+      null,
+      6,
+      3,
+      0,
+      0,
+      "COORDINATOR",
+      "no",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "97707566"
+     ],
+     [
+      "74a98380-017b-5117-845f-f2822851aac3",
+      "SYN-100004",
+      "GAMMA",
+      "Synthetic Gamma Network",
+      "Submitted",
+      "Evaluation",
+      "H2020",
+      "Horizon 2020 Synthetic",
+      "H2020-RIA",
+      "Research and Innovation Action",
+      "SYN-CALL-2",
+      "Synthetic call two",
+      "T-B",
+      "Topic B synthetic",
+      {
+       "date": "2025-01-01"
+      },
+      {
+       "date": "2024-12-01"
+      },
+      1500000,
+      2000000,
+      48,
+      4,
+      null,
+      null,
+      null,
+      "yes",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "76374092"
+     ],
+     [
+      "d06354c9-b078-5ce1-8167-52cc859373f4",
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "Horizon Synthetic",
+      "HORIZON-RIA",
+      "Research and Innovation Action",
+      "SYN-CALL-2",
+      "Synthetic call two",
+      "T-B",
+      "Topic B synthetic",
+      {
+       "date": "2025-01-01"
+      },
+      {
+       "date": "2024-12-01"
+      },
+      0,
+      0,
+      0,
+      0,
+      null,
+      null,
+      null,
+      "no",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "99600410"
+     ],
+     [
+      "70da863d-21bd-5ac7-9a81-053e533a16c1",
+      null,
+      "BETA",
+      "Synthetic Beta Draft",
+      "Draft",
+      "Preparation",
+      "HORIZON",
+      "Horizon Synthetic",
+      "HORIZON-CSA",
+      "Coordination and Support Action",
+      "SYN-CALL-1",
+      "Synthetic call one",
+      "T-A",
+      "Topic A synthetic",
+      null,
+      {
+       "date": "2026-06-30"
+      },
+      75000.5,
+      75000.5,
+      12,
+      1,
+      10,
+      5,
+      "BENEFICIARY",
+      "yes",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "60940644"
+     ],
+     [
+      "86cf770c-9695-567f-8800-7fe06f9d4d42",
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "Horizon Synthetic",
+      "HORIZON-RIA",
+      "Research and Innovation Action",
+      "SYN-CALL-1",
+      "Synthetic call one",
+      "T-A",
+      "Topic A synthetic",
+      {
+       "date": "2026-01-10"
+      },
+      {
+       "date": "2025-12-15"
+      },
+      200000,
+      250000,
+      36,
+      2,
+      100000,
+      80000,
+      "COORDINATOR",
+      "yes",
+      "2026-03-01 09:00",
+      "2026-03-08 09:00",
+      1,
+      "31738108"
+     ]
+    ],
+    "filter": [
+     [
+      "Entity",
+      "proposals"
+     ],
+     [
+      "Exported",
+      "2026-03-15 11:00 CET"
+     ],
+     [
+      "Rows",
+      "5"
+     ],
+     [
+      "Latest import finished",
+      "2026-03-08 09:00"
+     ],
+     [
+      "Sorted by",
+      "Acronym (desc)"
+     ],
+     [
+      "Timezone for dates",
+      "Europe/Brussels"
+     ],
+     [
+      null,
+      null
+     ],
+     [
+      "Filters",
+      "(none)"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "export_projects_all_columns",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "source_number,acronym,title,status_code,phase,program_code,program_name,funding_scheme,funding_scheme_name,call_identifier,call_title,topic,topic_title,start_date,end_date,effective_closure_date,requested_ec_contribution,total_cost,duration,partner_rows,own_total_cost,own_requested_ec,own_role,in_latest_import,first_imported_at,source_changed_at,record_version,internal_id"
+    ],
+    [
+     "sort",
+     "acronym"
+    ]
+   ],
+   "now": "2026-03-15T10:00:00Z",
+   "expect": {
+    "sheet": "Projects",
+    "rows": [
+     [
+      "Local ID",
+      "Number",
+      "Acronym",
+      "Title",
+      "Status",
+      "Phase",
+      "Programme",
+      "Programme name",
+      "Funding scheme",
+      "Funding scheme name",
+      "Call",
+      "Call title",
+      "Topic",
+      "Topic title",
+      "Start",
+      "End",
+      "Effective closure",
+      "Requested EC contribution",
+      "Total cost",
+      "Duration",
+      "Partners (listed)",
+      "Our total cost",
+      "Our EC contribution",
+      "Our role",
+      "In latest import",
+      "First imported",
+      "Changed (imported)",
+      "Version",
+      "Internal ID"
+     ],
+     [
+      "4feac418-b78e-5f2b-acd3-fb0b7e351ed7",
+      "SYN-900005",
+      "THETA",
+      "Synthetic Theta (next day)",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      {
+       "date": "2025-03-31"
+      },
+      null,
+      null,
+      10,
+      20,
+      3,
+      0,
+      null,
+      null,
+      null,
+      "no",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "25948286"
+     ],
+     [
+      "100c5585-5082-5a69-a144-554e650629cc",
+      "SYN-900004",
+      "ETA",
+      "Synthetic Eta (DST day, late)",
+      "Closed",
+      "Archive",
+      "FP7",
+      "Seventh Framework",
+      null,
+      null,
+      "SYN-CALL-0",
+      "Synthetic call zero",
+      "T-C",
+      "Topic C synthetic",
+      {
+       "date": "2025-03-30"
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      0,
+      null,
+      null,
+      null,
+      "no",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "75647267"
+     ],
+     [
+      "d83c57a9-32d4-5363-a602-462a61e04602",
+      "SYN-900003",
+      "DELTA-DUP",
+      "Synthetic Delta Project (dup)",
+      "Ongoing",
+      "Grant Management",
+      "FP7",
+      "Seventh Framework",
+      null,
+      null,
+      "SYN-CALL-0",
+      "Synthetic call zero",
+      "T-C",
+      "Topic C synthetic",
+      {
+       "date": "2025-03-30"
+      },
+      null,
+      null,
+      500,
+      900.5,
+      24,
+      1,
+      null,
+      null,
+      null,
+      "no",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "79545961"
+     ],
+     [
+      "05fd7662-8f77-54af-871b-86eefeb6c8d2",
+      "SYN-900002",
+      "DELTA",
+      "Synthetic Delta Project",
+      "Ongoing",
+      "Grant Management",
+      "HORIZON",
+      "Horizon Synthetic",
+      null,
+      null,
+      "SYN-CALL-0",
+      "Synthetic call zero",
+      "T-C",
+      "Topic C synthetic",
+      {
+       "date": "2023-12-31"
+      },
+      null,
+      null,
+      0,
+      0,
+      0,
+      0,
+      null,
+      null,
+      null,
+      "yes",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "61492107"
+     ],
+     [
+      "98770c2c-c094-537c-b2e0-1b3e852ec2dd",
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Ongoing",
+      "Grant Management",
+      "HORIZON",
+      "Horizon Synthetic",
+      "HORIZON-RIA",
+      "Research and Innovation Action",
+      "SYN-CALL-1",
+      "Synthetic call one",
+      "T-A",
+      "Topic A synthetic",
+      {
+       "date": "2024-01-01"
+      },
+      {
+       "date": "2026-12-31"
+      },
+      {
+       "date": "2027-03-01"
+      },
+      800000,
+      1000000,
+      36,
+      2,
+      600000,
+      500000,
+      "COORDINATOR",
+      "yes",
+      "2026-03-01 09:00",
+      "2026-03-08 09:00",
+      1,
+      "36590950"
+     ]
+    ],
+    "filter": [
+     [
+      "Entity",
+      "projects"
+     ],
+     [
+      "Exported",
+      "2026-03-15 11:00 CET"
+     ],
+     [
+      "Rows",
+      "5"
+     ],
+     [
+      "Latest import finished",
+      "2026-03-08 09:00"
+     ],
+     [
+      "Sorted by",
+      "Acronym (desc)"
+     ],
+     [
+      "Timezone for dates",
+      "Europe/Brussels"
+     ],
+     [
+      null,
+      null
+     ],
+     [
+      "Filters",
+      "(none)"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "export_filtered_paging_is_ignored",
+   "entity": "proposals",
+   "params": [
+    [
+     "program_code",
+     "HORIZON"
+    ],
+    [
+     "columns",
+     "acronym,total_cost,call_closure_date"
+    ],
+    [
+     "sort",
+     "acronym"
+    ],
+    [
+     "dir",
+     "asc"
+    ],
+    [
+     "page",
+     "2"
+    ],
+    [
+     "page_size",
+     "1"
+    ]
+   ],
+   "now": "2026-03-15T10:00:00Z",
+   "expect": {
+    "sheet": "Proposals",
+    "rows": [
+     [
+      "Local ID",
+      "Acronym",
+      "Total cost",
+      "Call closure"
+     ],
+     [
+      "86cf770c-9695-567f-8800-7fe06f9d4d42",
+      "ALPHA",
+      250000,
+      {
+       "date": "2025-12-15"
+      }
+     ],
+     [
+      "70da863d-21bd-5ac7-9a81-053e533a16c1",
+      "BETA",
+      75000.5,
+      {
+       "date": "2026-06-30"
+      }
+     ],
+     [
+      "d06354c9-b078-5ce1-8167-52cc859373f4",
+      "EPSILON",
+      0,
+      {
+       "date": "2024-12-01"
+      }
+     ]
+    ],
+    "filter": [
+     [
+      "Entity",
+      "proposals"
+     ],
+     [
+      "Exported",
+      "2026-03-15 11:00 CET"
+     ],
+     [
+      "Rows",
+      "3"
+     ],
+     [
+      "Latest import finished",
+      "2026-03-08 09:00"
+     ],
+     [
+      "Sorted by",
+      "Acronym (asc)"
+     ],
+     [
+      "Timezone for dates",
+      "Europe/Brussels"
+     ],
+     [
+      null,
+      null
+     ],
+     [
+      "Filters",
+      null
+     ],
+     [
+      "Programme",
+      "HORIZON"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "export_formula_like_text_stays_literal",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "zeta"
+    ],
+    [
+     "columns",
+     "title,field:notes,source_number"
+    ]
+   ],
+   "now": "2026-03-15T10:00:00Z",
+   "expect": {
+    "sheet": "Proposals",
+    "rows": [
+     [
+      "Local ID",
+      "Title",
+      "Notes",
+      "Number"
+     ],
+     [
+      "9dac9a75-9221-5ee6-bbd6-3502ee458924",
+      "=HYPERLINK(\"http://example.invalid\")",
+      "=1+1",
+      "SYN-100006"
+     ]
+    ],
+    "filter": [
+     [
+      "Entity",
+      "proposals"
+     ],
+     [
+      "Exported",
+      "2026-03-15 11:00 CET"
+     ],
+     [
+      "Rows",
+      "1"
+     ],
+     [
+      "Latest import finished",
+      "2026-03-08 09:00"
+     ],
+     [
+      "Sorted by",
+      "Call closure (desc)"
+     ],
+     [
+      "Timezone for dates",
+      "Europe/Brussels"
+     ],
+     [
+      null,
+      null
+     ],
+     [
+      "Filters",
+      null
+     ],
+     [
+      "Search",
+      "zeta"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "export_leading_zeros_and_zero_values",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "00123"
+    ],
+    [
+     "columns",
+     "source_number,acronym,duration,total_cost,status_code"
+    ]
+   ],
+   "now": "2026-03-15T10:00:00Z",
+   "expect": {
+    "sheet": "Proposals",
+    "rows": [
+     [
+      "Local ID",
+      "Number",
+      "Acronym",
+      "Duration",
+      "Total cost",
+      "Status"
+     ],
+     [
+      "d06354c9-b078-5ce1-8167-52cc859373f4",
+      "00123",
+      "EPSILON",
+      0,
+      0,
+      null
+     ]
+    ],
+    "filter": [
+     [
+      "Entity",
+      "proposals"
+     ],
+     [
+      "Exported",
+      "2026-03-15 11:00 CET"
+     ],
+     [
+      "Rows",
+      "1"
+     ],
+     [
+      "Latest import finished",
+      "2026-03-08 09:00"
+     ],
+     [
+      "Sorted by",
+      "Call closure (desc)"
+     ],
+     [
+      "Timezone for dates",
+      "Europe/Brussels"
+     ],
+     [
+      null,
+      null
+     ],
+     [
+      "Filters",
+      null
+     ],
+     [
+      "Search",
+      "00123"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "export_user_fields",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,field:pi,field:notes,field:priority"
+    ],
+    [
+     "sort",
+     "acronym"
+    ]
+   ],
+   "now": "2026-03-15T10:00:00Z",
+   "expect": {
+    "sheet": "Proposals",
+    "rows": [
+     [
+      "Local ID",
+      "Acronym",
+      "PI",
+      "Notes",
+      "Priority"
+     ],
+     [
+      "9dac9a75-9221-5ee6-bbd6-3502ee458924",
+      "ZETA",
+      null,
+      "=1+1",
+      null
+     ],
+     [
+      "74a98380-017b-5117-845f-f2822851aac3",
+      "GAMMA",
+      "Gamma, Paul",
+      null,
+      "high"
+     ],
+     [
+      "d06354c9-b078-5ce1-8167-52cc859373f4",
+      "EPSILON",
+      null,
+      "needs Ökologie review",
+      null
+     ],
+     [
+      "70da863d-21bd-5ac7-9a81-053e533a16c1",
+      "BETA",
+      "Prof. Dr. Max Beispiel",
+      null,
+      "medium"
+     ],
+     [
+      "86cf770c-9695-567f-8800-7fe06f9d4d42",
+      "ALPHA",
+      "Mustermann, Erika",
+      "kick-off done",
+      "high"
+     ]
+    ],
+    "filter": [
+     [
+      "Entity",
+      "proposals"
+     ],
+     [
+      "Exported",
+      "2026-03-15 11:00 CET"
+     ],
+     [
+      "Rows",
+      "5"
+     ],
+     [
+      "Latest import finished",
+      "2026-03-08 09:00"
+     ],
+     [
+      "Sorted by",
+      "Acronym (desc)"
+     ],
+     [
+      "Timezone for dates",
+      "Europe/Brussels"
+     ],
+     [
+      null,
+      null
+     ],
+     [
+      "Filters",
+      "(none)"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "export_dates_and_money",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,submission_date,call_closure_date,total_cost,first_imported_at"
+    ],
+    [
+     "sort",
+     "submission_date"
+    ],
+    [
+     "dir",
+     "desc"
+    ]
+   ],
+   "now": "2026-03-15T10:00:00Z",
+   "expect": {
+    "sheet": "Proposals",
+    "rows": [
+     [
+      "Local ID",
+      "Acronym",
+      "Submitted",
+      "Call closure",
+      "Total cost",
+      "First imported"
+     ],
+     [
+      "86cf770c-9695-567f-8800-7fe06f9d4d42",
+      "ALPHA",
+      {
+       "date": "2026-01-10"
+      },
+      {
+       "date": "2025-12-15"
+      },
+      250000,
+      "2026-03-01 09:00"
+     ],
+     [
+      "9dac9a75-9221-5ee6-bbd6-3502ee458924",
+      "ZETA",
+      {
+       "date": "2025-03-30"
+      },
+      {
+       "date": "2025-03-29"
+      },
+      null,
+      "2026-03-01 09:00"
+     ],
+     [
+      "d06354c9-b078-5ce1-8167-52cc859373f4",
+      "EPSILON",
+      {
+       "date": "2025-01-01"
+      },
+      {
+       "date": "2024-12-01"
+      },
+      0,
+      "2026-03-01 09:00"
+     ],
+     [
+      "74a98380-017b-5117-845f-f2822851aac3",
+      "GAMMA",
+      {
+       "date": "2025-01-01"
+      },
+      {
+       "date": "2024-12-01"
+      },
+      2000000,
+      "2026-03-01 09:00"
+     ],
+     [
+      "70da863d-21bd-5ac7-9a81-053e533a16c1",
+      "BETA",
+      null,
+      {
+       "date": "2026-06-30"
+      },
+      75000.5,
+      "2026-03-01 09:00"
+     ]
+    ],
+    "filter": [
+     [
+      "Entity",
+      "proposals"
+     ],
+     [
+      "Exported",
+      "2026-03-15 11:00 CET"
+     ],
+     [
+      "Rows",
+      "5"
+     ],
+     [
+      "Latest import finished",
+      "2026-03-08 09:00"
+     ],
+     [
+      "Sorted by",
+      "Submitted (desc)"
+     ],
+     [
+      "Timezone for dates",
+      "Europe/Brussels"
+     ],
+     [
+      null,
+      null
+     ],
+     [
+      "Filters",
+      "(none)"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "export_filter_sheet_lists_every_filter_kind",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "synthetic"
+    ],
+    [
+     "status_code",
+     "Submitted"
+    ],
+    [
+     "status_code",
+     "(blank)"
+    ],
+    [
+     "call_identifier_contains",
+     "call"
+    ],
+    [
+     "total_cost_min",
+     "1"
+    ],
+    [
+     "submission_date_min",
+     "2025-01-01"
+    ],
+    [
+     "source_changed_at_max",
+     "2026-12-31"
+    ],
+    [
+     "columns",
+     "acronym,status_code"
+    ]
+   ],
+   "now": "2026-03-15T10:00:00Z",
+   "expect": {
+    "sheet": "Proposals",
+    "rows": [
+     [
+      "Local ID",
+      "Acronym",
+      "Status"
+     ],
+     [
+      "86cf770c-9695-567f-8800-7fe06f9d4d42",
+      "ALPHA",
+      "Submitted"
+     ]
+    ],
+    "filter": [
+     [
+      "Entity",
+      "proposals"
+     ],
+     [
+      "Exported",
+      "2026-03-15 11:00 CET"
+     ],
+     [
+      "Rows",
+      "1"
+     ],
+     [
+      "Latest import finished",
+      "2026-03-08 09:00"
+     ],
+     [
+      "Sorted by",
+      "Call closure (desc)"
+     ],
+     [
+      "Timezone for dates",
+      "Europe/Brussels"
+     ],
+     [
+      null,
+      null
+     ],
+     [
+      "Filters",
+      null
+     ],
+     [
+      "Search",
+      "synthetic"
+     ],
+     [
+      "Status",
+      "Submitted | (blank)"
+     ],
+     [
+      "Call",
+      "contains 'call'"
+     ],
+     [
+      "Total cost",
+      "1 to …"
+     ],
+     [
+      "Submitted",
+      "2025-01-01 to …"
+     ],
+     [
+      "Changed (imported)",
+      "… to 2026-12-31"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "export_no_rows",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "no-such-record"
+    ],
+    [
+     "columns",
+     "acronym"
+    ]
+   ],
+   "now": "2026-03-15T10:00:00Z",
+   "expect": {
+    "sheet": "Proposals",
+    "rows": [
+     [
+      "Local ID",
+      "Acronym"
+     ]
+    ],
+    "filter": [
+     [
+      "Entity",
+      "proposals"
+     ],
+     [
+      "Exported",
+      "2026-03-15 11:00 CET"
+     ],
+     [
+      "Rows",
+      "0"
+     ],
+     [
+      "Latest import finished",
+      "2026-03-08 09:00"
+     ],
+     [
+      "Sorted by",
+      "Call closure (desc)"
+     ],
+     [
+      "Timezone for dates",
+      "Europe/Brussels"
+     ],
+     [
+      null,
+      null
+     ],
+     [
+      "Filters",
+      null
+     ],
+     [
+      "Search",
+      "no-such-record"
+     ]
+    ]
+   }
+  }
+ ]
+}

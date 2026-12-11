@@ -46,7 +46,7 @@ def export_query_xlsx(
 ) -> tuple[bytes, int]:
     """Return (xlsx bytes, row count) for every row matching ``query`` (no paging)."""
     page = explore.run_query(session, query, ctx, limit_all=True)
-    columns = explore.column_map(query.entity)
+    columns = explore.column_map(query.entity, query.user_fields)
     moment = now or datetime.now(UTC)
 
     workbook = Workbook()
