@@ -1,4 +1,4 @@
-﻿; EU Data Explorer NSIS installer hooks (B7). Included by nsis/installer.nsi through
+﻿; EU Data Explorer NSIS installer hooks (B7). Included by Tauri's stock NSIS template through
 ; bundle.windows.nsis.installerHooks. Only the documented hook macros are used.
 ;
 ; Uninstall behaviour (never on an update: the updater runs the old uninstaller with /UPDATE):

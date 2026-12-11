@@ -76,15 +76,13 @@ def test_b7_languages_template_and_hooks_are_enforced(tmp_path):
     cfg["bundle"]["windows"]["nsis"]["languages"] = ["English", "German"]
     assert any("French" in p for p in gate.problems(cfg, CONFIG.parent))
     cfg = config()
-    del cfg["bundle"]["windows"]["nsis"]["template"]
+    cfg["bundle"]["windows"]["nsis"]["template"] = "nsis/installer.nsi"
     assert any("template" in p for p in gate.problems(cfg, CONFIG.parent))
     cfg = config()
     del cfg["bundle"]["windows"]["nsis"]["installerHooks"]
     assert any("installerHooks" in p for p in gate.problems(cfg, CONFIG.parent))
     # a hook that touches HKLM (comments are ignored) or loses the silent default is refused
     (tmp_path / "nsis").mkdir()
-    template = CONFIG.parent / "nsis" / "installer.nsi"
-    (tmp_path / "nsis" / "installer.nsi").write_text(template.read_text(encoding="utf-8"), encoding="utf-8")
     hooks = (CONFIG.parent / "nsis" / "hooks.nsh").read_text(encoding="utf-8-sig")
     (tmp_path / "nsis" / "hooks.nsh").write_text(hooks + "\n; HKLM in a comment is fine\n", encoding="utf-8")
     assert gate.problems(cfg_with_hooks(), tmp_path) == []

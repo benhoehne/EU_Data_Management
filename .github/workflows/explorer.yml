@@ -137,10 +137,7 @@ jobs:
         with:
           workspaces: explorer
       - name: Install the Tauri CLI
-        # Pinned: explorer/src-tauri/nsis/installer.nsi is a copy of the NSIS template of
-        # tauri-bundler 2.11.0, which is what tauri-cli 2.13.0 ships (its Cargo.lock). Moving the
-        # pin means re-copying the template (see docs/windows-deployment.md).
-        run: cargo install tauri-cli --version "=2.13.0" --locked
+        run: cargo install tauri-cli --version "^2" --locked
       - name: Build installers (version ${{ inputs.version || '0.0.1' }})
         working-directory: explorer/src-tauri
         shell: bash
@@ -173,7 +170,7 @@ jobs:
           if ($text -match 'requireAdministrator|highestAvailable') { throw 'setup requests elevation' }
           if ($text -notmatch 'asInvoker') { throw 'setup manifest has no asInvoker level' }
           Write-Host "OK: $($setup.Name) requests asInvoker"
-      - name: "Silent per-user install, update and uninstall (B7: Programs folder, HKCU only, pending changes kept)"
+      - name: "Silent per-user install, update and uninstall (B7: per-user folder, HKCU only, pending changes kept)"
         if: runner.os == 'Windows'
         timeout-minutes: 20
         shell: pwsh

@@ -752,7 +752,7 @@ rehearsal succeeds. Afterwards: 🛑 G2 (matching sign-off) with real PI data.
 **Windows (D5, D6, D8):**
 - NSIS `-setup.exe`, `installMode: "currentUser"` (never `perMachine`/`both` – they need
   admin), `webviewInstallMode: embedBootstrapper` (silent), languages English + German.
-- Locations: program `%LOCALAPPDATA%\Programs\EU Data Explorer` (verify in build), settings
+- Locations: program `%LOCALAPPDATA%\EU Data Explorer` (stock Tauri folder; owner 2026-12-11), settings
   `%APPDATA%`, cache/pending queue/logs `%LOCALAPPDATA%`; the app never writes into its program
   folder.
 - Registry only `HKCU` (incl. uninstall entry under Settings › Apps); no service, no scheduled

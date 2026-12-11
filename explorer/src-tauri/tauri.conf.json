@@ -41,7 +41,6 @@
         "installMode": "currentUser",
         "languages": ["English", "German", "French", "Spanish"],
         "displayLanguageSelector": false,
-        "template": "nsis/installer.nsi",
         "installerHooks": "nsis/hooks.nsh"
       },
       "webviewInstallMode": {

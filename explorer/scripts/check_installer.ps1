@@ -3,7 +3,7 @@ Installer gate (Windows, plan B7 / P0.2). Runs the built NSIS setup as the CURRE
 user and proves:
 
   * a silent per-user install (setup.exe /S) needs no elevation and puts the program in
-    %LOCALAPPDATA%\Programs\EU Data Explorer; nothing is created under Program Files; the only
+    %LOCALAPPDATA%\EU Data Explorer; nothing is created under Program Files; the only
     uninstall entry is under HKCU (HKLM unchanged); no service, no scheduled task, no Run entry;
   * the built program folder carries no key material and no HIG content (-ContentCheck);
   * the app starts, writes its settings below %APPDATA% and its cache below %LOCALAPPDATA%, and
@@ -78,7 +78,7 @@ $elevated = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Adminis
 Write-Host "Running as $($identity.Name); elevated=$elevated"
 if ($RequireStandardUser -and $elevated) { throw 'expected a standard (non-administrator) user' }
 
-$expected = Join-Path $env:LOCALAPPDATA "Programs\$ProductName"
+$expected = Join-Path $env:LOCALAPPDATA $ProductName
 $localData = Join-Path $env:LOCALAPPDATA $BundleId
 $roamingData = Join-Path $env:APPDATA $BundleId
 $uninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$ProductName"

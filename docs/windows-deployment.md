@@ -91,7 +91,7 @@ archive is downloaded by the app, so it has no quarantine flag). Folders that ne
 | | Windows 11 (NSIS `-setup.exe`, `currentUser`) | macOS (`.dmg` / `.app`) |
 |---|---|---|
 | Admin rights | never: the setup runs `asInvoker`, no UAC prompt; only the user's profile and `HKCU` are touched; no service, no scheduled task, no autostart entry | none when the app lives in `~/Applications` |
-| Program | `%LOCALAPPDATA%\Programs\EU Data Explorer` (a fresh install; an installation made by 0.0.1-0.0.3 lives in `%LOCALAPPDATA%\EU Data Explorer` and stays there on update, see below). Start-menu shortcut for the current user, desktop shortcut optional. The app never writes into this folder (CI compares a hash of the folder before and after a run) | `EU Data Explorer.app`, any folder the user can write to |
+| Program | `%LOCALAPPDATA%\EU Data Explorer` (Tauri's stock per-user folder; owner decision 2026-12-11). Start-menu shortcut for the current user, desktop shortcut optional. The app never writes into this folder (CI compares a hash of the folder before and after a run) | `EU Data Explorer.app`, any folder the user can write to |
 | Settings | `%APPDATA%\de.eudatamanagement.explorer` (`settings.json`, `preferences.json`) | `~/Library/Application Support/de.eudatamanagement.explorer` |
 | Cache, pending queue, logs | `%LOCALAPPDATA%\de.eudatamanagement.explorer` (snapshot copies, downloaded updates, WebView2 data, `pending\pending-<user>.json`) | the same folder (`~/Library/Application Support/de.eudatamanagement.explorer`; Settings > Advanced shows the paths) |
 | Uninstall | Settings > Apps > *EU Data Explorer* (HKCU entry) or `uninstall.exe`; silent: `uninstall.exe /S` | drag the app to the Bin |
@@ -115,14 +115,10 @@ The decision uses one line of the pretty-printed queue file; the test
 `pending_queue_marker_matches_the_installer` (`src-tauri/src/update.rs`) pins it to the real
 format. If the file cannot be read, it counts as pending.
 
-**Install location and the template.** The stock Tauri 2.11 template installs to
-`%LOCALAPPDATA%\<product>` and gives hooks no way to change the default before the directory page.
-`nsis/installer.nsi` is therefore a verbatim copy of the stock template with one changed line (the
-default folder gets `Programs\`). An existing installation keeps its folder (the template reads the
-install location from `HKCU\Software\<manufacturer>\<product>`), so updating from 0.0.1-0.0.3 does
-not move the app. When Tauri's template changes in a way we need, re-copy it and redo the one line;
-`scripts/check_bundle_config.py` fails if the line is missing and `check_installer.ps1` fails if the
-folder is wrong. Dropping the `template` key returns to the stock folder.
+**Install location.** The stock Tauri NSIS template is used; it installs to
+`%LOCALAPPDATA%\<product>`. A copied template for `%LOCALAPPDATA%\Programs\<product>` was built in B7
+and dropped by the owner (2026-12-11): the difference is cosmetic and a copied template would have
+to be re-copied on every `tauri-cli` update. `check_bundle_config.py` refuses a `template` key.
 
 **Updates (both OS).** The app looks for a new version at start and again every 24 hours while it
 runs, in the background (it never blocks the window and never shows an error). A new version shows a
@@ -185,7 +181,7 @@ It is a documented limitation of the unsigned distribution, not a gateway criter
 | Per-user NSIS, no MSI, embedded WebView2 bootstrapper | `explorer/scripts/check_bundle_config.py` (CI gate + `sync/tests/test_bundle_config_gate.py`) |
 | Setup requests `asInvoker`; install/update/uninstall touch only the user profile and `HKCU`; Program Files, HKLM, services and scheduled tasks unchanged; program folder untouched by the running app; unsent changes survive a silent uninstall and an update | CI job *installers* (`check_installer.ps1`, Windows runner). The same as a real standard user (`check_installer_standard_user.ps1`) is a non-gating step until it has been seen green |
 | No key material, no `references/hig` in the built frontend, the macOS `.app` and the installed Windows folder | CI job *installers* (`check_bundle_contents.py`, tested with throwaway keys in `sync/tests/test_bundle_contents_gate.py`) |
-| Installer languages EN/DE/FR/ES, Programs folder, uninstall hooks present and free of HKLM/service/task code | `check_bundle_config.py` |
+| Installer languages EN/DE/FR/ES, stock template (no copied template), uninstall hooks present and free of HKLM/service/task code | `check_bundle_config.py` |
 | Wrong signature on manifest / release list → refused; old cache kept | `explorer-core` unit tests |
 | Checksum / size mismatch → refused, partial file deleted, old cache kept | `explorer-core` unit tests |
 | Replayed older (validly signed) manifest → refused | `explorer-core` unit tests |

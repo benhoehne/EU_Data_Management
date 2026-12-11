@@ -21,7 +21,7 @@ FORBIDDEN_IN_NSIS_HOOKS = ("HKLM", "PROGRAMFILES", "schtasks", "SimpleSC", "nsSC
 
 
 def nsis_problems(config: dict, base: Path | None) -> list[str]:
-    """B7: installer languages, install folder (template) and uninstall hooks. `base` is the
+    """B7: installer languages, stock template and uninstall hooks. `base` is the
     folder of tauri.conf.json; without it only the config values are checked."""
     found: list[str] = []
     nsis = config.get("bundle", {}).get("windows", {}).get("nsis", {})
@@ -30,16 +30,10 @@ def nsis_problems(config: dict, base: Path | None) -> list[str]:
         found.append(f"bundle.windows.nsis.languages is missing {sorted(missing)} (app languages EN/DE/FR/ES)")
     if base is None:
         return found
-    template = nsis.get("template")
-    if not template:
-        found.append("bundle.windows.nsis.template must point at nsis/installer.nsi"
-                     " (default install folder %LOCALAPPDATA%\\Programs\\<product>, plan B7)")
-    elif not (base / template).is_file():
-        found.append(f"bundle.windows.nsis.template {template!r} does not exist")
-    else:
-        text = (base / template).read_text(encoding="utf-8")
-        if text.count("$LOCALAPPDATA\\Programs\\${PRODUCTNAME}") != 1:
-            found.append("the NSIS template must install to $LOCALAPPDATA\\Programs\\${PRODUCTNAME}")
+    if nsis.get("template"):
+        # owner 2026-12-11: stock Tauri template and its default folder %LOCALAPPDATA%\\<product>;
+        # a copied template would have to be re-copied on every tauri-cli update
+        found.append("bundle.windows.nsis.template must not be set (stock NSIS template, owner decision)")
     hooks = nsis.get("installerHooks")
     if not hooks:
         found.append("bundle.windows.nsis.installerHooks must point at nsis/hooks.nsh (uninstall behaviour)")
@@ -111,7 +105,7 @@ def main(argv: list[str]) -> int:
     for issue in issues:
         print(f"ERROR: {issue}")
     if not issues:
-        print(f"OK: {path} - per-user NSIS (Programs folder, 4 languages, uninstall hooks), embedded WebView2 bootstrapper, no MSI,"
+        print(f"OK: {path} - per-user NSIS (stock template, 4 languages, uninstall hooks), embedded WebView2 bootstrapper, no MSI,"
               " no blocking call in a synchronous command")
     return 1 if issues else 0
 
