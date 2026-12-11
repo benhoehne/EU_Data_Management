@@ -4,13 +4,13 @@ import itertools
 
 import pytest
 from sqlalchemy import text
+from test_matching import ORG, add_proposal, field_id, set_value
 
 from portal_sync.domain.entities import EntityType
 from portal_sync.persistence.models import Proposal
 from portal_sync.services.importer import import_records
 from portal_sync.services.match_decisions import apply_create_match, apply_undo_merge
 from portal_sync.services.merge import choose_survivor
-from test_matching import ORG, add_proposal, field_id, set_value
 
 
 def _vals(session, eid):
@@ -36,7 +36,7 @@ def test_survivor_pairwise_result_is_a_total_order(session):
     for pid, key in (("p3", "K-3"), ("p1", "K-1"), ("p2", "K-2")):
         add_proposal(session, pid, key=key)
     for a, b in itertools.permutations(["p1", "p2", "p3"], 2):
-        survivor, absorbed = choose_survivor(session, "proposal", a, b)
+        survivor, _absorbed = choose_survivor(session, "proposal", a, b)
         assert survivor == min(a, b)
 
 
