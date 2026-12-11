@@ -1,6 +1,6 @@
-# EU Data Explorer – design brief (B0, DRAFT for gateway G-D1)
+# EU Data Explorer – design brief (B0, final at G-D1)
 
-Status: draft, not approved. HIG citations use `page.md › Heading` from `.design-rules/references/hig/`
+Status: **approved (owner, 2026-12-11), finalized against the CD manual** (Corporate Design, Universität Heidelberg; section 10). HIG citations use `page.md › Heading` from `.design-rules/references/hig/`
 (development reference only, never bundled). Statements marked *own judgement* are not Apple text.
 Brand colours confirmed against the official Heidelberg CD manual (Gestaltungshandbuch, p. 10 "Haus- und Zusatzfarben"), checked 2026-12-11 (see `tokens.css`).
 
@@ -121,7 +121,7 @@ durations to 0).
 - Fonts: system stack only; the CD typeface Trade Gothic is licensed and not embedded; no SF
   files or SF Symbols; one free icon set (e.g. Lucide) matched to text weight.
 - Glass/blur only on sidebar and toolbar, and none under reduced transparency (plan B5).
-- Seal/logo only with communications-office approval; otherwise neutral app icon in brand red.
+- Logo bundled, seal as app icon (owner decision 2026-12-11); usage rules in section 10.
 
 ## 8. Component map
 
@@ -142,12 +142,87 @@ durations to 0).
 Heading anchors were taken from the page headings in the pinned skill commit; the exact
 sub-bullet within each section is to be cited per UI PR (plan B5).
 
-## 9. Open points for G-D1
+## 9. G-D1 points (closed 2026-12-11)
 
-1. Owner approval of this brief, wireframes and tokens (not yet given).
-2. ~~Heidelberg values to be confirmed~~ **Done 2026-12-11:** `#C61826` (R198/G24/B38, Pantone 1805 C),
-   `#590D08` (R89/G13/B8, Pantone 175 C) and sand `#F4F1EA` (R244/G241/B234, Pantone Warm Gray 1 C)
-   match the CD manual p. 10. The manual's local copy is not in Git (`docs/local-files.md`).
-3. Seal/logo usage approval.
-4. Status colours (`--success/--warning/--danger/--info`) are own choices tuned for contrast, not
-   from the CD.
+1. Brief, wireframes, tokens: approved by the owner on condition of finalization against the CD manual (done, section 10).
+2. Heidelberg colours confirmed (`#C61826` Pantone 1805 C, `#590D08` Pantone 175 C, sand `#F4F1EA`; manual p. 10).
+3. Seal/logo: bundled in the app, seal as app icon (owner decision). Assets and notice in `explorer/design/brand/`.
+4. Status colours (`--success/--warning/--danger/--info`) are own choices tuned for contrast, not from the CD.
+5. Open: the CD offers a negative logo for dark grounds (manual p. 6) but it is not among the local files; see 10.2.
+
+## 10. Corporate design (manual pages cited as "CD p. n")
+
+### 10.1 Rules that apply (CD pp. 5-9)
+Logo = seal + separator + wordmark with claim, used only in this fixed combination (CD p. 5). Never recoloured,
+distorted, cropped or re-typeset. **Screens use the "geöffnetes Siegel"** (simplified: quatrefoils removed; CD p. 8,
+"Bildschirm ... um ein Verschwimmen zu vermeiden"); our derived PNGs come from the `small` source files, which are
+that version (checked: no quatrefoils in the gothic architecture). Colour version for all coloured media; b/w version
+only where colour is not possible (CD p. 6).
+
+### 10.2 Where the logo appears (and where not)
+HIG `branding.md › Best practices`: do not repeat the logo throughout the app; branding defers to content. So:
+
+| Place | Asset | Size | Notes |
+|---|---|---|---|
+| About window / first-run welcome | `logo-color-240w@1x/@2x.png` | seal a = 126 px, logo 240x126 px | Protection unit c = a/14 = 9 px; margin d = 2c = 18 px on all sides |
+| Sidebar header (wide layout), above "EU Data Explorer" | `logo-color-120w@1x/@2x.png` | seal a = 63 px, logo 120x63 px (`--logo-seal-size: 64px`) | c = 4.5 px (`--logo-clear`); nothing within c of the artwork |
+| Window title bar, table, inspector, sheets, narrow layout | none | - | content first; app name as text |
+| App icon (Dock, taskbar, installer) | seal only, `explorer/src-tauri/icons/*` | 1024 master | see 10.4 |
+
+Protection zone (CD p. 7): c = a/14 (check: CD p. 9 table, A4 a 35 mm / c 2.5 mm, A5 24.7 / 1.75 = 1:14); the zone is
+c around the logo's outer edge, margin d = 2c. The PNGs are trimmed to the artwork (no built-in margin), so the shell
+adds the margin with CSS (`padding: var(--logo-clear)` or more), never by editing the image. Min size: the CD states a
+minimum only in mm for print (a = 24.7 mm below A4 ~ 93 px at 96 dpi); for screens (own judgement) do not go below
+a = 56 px, where the wordmark cap height is still ~ 8 px.
+
+Light vs dark: the CD negative logo (p. 6: white wordmark, red seal, "only in exceptional cases on dark grounds") is
+**not in the files we have**, and recolouring the wordmark ourselves is forbidden. Decision (own judgement): in dark
+mode keep the **colour logo unchanged on a light plate** (`--brand-sand` background, radius `--radius-md`, padding
+c, which also satisfies the protection zone). The b/w files are bundled but unused in the UI (no b/w-only context
+yet; reserved for print/exports). Open: ask Kommunikation und Marketing for the negative version; swapping it in
+later removes the plate.
+
+Shell instructions for B1/B5 (not implemented here, `explorer/ui/` belongs to B1): `<img>` with `srcset`
+(`@1x 1x, @2x 2x`), `width`/`height` attributes set to the CSS size, `alt="Universität Heidelberg"` in About and
+`alt=""` (decorative, adjacent text "EU Data Explorer") in the sidebar; no `filter`, `opacity`, `object-fit: cover`
+or CSS transforms on the image; plate only in dark mode. Import assets from `explorer/design/brand/` through Vite
+(copy at build time; the folder is not moved).
+
+### 10.3 Typography (CD p. 11)
+CD: Trade Gothic LT Std Bold + Light; headlines in capitals with Bold/Light contrast; Light for sublines; running
+text Light in print, headings Bold. Trade Gothic is a licensed font and **not embedded** (system stack stays, plan B0
+item 6). Mapping (own judgement, checked against HIG):
+
+- HIG `typography.md › Ensuring legibility`: "avoid light font weights" -> the CD's Light is **not** used; the contrast
+  is expressed as Bold (`--brand-headline-weight: 700`) against Regular body text.
+- Capitals: only for brand surfaces (About title, welcome/empty-state headline), via
+  `--brand-headline-transform: uppercase`, never for table headers, sidebar items, buttons or data (legibility,
+  German compounds, and `typography.md › Conveying hierarchy` expects weight/size, not case, for hierarchy).
+- HIG `branding.md › Best practices` ("custom font for headlines, system fonts for body") would permit Trade Gothic for
+  headlines; we do not, for licensing. If the university provides a webfont licence later, only `--font` for
+  headline surfaces changes.
+- Dynamic type/text sizes stay as in the token scale.
+
+### 10.4 App icon
+Seal only (the round "Bildzeichen", geöffnete version, unaltered), colour, on a transparent canvas. HIG
+`app-icons.md › Design` ("embrace simplicity", "details may be hard to discern at smaller sizes"),
+`› Icon shape` (system masks square layers) and `› Specifications` (macOS 1024x1024). A circular seal is not a square layer, so
+(own judgement, matching the standard macOS icon template proportion of a 824 px shape on a 1024 canvas, and
+Windows guidance to leave a little margin) the seal is scaled to 824 px and centred on a transparent 1024 canvas
+(100 px margin). No shadow, gloss or other effects. At 16/32 px it reads as a brand-red disc with the dark rim; the
+architecture is not resolvable, which is expected at those sizes. Open: macOS shows non-masked icons as is; if it
+looks undersized next to rounded-square neighbours, a squircle plate would be needed (owner decision, would add an
+element to the seal artwork's surroundings, not to the seal).
+
+### 10.5 Colour
+Already in place and confirmed (CD p. 10): `--brand-red`, `--brand-red-dark`, `--brand-sand`; usage in section 7.
+
+### 10.6 Grid, header line, sender hierarchy, shoulder height (CD pp. 14-18)
+These define print layouts (DIN formats, siegeleinheit grid, logo always top right, shoulder height of 1.5 units,
+headlines starting c below it). They do **not** transfer to a resizable desktop window; adopted only in spirit:
+- Logo top right, always the same place: **not adopted** (the app's own sidebar header carries the logo; the window
+  chrome and the Apple split layout in section 3/4 take precedence, D4).
+- Sender hierarchy (department left of the university): not applicable (single sender, the app).
+- Headline offset of c below the logo / shoulder height: adopted only for the About window: headline starts c
+  (9 px) below the logo's protection zone; otherwise not used.
+- Spacing derived from the seal unit: not adopted; the spacing scale of tokens.css stays (HIG-based).

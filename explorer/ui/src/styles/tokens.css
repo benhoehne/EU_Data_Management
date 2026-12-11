@@ -59,6 +59,12 @@
   --text-footnote: 0.8125rem;
   --text-caption: 0.75rem;
 
+  /* ---- CD mapping (G-D1; brief section 10). Additive. ---- */
+  --brand-headline-weight: 700;          /* CD: Trade Gothic Bold headlines; system Bold */
+  --brand-headline-transform: uppercase; /* CD: capitals; brand surfaces only (About, empty states) */
+  --logo-seal-size: 64px;                /* seal diameter a in the sidebar; About window uses 126px */
+  --logo-clear: calc(var(--logo-seal-size) / 14); /* protection unit c = a/14 (CD manual p. 7, 9) */
+
   /* ---- Shape and spacing ---- */
   --radius-sm: 6px;
   --radius-md: 10px;
