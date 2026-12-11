@@ -3,7 +3,7 @@
 Work log for the implementation of
 `entwicklungsleitfaden_portal_sqlite_sync_v1_1.md`.
 
-> **Since 2026-12-10 the forward plan is [`entwicklungsplan_v2.md`](entwicklungsplan_v2.md)**
+> **Since 2026-12-10 the forward plan is [`docs/entwicklungsplan_v2.md`](docs/entwicklungsplan_v2.md)**
 > (two products: *EU Data Sync* in Python and *EU Data Explorer* in Rust/Tauri, with steps,
 > breakpoints, decision points and gateways). The table below covers the v1.1 guide; new work is
 > tracked against the v2 step IDs (0.x, P0, A1–A8, B0–B8) in the section "Plan v2 status".
@@ -676,7 +676,7 @@ Run against a temporary config/database in `/tmp` (not committed):
 
 Decisions recorded 2026-12-10 (plan §3): D2 read-only published snapshot + changesets (edits
 and match decisions); D3 Tauri 2; D5 NSIS per-user (`currentUser`), no admin; D6 WebView2
-`embedBootstrapper`; D7 app updates via the shared folder (`releases/`, minisign-signed); D8 no
+`embedBootstrapper`; D7 app updates via public GitHub Releases (minisign-signed; shared-folder `releases/` only as fallback); D8 no
 code signing – verified in P0; D9 all runs manually triggered (fetch about weekly); D10 shared
 Teams/OneDrive library linked into the local file system, root configured once per machine,
 no per-folder permissions → integrity by signed manifest/releases; D11 matching driven by a
@@ -689,9 +689,34 @@ Facts measured for the plan (live DB, read-only): 15 proposals without `number` 
 projects share `number` with a proposal; no retained payloads yet; DB 7.4 MB, journal mode
 DELETE.
 
+### Review and automation (2026-12-11)
+
+State found: CI green on `5fef438` (sync, explorer); no GitHub release yet; plan steps done: 0.1, 0.2,
+P0.1/P0.2; open: P0.3 (owner), everything from A1/A5 on. Cause of the slow progress: all work was
+sequential and manual (release = build by hand, sign by hand, upload by hand; no agent setup).
+
+Done today:
+- **Automated release** (`.github/workflows/release.yml`, owner decision: signing key as a GitHub
+  secret in a protected environment): push tag `vX.Y.Z` on `main` -> build both installers (reuses
+  `explorer.yml`) -> job `sign-and-publish` waits for the owner's approval in environment `release`
+  -> signs `latest.json` with secret `MINISIGN_KEY` -> draft release, all files attached, then
+  published. `make_release.py` now refuses to sign if the key does not match the public key embedded
+  in the app. Manual run with publish=false = dry run (signed files as workflow artifact).
+  **Plan D7 change:** the signing key is no longer "never in CI"; GitHub is still not trusted for
+  *content* (app verifies signature + SHA-256), but anyone controlling the repo admin / the secret
+  can now sign. Mitigation: required reviewer + 2FA. Not Authenticode: SmartScreen stays (D8).
+- **Production key generated** (id `8F30257548BD49F1`, local `sync/runtime/keys/minisign.key`); the P0 test
+  key is kept as `minisign-p0-test.key`. Public key in `explorer/src-tauri/pubkey/minisign.pub`
+  replaced -> the 0.0.1 test build on the dev machine must be reinstalled from a new build.
+- `CLAUDE.md` (rules for all agents), seven agents in `.claude/agents/` (model: sonnet), reports go to
+  `docs/status/` (no parallel edits of this file), `dependabot.yml`.
+- Still manual by design: portal login (`cycle --fetch`), P0.3 device checks, owner gateways.
+- **Owner TODO to activate the release:** install `gh`, `gh auth login`, create environment `release`
+  with required reviewer, set secret `MINISIGN_KEY` (see `docs/windows-deployment.md` §2).
+
 ## Next steps
 
-> Superseded by `entwicklungsplan_v2.md` §8; kept for history.
+> Superseded by `docs/entwicklungsplan_v2.md` §8; kept for history.
 
 1. Bootstrap importer for legacy Excel/Lists data and safe linking (§9).
 2. Configurable Excel profiles (columns, filters, "laufend" rule once decided).

@@ -63,6 +63,8 @@ fn make_release(work: &Path, key_dir: &Path, installer: &Path, out: &Path) -> Op
         .arg(installer)
         .arg("--key")
         .arg(key_dir.join("minisign.key"))
+        .arg("--expect-public")
+        .arg(key_dir.join("minisign.pub"))
         .arg("--out")
         .arg(out)
         .output()

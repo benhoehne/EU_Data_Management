@@ -1,6 +1,6 @@
 """Build the signed release files for GitHub Releases (primary update channel, decision D7).
 
-The operator signs on their own machine: the private key never goes to GitHub or into CI.
+Signing happens in release.yml (key = secret of the protected environment "release") or on the operator machine.
 This module only builds the files to attach to a release:
 
     EU-Data-Explorer_<version>_x64-setup.exe     the installer, under a safe ASCII name

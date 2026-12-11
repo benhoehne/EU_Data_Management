@@ -17,6 +17,12 @@ on:
       - "sync/scripts/p0_publish_fixture.py"
       - "sync/scripts/make_release.py"
       - ".github/workflows/explorer.yml"
+  workflow_call:
+    # used by release.yml (tag build): same checks, same installers
+    inputs:
+      version:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       version:

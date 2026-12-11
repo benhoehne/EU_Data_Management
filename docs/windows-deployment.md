@@ -20,36 +20,43 @@ The app is **unsigned** (decision D8). The installer is a per-user NSIS setup
 (`installMode: currentUser`, runs as the invoking user, no UAC prompt) and embeds the WebView2
 bootstrapper (decision D6). Nothing is written to `Program Files` or `HKLM`.
 
-## 2. Releasing a version (operator routine)
+## 2. Releasing a version (automated)
 
-The app updates itself from the **public GitHub Releases** of this repository, and first
-installs come from the same page. **You sign; GitHub only stores files.** The private key stays
-on your machine (`sync/runtime/keys/minisign.key`, see `docs/local-files.md`).
+The app updates itself from the **public GitHub Releases** of this repository; first installs come
+from the same page. The release is built, signed and published by `.github/workflows/release.yml`.
 
-1. **Build the installer** with the GitHub Actions workflow *explorer* (Actions › explorer › Run
-   workflow, enter the version, e.g. `0.0.2`). Download the artifact and unzip it with
-   Explorer's *Extract all* (the file is named `EU-Data-Explorer_<version>_x64-setup.exe`).
-2. **Sign:**
+**To release:** merge to `main`, then
 
-   ```powershell
-   cd sync
-   python scripts\make_release.py --version 0.0.2 `
-     --windows "<path>\EU-Data-Explorer_0.0.2_x64-setup.exe" --notes "what changed"
-   ```
+```powershell
+git tag v0.0.2
+git push origin v0.0.2
+```
 
-   This writes `sync\runtime\release-0.0.2\` with the installer (safe ASCII name), `latest.json`
-   and `latest.json.minisig`, and checks its own signature before it finishes.
-3. **Publish:** GitHub › Releases › *Draft a new release*, tag `v0.0.2` (must equal the version),
-   attach **all three files**, tick *Set as the latest release*, leave *pre-release* and *draft*
-   off, publish. A draft or pre-release is invisible to the app.
-4. **Check:** a running older app shows the update on the next start (or press *Check for
-   update*); the first install is the installer from the Releases page.
+The workflow builds the Windows setup and the macOS app, then pauses at the environment *release*:
+open Actions › release › *Review deployments* › approve. It then signs `latest.json` with the
+production key, creates a draft release, attaches the installers, `latest.json` and
+`latest.json.minisig`, and publishes it (latest, not pre-release). Release notes = the commit
+subjects since the previous tag. A tag that is not on `main` is refused.
 
-The public key embedded in the app (`explorer/src-tauri/pubkey/minisign.pub`) must be the one
-that matches `runtime/keys/minisign.key`; the app refuses everything signed with another key.
+**Dry run:** Actions › release › *Run workflow* with a version: builds and signs, publishes nothing;
+the signed files are a workflow artifact.
 
-**Fallback channel (shared folder):** if users cannot reach GitHub (offline, proxy), the same
-files can be placed in `<shared folder root>\EU-Data-Explorer\releases\` with
+**One-time setup (owner):**
+1. Install the GitHub CLI (`winget install GitHub.cli`, or the portable zip) and run `gh auth login`.
+2. Settings › Environments › New environment `release`; tick *Required reviewers* and add yourself;
+   restrict deployment to tags `v*`.
+3. Store the production key as the environment secret (never paste it anywhere else):
+   `gh secret set MINISIGN_KEY --env release < sync\runtime\keys\minisign.key`
+4. Keep a copy of `minisign.key` in the password manager; protect the GitHub account with 2FA.
+   The workflow fails if the key does not match `explorer/src-tauri/pubkey/minisign.pub`.
+
+**Trust:** the app trusts only a `latest.json` signed with this key and an installer matching its
+SHA-256 and size. Whoever can read the secret or approve the workflow can ship an update; that is why
+the environment needs a reviewer. This is update signing, not Windows code signing (SmartScreen
+warning stays, D8). Manual route (no CI): `python sync\scripts\make_release.py ...` still works.
+
+**Fallback channel (shared folder):** if users cannot reach GitHub, the same files can be placed in
+`<shared folder root>\EU-Data-Explorer\releases\` with
 `python scripts\p0_publish_fixture.py "<shared folder root>" --seq <n> --release <version> --windows "<setup>"`.
 The app uses it only when GitHub is unreachable.
 
@@ -61,10 +68,8 @@ test; the app only looks at the latest non-draft, non-pre-release), then start t
 
 **Never overwrite or lose `sync/runtime/keys/minisign.key`.** If it is lost, every installed app
 must be reinstalled once (the embedded public key no longer matches anything the operator can
-sign). Keep a copy in the password manager. The P0 key is a test key and is replaced by the
-production key before the first real release; the production key is generated the same way and
-the public key is committed to `explorer/src-tauri/pubkey/minisign.pub` in the same commit as
-the build that embeds it.
+sign). Keep a copy in the password manager. The production key (id 8F30257548BD49F1) replaced the P0 test key on 2026-12-11; apps built with the
+test key must be reinstalled once.
 
 ## 3. Install click-paths (to be completed from the pilot)
 
@@ -95,7 +100,7 @@ to it; Win 11 always has WebView2, so that setting is insurance that cannot be e
 | Shared folder path configurable, manifest + snapshot read | ☐ | ☐ | ☐ |
 | Real operator-shaped path (umlaut, spaces, > 260 characters) works | ☐ | ☐ | ☐ |
 | Changeset arrives on the operator laptop via OneDrive | ☐ | ☐ | ☐ |
-| Update 0.0.1 → 0.0.2 from `releases/` without admin | ☐ | ☐ | ☐ |
+| Update 0.0.1 → 0.0.2 from **GitHub Releases** without admin (and fallback to `releases/` when GitHub is unreachable) | ☐ | ☐ | ☐ |
 | Update while the OneDrive file is "online-only" (Files On-Demand) | ☐ | ☐ | ☐ |
 | Path length: open exported/staged files and the `inbox/` file from the **real** root (Explorer, Excel, OneDrive client, no errors). If this fails → use the short-root fallback (§6) | ☐ | – | ☐ |
 | macOS: record the actual library path pattern (`~/Library/CloudStorage/OneDrive-…`) | – | – | ☐ |

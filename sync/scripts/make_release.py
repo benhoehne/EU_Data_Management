@@ -32,6 +32,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--notes", default="", help="short release notes shown in the app")
     parser.add_argument("--key", type=Path, default=resolve_local_path("runtime/keys/minisign.key"))
     parser.add_argument("--out", type=Path, help="default: runtime/release-<version>")
+    parser.add_argument(
+        "--expect-public",
+        type=Path,
+        default=Path(__file__).resolve().parents[2] / "explorer/src-tauri/pubkey/minisign.pub",
+        help="public key embedded in the app; signing fails if the secret key does not match it",
+    )
     args = parser.parse_args(argv)
 
     installers: dict[str, Path] = {}
@@ -45,6 +51,14 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"signing key not found: {args.key} (see docs/local-files.md)")
 
     pair = minisign.load_secret_key(args.key)
+    # The key must be the one embedded in the app, otherwise no installed app accepts the release.
+    if args.expect_public.is_file():
+        embedded = args.expect_public.read_text(encoding="utf-8").strip().splitlines()[-1].strip()
+        if embedded != pair.public_key_base64():
+            parser.error(
+                f"signing key {pair.key_id} does not match the public key embedded in the app "
+                f"({args.expect_public}); refusing to sign"
+            )
     out = args.out or resolve_local_path(f"runtime/release-{args.version}")
     latest = build_release_files(out, pair, args.version, installers, args.notes)
 
