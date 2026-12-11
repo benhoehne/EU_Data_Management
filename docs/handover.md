@@ -62,8 +62,10 @@ empty in the app).
    Fachgebiet (5), Berater (5), Institut (71) as dropdowns; Kontaktdaten Projektleiter, Bemerkung Status,
    Interne Bemerkung, Anschubfinanzierung as text; Overhead as number; on proposals **and** projects;
    all visible to all app users; **no import of the old list rows – fields start empty**).
-   - Package a (agent `fields-v1.2`, running): `add_choices` (contract v1.2) + `portal-sync fields apply`.
-   - Package b (after B5 merges): portal-derived columns in Python explore + Rust query with parity:
+   - Package a merged: `add_choices` (contract v1.2) + `portal-sync fields apply` (`docs/status/fields-v1.2.md`).
+     Owner applies `sync/runtime/fields.toml` himself after `git pull`. Open: UI "Add choice" action and
+     `ConflictKind::AddChoices` display (B6 UI); `fields apply` relabels system fields like `pi` if listed.
+   - Package b (agent `derived-columns`, running): portal-derived columns in Python explore + Rust query with parity:
      own organisation's role, own requested EU contribution ("Antragssumme"), call year
      ("Ausschreibungsjahr"), own EU contribution of the linked project ("Bewilligungssumme"); acronym
      and title as separate columns. Own row = partner `source_key` == `organisation_key` (no PIC in the
