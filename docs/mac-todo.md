@@ -12,11 +12,11 @@ as they come up; agents append here instead of editing `progress.md`.
       required reviewer; restrict deployment to tags `v*`:
       `gh api -X PUT repos/benhoehne/EU_Data_Management/environments/release -f 'deployment_branch_policy[protected_branches]=false' -f 'deployment_branch_policy[custom_branch_policies]=true'`
       (or in the web UI; the CLI call does not add the reviewer, do that in the UI).
-- [ ] Store the signing key as environment secret `MINISIGN_KEY`. The key file exists **only on the
-      Windows machine** (`sync/runtime/keys/minisign.key`). Do not copy it to the Mac. Instead paste
-      its content once in the web UI on the Windows machine (Settings › Environments › release ›
-      Add secret; no `gh` needed), or transfer it per `docs/local-files.md` and delete the copy
-      afterwards.
+- [ ] Store the signing key as environment secret `MINISIGN_KEY`. The key file is on the
+      Windows machine (`sync/runtime/keys/minisign.key`) and is to be on both machines (owner
+      moves it by hand, see `docs/local-files.md`). Set the secret from either machine:
+      `gh secret set MINISIGN_KEY --env release < sync/runtime/keys/minisign.key` (Mac), or paste
+      it in the web UI (Settings › Environments › release › Add secret; works on Windows too).
 - [ ] Back up `minisign.key` in the password manager; enable 2FA on the GitHub account.
 - [ ] Run the workflow *release* manually with version `0.0.2`, publish off (dry run), check the
       signed artifact.
