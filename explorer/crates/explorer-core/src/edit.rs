@@ -78,7 +78,7 @@ pub struct Editor<'a> {
 
 /// Field definitions of the snapshot plus those of pending `define_field` entries.
 pub(crate) fn pending_field_defs(queue: &PendingQueue) -> Vec<FieldDef> {
-    queue
+    let mut defs: Vec<FieldDef> = queue
         .entries()
         .iter()
         .filter(|e| !matches!(e.state, EntryState::Conflict(_)))
@@ -105,7 +105,43 @@ pub(crate) fn pending_field_defs(queue: &PendingQueue) -> Vec<FieldDef> {
             }),
             _ => None,
         })
+        .collect();
+    for def in &mut defs {
+        apply_pending_choices(def, queue);
+    }
+    defs
+}
+
+/// Values of pending `add_choices` entries (not in conflict) for one field, in queue order.
+fn pending_added_choices<'q>(queue: &'q PendingQueue, field_id: &str) -> Vec<&'q String> {
+    queue
+        .entries()
+        .iter()
+        .filter(|e| !matches!(e.state, EntryState::Conflict(_)))
+        .filter_map(|e| match &e.operation {
+            Operation::AddChoices {
+                field_id: f,
+                choices,
+            } if f == field_id => Some(choices.iter()),
+            _ => None,
+        })
+        .flatten()
         .collect()
+}
+
+/// A choice field as it will be once the queued `add_choices` entries are ingested, so values
+/// added in the same queue can be used by edits before the operator has ingested them.
+pub(crate) fn apply_pending_choices(def: &mut FieldDef, queue: &PendingQueue) {
+    if def.field_type != FieldType::Choice {
+        return;
+    }
+    let mut choices = def.choices.take().unwrap_or_default();
+    for added in pending_added_choices(queue, &def.id) {
+        if !choices.contains(added) {
+            choices.push(added.clone());
+        }
+    }
+    def.choices = Some(choices);
 }
 
 pub(crate) fn lookup_field(
@@ -113,7 +149,8 @@ pub(crate) fn lookup_field(
     queue: &PendingQueue,
     field_id: &str,
 ) -> Result<Option<FieldDef>> {
-    if let Some(def) = find_field(conn, field_id)? {
+    if let Some(mut def) = find_field(conn, field_id)? {
+        apply_pending_choices(&mut def, queue);
         return Ok(Some(def));
     }
     Ok(pending_field_defs(queue)
@@ -386,6 +423,47 @@ impl<'a> Editor<'a> {
         self.queue
             .apply_batch(&[], Vec::new(), vec![(operation, None)], self.snapshot_seq)?;
         Ok(field_id)
+    }
+
+    /// Append dropdown values to a choice field (contract v1.2). Values the field has already
+    /// (including pending ones) are skipped; returns the values that were queued (empty = there
+    /// was nothing to add). Never removes or renames a value.
+    pub fn add_choices(&mut self, field_id: &str, values: &[String]) -> Result<Vec<String>> {
+        let Some(def) = lookup_field(self.conn, self.queue, field_id)? else {
+            return edit("unknown field");
+        };
+        if def.owner != "user" {
+            return edit("portal fields cannot get choices");
+        }
+        if def.archived {
+            return edit("this field is archived");
+        }
+        if def.field_type != FieldType::Choice {
+            return edit("only choice fields have choices");
+        }
+        let have: HashSet<&String> = def.choices.iter().flatten().collect();
+        let mut seen: HashSet<String> = HashSet::new();
+        let mut new = Vec::new();
+        for value in values {
+            let value = value.trim().to_string();
+            if !have.contains(&value) && seen.insert(value.clone()) {
+                new.push(value);
+            }
+        }
+        if values.iter().all(|v| v.trim().is_empty()) {
+            return edit("enter at least one value");
+        }
+        if new.is_empty() {
+            return Ok(new);
+        }
+        let operation = Operation::AddChoices {
+            field_id: def.id.clone(),
+            choices: new.clone(),
+        };
+        operation.validate(0)?;
+        self.queue
+            .apply_batch(&[], Vec::new(), vec![(operation, None)], self.snapshot_seq)?;
+        Ok(new)
     }
 
     /// Archive a user field (hidden, values kept). The predefined `pi` cannot be archived.

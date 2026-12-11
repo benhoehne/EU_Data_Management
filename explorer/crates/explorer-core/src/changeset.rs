@@ -65,7 +65,7 @@ pub enum CandidateStatus {
     Superseded,
 }
 
-/// The six operations of the contract. Unknown keys are refused so that a typo cannot silently
+/// The seven operations of the contract (`add_choices` since v1.2). Unknown keys are refused so that a typo cannot silently
 /// change the meaning of a file.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -95,6 +95,12 @@ pub enum Operation {
     },
     ArchiveField {
         field_id: String,
+    },
+    /// Append values to an existing choice field (contract v1.2). Never removes or renames;
+    /// values that exist already are ignored by the ingest.
+    AddChoices {
+        field_id: String,
+        choices: Vec<String>,
     },
     DecideMatch {
         candidate_id: String,
@@ -241,6 +247,21 @@ impl Operation {
             Operation::ArchiveField { field_id } => {
                 if !is_uuid(field_id, false) {
                     return Err(at("field_id must be a UUID"));
+                }
+            }
+            Operation::AddChoices { field_id, choices } => {
+                if !is_uuid(field_id, false) {
+                    return Err(at("field_id must be a UUID"));
+                }
+                let mut seen = HashSet::new();
+                let ok = !choices.is_empty()
+                    && choices
+                        .iter()
+                        .all(|c| (1..=100).contains(&char_len(c)) && seen.insert(c));
+                if !ok {
+                    return Err(at(
+                        "choices must be unique, non-empty and at most 100 characters",
+                    ));
                 }
             }
             Operation::DecideMatch {
@@ -399,7 +420,7 @@ mod tests {
     #[test]
     fn contract_example_parses_and_round_trips_losslessly() {
         let cs = Changeset::parse(SAMPLE.as_bytes()).unwrap();
-        assert_eq!(cs.operations.len(), 6 + 1); // all six operations, set_value twice
+        assert_eq!(cs.operations.len(), 7 + 1); // all seven operations, set_value twice
         let kinds: Vec<&str> = cs
             .operations
             .iter()
@@ -407,6 +428,7 @@ mod tests {
                 Operation::SetValue { .. } => "set_value",
                 Operation::DefineField { .. } => "define_field",
                 Operation::ArchiveField { .. } => "archive_field",
+                Operation::AddChoices { .. } => "add_choices",
                 Operation::DecideMatch { .. } => "decide_match",
                 Operation::CreateMatch { .. } => "create_match",
                 Operation::UndoMerge { .. } => "undo_merge",
@@ -416,6 +438,7 @@ mod tests {
             "set_value",
             "define_field",
             "archive_field",
+            "add_choices",
             "decide_match",
             "create_match",
             "undo_merge",

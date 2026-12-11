@@ -105,8 +105,44 @@ Files arrive in `inbox/<user>/`. Rules (details in `docs/entwicklungsplan_v2.md`
   other operations of the same changeset still apply (status `partial`),
 - two users defining the same field key and type become one definition; same key but another type
   is a conflict for the operator: decide which definition stays and tell both users,
+- `add_choices` (contract v1.2) appends values to a `choice` field; known values are ignored; it
+  conflicts if the field is unknown, archived or not a choice field,
 - match operations (`decide_match`, `create_match`, `undo_merge`) need the matching module (A3);
   until it exists, such changesets stay in `inbox/` as "pending".
+
+## Predefining fields and dropdown values: `portal-sync fields apply`
+
+Everyone may create fields in the app (plan D13). To predefine fields yourself, or to add dropdown
+values later, keep a local definitions file at `sync/runtime/fields.toml` (git-ignored; start from
+`sync/fields.example.toml`):
+
+```toml
+[[field]]
+key = "status"                       # ^[a-z][a-z0-9_]{0,63}$
+label = "Status"
+type = "choice"                      # text | number | date | bool | choice | user
+entity_types = ["proposal", "project"]
+choices = ["A", "B"]                 # required for choice, forbidden otherwise
+```
+
+```
+portal-sync fields apply runtime/fields.toml --dry-run   # print the plan, write nothing
+portal-sync fields apply runtime/fields.toml             # apply to the master
+```
+
+- One output line per field and entity type: `defined`, `choices +N` (plus `label 'old' -> 'new'` if
+  the label changed) or `unchanged`. Run `portal-sync cycle` afterwards to publish; users see the
+  fields with the next snapshot.
+- Idempotent: a missing key is defined (id is a UUIDv5 of `entity_type:key`, the same on every
+  machine); an existing key of the same type gets its missing choices appended and its label
+  updated. It never removes, renames or archives anything and never touches values.
+- A type mismatch, an archived field, a key that is a portal column, or an invalid file is an
+  error (one line, exit code 2) and **nothing is written** (all or nothing).
+- Same rules as the changeset ingest (`define_field` / `add_choices` share their service code);
+  `created_by` is `operator`, rows appear in the edit log. It takes the cycle lock and is refused on
+  a handed-over master (exit 36) like `cycle`.
+- Dropdown values can also be added by every user in the app (`add_choices`); this command is for the
+  values you want in place from the start. Removing or renaming a value is not supported.
 
 ## Moving the operator role to the other machine
 

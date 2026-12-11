@@ -13,6 +13,7 @@ from .adapters.excel import export_excel
 from .config import AppConfig, load_config, resolve_local_path
 from .domain.entities import ALL_ENTITY_TYPES, entity_type_from
 from .errors import PortalSyncError, SourceSchemaChangedError, StaleMasterError
+from .fields_cli import fields_app
 from .matches_cli import matches_app
 from .persistence import database
 from .services.ingest import ingest_payload
@@ -34,6 +35,7 @@ app.add_typer(export_app, name="export")
 app.add_typer(auth_app, name="auth")
 app.add_typer(sync_app, name="sync")
 app.add_typer(matches_app, name="matches")
+app.add_typer(fields_app, name="fields")
 
 ConfigOpt = Annotated[str | None, typer.Option("--config", "-c", help="Path to TOML config file")]
 

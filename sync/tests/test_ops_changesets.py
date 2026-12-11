@@ -310,3 +310,91 @@ def test_garbage_files_never_crash_the_run(env, bad):
     (folder / "bad.json").write_text(bad)
     result = run_ingest(env, quarantine_hours=0)
     assert result.files[0].status == "rejected"
+
+
+# ---------------------------------------------------------------- add_choices (contract v1.2) ---
+def prio(env):
+    return env.builder.uid("f:priority")
+
+
+def choices_of(env, field_id):
+    return json.loads(env.db().execute(
+        "SELECT choices_json FROM field_definitions WHERE id=?", (field_id,)).fetchone()[0])
+
+
+def add_op(field_id, *values):
+    return {"op": "add_choices", "field_id": field_id, "choices": list(values)}
+
+
+def test_add_choices_appends_in_order_and_is_logged(env):
+    env.write_changeset(120, [add_op(prio(env), "urgent", "low", "blocked")])
+    run_ingest(env)
+    status, results = status_of(env, 120)
+    assert status == "applied" and results == [{"op_index": 0, "status": "applied"}]
+    assert choices_of(env, prio(env)) == ["low", "medium", "high", "urgent", "blocked"]
+    row = env.db().execute(
+        "SELECT op, author, field_id, detail_json FROM edit_log WHERE changeset_id=?",
+        (cs_id(120),)).fetchone()
+    assert row[:3] == ("add_choices", "carol", prio(env))
+    assert json.loads(row[3]) == {"added": ["urgent", "blocked"]}
+
+
+def test_add_choices_is_idempotent_and_all_present_changes_nothing(env):
+    env.write_changeset(121, [add_op(prio(env), "high", "extra")])
+    env.write_changeset(122, [add_op(prio(env), "extra", "medium")], created="2026-04-01T11:00:00Z")
+    run_ingest(env)
+    assert status_of(env, 121)[0] == "applied" and status_of(env, 122)[0] == "applied"
+    assert choices_of(env, prio(env)) == ["low", "medium", "high", "extra"]
+    logged = env.db().execute(
+        "SELECT COUNT(*) FROM edit_log WHERE op='add_choices'").fetchone()[0]
+    assert logged == 1  # the second changeset changed nothing and logged nothing
+
+
+def test_add_choices_conflicts_unknown_archived_and_not_choice(env):
+    notes, legacy = env.builder.uid("f:notes"), env.builder.uid("f:legacy")
+    env.write_changeset(123, [
+        add_op("99999999-9999-4999-8999-999999999999", "x"),
+        add_op(legacy, "x"),
+        add_op(notes, "x"),
+        add_op(pi(env), "x"),
+    ])
+    run_ingest(env)
+    status, results = status_of(env, 123)
+    assert status == "conflict"
+    assert [r["reason"] for r in results] == [
+        "unknown field", "field is archived", "field is not a choice field",
+        "field is not a choice field"]
+    assert choices_of(env, prio(env)) == ["low", "medium", "high"]
+
+
+def test_add_choices_then_set_value_in_the_same_changeset(env):
+    ops = [add_op(prio(env), "urgent"), set_op(env, "p1", prio(env), 1, "urgent")]
+    env.write_changeset(124, ops)
+    run_ingest(env)
+    assert status_of(env, 124)[0] == "applied"
+    assert value(env, "p1", prio(env))[0] == "urgent"
+
+
+def test_set_value_on_a_choice_field_is_validated_against_the_choices(env):
+    env.write_changeset(125, [set_op(env, "p1", prio(env), 1, "urgent")])
+    run_ingest(env)
+    status, results = status_of(env, 125)
+    assert status == "conflict" and "not one of the field's choices" in results[0]["reason"]
+    assert value(env, "p1", prio(env))[:2] == ("high", 1)
+
+
+def test_add_choices_on_a_field_defined_earlier_in_the_same_changeset(env):
+    ops = [
+        {"op": "define_field", "field_id": NEW_FIELD, "entity_type": "project", "key": "stage",
+         "label": "Stage", "type": "choice", "choices": ["a"]},
+        add_op(NEW_FIELD, "b", "a"),
+    ]
+    env.write_changeset(126, ops)
+    run_ingest(env)
+    assert status_of(env, 126)[0] == "applied"
+    assert choices_of(env, NEW_FIELD) == ["a", "b"]
+
+
+def test_add_choices_schema_invalid_changeset_is_rejected(env):
+    env.write_changeset(127, [add_op(prio(env), "a", "a")])
+    assert run_ingest(env).files[0].status == "rejected"

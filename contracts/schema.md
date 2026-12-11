@@ -1,4 +1,4 @@
-# Contract schema (version 1) - FROZEN v1 (G3, 2026-12-11)
+# Contract schema (version 1, minor 1.2) - FROZEN v1 (G3, 2026-12-11)
 
 **Status: frozen v1 (G3, 2026-12-11).** This file, `changeset.schema.json`, `manifest.schema.json`
 and `field_ownership.md` form contract v1. Change policy:
@@ -93,7 +93,10 @@ choice/user as is, number as decimal text, bool as `true`/`false`, date as `YYYY
 
 ### `edit_log` (append-only; UPDATE/DELETE are blocked by triggers)
 `id`, `changeset_id`, `op_index`, `op`, `author`, `at`, `entity_type`, `entity_id`, `field_id`,
-`old_value`, `new_value`, `detail_json`. The app may show history from it.
+`old_value`, `new_value`, `detail_json`. The app may show history from it. `op` is a changeset
+operation name; rows written by the operator command `portal-sync fields apply` have
+`changeset_id` NULL, `author` `operator` and `op` `define_field`, `add_choices` or `set_label`
+(label update, `detail_json` = `{old, new}`). Readers ignore `op` values they do not know.
 
 ### `applied_changesets`
 `changeset_id` PK, `status` (`applied` \| `partial` \| `conflict` \| `rejected`), `reason`,
@@ -123,6 +126,29 @@ again), `detail_json`. `undo_merge.merge_id` refers to `id`.
 `acronym_history` (migration `0004`: `entity_type` (plural), `entity_id`, `acronym`, first/last seen)
 keeps every acronym a record has carried. Published when present; the app's search also matches
 earlier acronyms through it and skips that part when the table is missing (older snapshots).
+
+## Contract v1.2 (additive, 2026-12-11): changeset operation `add_choices`
+`{op: "add_choices", field_id, choices[1..]}` appends values to an existing `choice` field
+(`field_definitions.choices_json`), in the given order after the existing ones. It never removes
+or renames a value. `format_version` stays 1 and there is no migration: only the operator ingest
+(and the app that writes it) learns the operation; the snapshot layout is unchanged.
+- Items follow the `define_field.choices` rules (1-100 characters, unique within the operation).
+- **Conflict** if the field is unknown, archived, not owned by `user`, or not of type `choice`.
+  The field may be defined by an earlier operation of the same changeset (or be an alias of a
+  definition merged into another one, as for `set_value`).
+- Values that already exist are ignored (idempotent). If all of them exist the result is
+  `applied` with no change and no `edit_log` row; otherwise one `edit_log` row (`op` =
+  `add_choices`, `detail_json` = `{"added": [...]}`) is written.
+- `set_value` on a `choice` field is validated against the current choices at ingest (a value
+  that is not a choice is a conflict), so an `add_choices` must precede the `set_value` that uses
+  the new value (same changeset is fine).
+- Compatibility: a reader that does not know the operation must treat it like any other
+  operation it has no special handling for. `applied_changesets.results_json` holds only
+  `{op_index, status, reason?}`, never the operation itself, so snapshots with such results are
+  readable by every app version. An ingest older than v1.2 rejects a changeset containing the
+  operation (schema `oneOf`) with a reason shown to the author.
+- The operator may also predefine fields and choices without a changeset:
+  `portal-sync fields apply <file.toml>` (same service functions, `created_by` = `operator`).
 
 ## Aliases (published when present, not relied on by the app)
 `entity_aliases` (migration `0004`: older portal keys of a record) is copied into the snapshot so

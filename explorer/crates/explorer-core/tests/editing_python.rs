@@ -628,3 +628,104 @@ fn normalise_pi_is_identical_to_python() {
         assert_eq!(rust.as_deref(), expected.as_str(), "probe {probe:?}");
     }
 }
+
+// ------------------------------------------------------------------------- add_choices (v1.2)
+
+fn choices(conn: &Connection, field: &str) -> Vec<String> {
+    explorer_core::fields::find_field(conn, field)
+        .unwrap()
+        .unwrap()
+        .choices
+        .unwrap()
+}
+
+#[test]
+fn add_choices_through_the_ingest_ends_in_the_state_the_app_predicted() {
+    let Some(fx) = setup() else { return };
+    let snap = fx.snapshot("snap1.sqlite3");
+    let p1 = id_of(&snap, "proposals", "p1");
+    let prio = field_id(&snap, "proposal", "priority");
+    let to_vec = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+
+    let mut alice = fx.queue("alice");
+    let new_field;
+    {
+        let mut ed = Editor::new(&snap, &mut alice, 1);
+        assert_eq!(
+            ed.add_choices(&prio, &to_vec(&["urgent", "low", "blocked"]))
+                .unwrap(),
+            to_vec(&["urgent", "blocked"])
+        );
+        ed.set_value_from_input(EntityType::Proposal, &p1, &prio, "urgent")
+            .unwrap();
+        new_field = ed
+            .define_field(explorer_core::edit::NewField {
+                entity_type: EntityType::Project,
+                key: "stage".into(),
+                label: "Stage".into(),
+                field_type: explorer_core::changeset::FieldType::Choice,
+                is_match_key: false,
+                choices: Some(to_vec(&["a"])),
+            })
+            .unwrap();
+        ed.add_choices(&new_field, &to_vec(&["b", "a"])).unwrap();
+    }
+    // what the app expects the field to look like once the queue is ingested
+    let predicted = record_detail(&snap, EntityType::Proposal, &p1, Some(&alice))
+        .unwrap()
+        .unwrap()
+        .fields
+        .iter()
+        .find(|f| f.field.id == prio)
+        .and_then(|f| f.field.choices.clone())
+        .unwrap();
+    let written = alice.flush(&fx.shared, "0.0.2").unwrap();
+    assert_valid_file(&written.written[0].path);
+    assert_eq!(statuses(&fx.ingest()), vec!["applied"]);
+
+    let after = fx.snapshot("snap2.sqlite3");
+    assert_eq!(choices(&after, &prio), predicted);
+    assert_eq!(
+        choices(&after, &prio),
+        to_vec(&["low", "medium", "high", "urgent", "blocked"])
+    );
+    assert_eq!(choices(&after, &new_field), to_vec(&["a", "b"]));
+    let r = reconcile(&after, &mut alice).unwrap();
+    assert_eq!((r.cleared, r.conflicts), (4, 0));
+    assert!(alice.is_empty());
+    let detail = record_detail(&after, EntityType::Proposal, &p1, None)
+        .unwrap()
+        .unwrap();
+    let f = detail
+        .fields
+        .iter()
+        .find(|f| f.field.key == "priority")
+        .unwrap();
+    assert_eq!(f.value.as_deref(), Some("urgent"));
+    // the same values again: applied with no change (idempotent), nothing is queued by the app
+    let mut again = fx.queue("alice");
+    assert!(Editor::new(&after, &mut again, 2)
+        .add_choices(&prio, &to_vec(&["urgent"]))
+        .unwrap()
+        .is_empty());
+}
+
+#[test]
+fn add_choices_on_a_field_archived_meanwhile_is_an_ingest_conflict_the_app_shows() {
+    let Some(fx) = setup() else { return };
+    let snap = fx.snapshot("snap1.sqlite3");
+    let prio = field_id(&snap, "proposal", "priority");
+    let mut alice = fx.queue("alice");
+    Editor::new(&snap, &mut alice, 1)
+        .add_choices(&prio, &["urgent".to_string()])
+        .unwrap();
+    alice.flush(&fx.shared, "0.0.2").unwrap();
+    fx.sql("UPDATE field_definitions SET archived_at='2026-04-01T00:00:00Z' WHERE key='priority'");
+    assert_eq!(statuses(&fx.ingest()), vec!["conflict"]);
+    let after = fx.snapshot("snap2.sqlite3");
+    assert_eq!(choices(&after, &prio), vec!["low", "medium", "high"]);
+    let r = reconcile(&after, &mut alice).unwrap();
+    assert_eq!((r.cleared, r.conflicts), (0, 1));
+    let views = conflict_views(&after, &alice).unwrap();
+    assert_eq!(views[0].reason, "field is archived");
+}

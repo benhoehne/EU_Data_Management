@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://eu-data-management.invalid/contracts/changeset.schema.json",
-  "title": "Changeset (contract format_version 1, frozen G3 2026-12-11)",
+  "title": "Changeset (contract format_version 1, frozen G3 2026-12-11; add_choices added in contract v1.2)",
   "description": "One file written by the Explorer app to inbox/<user>/ and applied idempotently by the operator ingest (portal-sync). Operations are applied in order. A changeset never contains portal data.",
   "type": "object",
   "additionalProperties": false,
@@ -54,6 +54,7 @@
         { "$ref": "#/$defs/set_value" },
         { "$ref": "#/$defs/define_field" },
         { "$ref": "#/$defs/archive_field" },
+        { "$ref": "#/$defs/add_choices" },
         { "$ref": "#/$defs/decide_match" },
         { "$ref": "#/$defs/create_match" },
         { "$ref": "#/$defs/undo_merge" }
@@ -106,6 +107,22 @@
       "properties": {
         "op": { "const": "archive_field" },
         "field_id": { "$ref": "#/$defs/uuid" }
+      }
+    },
+    "add_choices": {
+      "description": "Append values to an existing choice field (contract v1.2, additive; plan D13). Never removes or renames a value. Values already present are ignored (idempotent; if all are present the result is applied with no change). Conflict if the field is unknown, archived or not of type choice. The field may be defined by an earlier operation of the same changeset.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "field_id", "choices"],
+      "properties": {
+        "op": { "const": "add_choices" },
+        "field_id": { "$ref": "#/$defs/uuid" },
+        "choices": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "minItems": 1,
+          "uniqueItems": true
+        }
       }
     },
     "decide_match": {

@@ -23,6 +23,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from ..publishing.files import now_iso
+from ..services import user_fields
 from .contract import CHANGESET_FORMAT_VERSION, ENTITY_TABLES, validator
 from .layout import SharedLayout, sha256_bytes
 from .matching_hooks import MATCH_OPS, MatchConflict, MatchingHooks
@@ -170,11 +171,6 @@ def _resolve_entity(session, entity_type: str, entity_id: str):
     return None, False, "merge chain too long"
 
 
-def _portal_columns(session, entity_type: str) -> set[str]:
-    table = ENTITY_TABLES[entity_type]
-    return {r[1] for r in session.execute(text(f"PRAGMA table_info({table})"))}
-
-
 # ---------------------------------------------------------------- operations -------------------
 def _op_set_value(session, cs, idx, op, aliases) -> OpResult:
     definition = _field(session, op["field_id"], aliases)
@@ -236,53 +232,30 @@ def _op_set_value(session, cs, idx, op, aliases) -> OpResult:
 
 def _op_define_field(session, cs, idx, op, aliases) -> OpResult:
     etype, key = op["entity_type"], op["key"]
-    if key in _portal_columns(session, etype):
-        return OpResult("conflict", f"key '{key}' collides with a portal column")
-    choices = op.get("choices")
-    wanted = {
-        "type": op["type"],
-        "is_match_key": 1 if op.get("is_match_key") else 0,
-        "choices_json": json.dumps(choices) if choices is not None else None,
-    }
-    by_id = session.execute(
-        text("SELECT * FROM field_definitions WHERE id=:i"), {"i": op["field_id"]}
-    ).mappings().first()
-    by_key = session.execute(
-        text("SELECT * FROM field_definitions WHERE entity_type=:e AND key=:k"),
-        {"e": etype, "k": key},
-    ).mappings().first()
-    if by_id is not None:
-        same = by_id["entity_type"] == etype and by_id["key"] == key and all(
-            by_id[k] == v for k, v in wanted.items()
-        )
-        return OpResult("noop", "field already defined") if same else OpResult(
-            "conflict", "field id already used by a different definition"
-        )
-    if by_key is not None:
-        if by_key["archived_at"]:
-            return OpResult("conflict", f"key '{key}' belongs to an archived field; operator decides")
-        if all(by_key[k] == v for k, v in wanted.items()):
-            aliases[op["field_id"]] = by_key["id"]
-            _log(session, cs, idx, "define_field", etype, None, op["field_id"], None, None,
-                 {"key": key, "alias_of": by_key["id"]})
-            return OpResult("applied", f"merged into existing definition {by_key['id']}")
-        return OpResult(
-            "conflict",
-            f"key '{key}' already exists with a different type/choices; operator decides",
-        )
-    session.execute(
-        text(
-            "INSERT INTO field_definitions (id, entity_type, key, label, type, is_match_key, "
-            "choices_json, owner, created_by, created_at) VALUES "
-            "(:id,:e,:k,:l,:t,:m,:c,'user',:by,:at)"
-        ),
-        {"id": op["field_id"], "e": etype, "k": key, "l": op["label"], "t": wanted["type"],
-         "m": wanted["is_match_key"], "c": wanted["choices_json"], "by": cs["author"],
-         "at": cs["created_at"]},
+    out = user_fields.define_field(
+        session, field_id=op["field_id"], entity_type=etype, key=key, label=op["label"],
+        type=op["type"], is_match_key=bool(op.get("is_match_key")), choices=op.get("choices"),
+        created_by=cs["author"], at=cs["created_at"],
     )
-    _log(session, cs, idx, "define_field", etype, None, op["field_id"], None, None,
-         {"key": key, "type": op["type"]})
-    return OpResult("applied")
+    if out.alias_of:
+        aliases[op["field_id"]] = out.alias_of
+        _log(session, cs, idx, "define_field", etype, None, op["field_id"], None, None,
+             {"key": key, "alias_of": out.alias_of})
+    elif out.status == "applied":
+        _log(session, cs, idx, "define_field", etype, None, op["field_id"], None, None,
+             {"key": key, "type": op["type"]})
+    return OpResult(out.status, out.reason)
+
+
+def _op_add_choices(session, cs, idx, op, aliases) -> OpResult:
+    definition = _field(session, op["field_id"], aliases)
+    if definition is None:
+        return OpResult("conflict", "unknown field")
+    out = user_fields.add_choices(session, definition, op["choices"])
+    if out.added:
+        _log(session, cs, idx, "add_choices", definition["entity_type"], None, definition["id"],
+             None, None, {"added": list(out.added)})
+    return OpResult(out.status, out.reason)
 
 
 def _op_archive_field(session, cs, idx, op, aliases) -> OpResult:
@@ -380,6 +353,8 @@ def apply_changeset(session: Session, cs: dict, hooks: MatchingHooks) -> tuple[s
             res = _op_define_field(session, cs, idx, op, aliases)
         elif name == "archive_field":
             res = _op_archive_field(session, cs, idx, op, aliases)
+        elif name == "add_choices":
+            res = _op_add_choices(session, cs, idx, op, aliases)
         elif name == "decide_match":
             res = _op_decide_match(session, cs, idx, op, hooks)
         elif name == "create_match":

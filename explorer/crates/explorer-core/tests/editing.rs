@@ -319,6 +319,87 @@ fn define_field_is_validated_and_usable_in_the_same_queue() {
     assert!(matches!(cs.operations[1], Operation::SetValue { .. }));
 }
 
+#[test]
+fn add_choices_is_validated_deduplicated_and_usable_in_the_same_queue() {
+    let env = Env::new();
+    let mut queue = env.queue();
+    let mut ed = editor(&env, &mut queue);
+    let v = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    // refused: unknown, portal, archived, not a choice field, blank input, too long
+    assert!(ed.add_choices("nope", &v(&["x"])).is_err());
+    assert!(ed.add_choices(F_PORTAL, &v(&["x"])).is_err());
+    assert!(ed.add_choices(F_OLD, &v(&["x"])).is_err());
+    assert!(ed.add_choices(F_NOTES, &v(&["x"])).is_err());
+    assert!(ed.add_choices(F_PRIO, &v(&["", "  "])).is_err());
+    assert!(ed.add_choices(F_PRIO, &v(&[&"x".repeat(101)])).is_err());
+    // existing values (also after trimming) and repeats are skipped; the rest is queued in order
+    let added = ed
+        .add_choices(F_PRIO, &v(&["high", " urgent ", "blocked", "urgent"]))
+        .unwrap();
+    assert_eq!(added, v(&["urgent", "blocked"]));
+    // asking again for the same values queues nothing
+    assert!(ed
+        .add_choices(F_PRIO, &v(&["urgent", "low"]))
+        .unwrap()
+        .is_empty());
+    // the pending value is accepted by a typed edit before the operator has ingested it ...
+    ed.set_value_from_input(EntityType::Proposal, P1, F_PRIO, "urgent")
+        .unwrap();
+    // ... but a value nobody added is still refused
+    assert!(ed
+        .set_value_from_input(EntityType::Proposal, P1, F_PRIO, "nonsense")
+        .is_err());
+    assert_eq!(queue.entries().len(), 2);
+    assert!(matches!(
+        &queue.entries()[0].operation,
+        Operation::AddChoices { choices, .. } if choices == &v(&["urgent", "blocked"])
+    ));
+    // one schema-valid changeset: add_choices first, then the value
+    let report = queue.flush(&env.shared_created(), "0.0.2").unwrap();
+    let cs = assert_valid_file(&report.written[0].path);
+    assert!(matches!(cs.operations[0], Operation::AddChoices { .. }));
+    assert!(matches!(cs.operations[1], Operation::SetValue { .. }));
+}
+
+#[test]
+fn add_choices_on_a_field_defined_in_the_same_queue_and_the_conflict_view() {
+    let mut env = Env::new();
+    let mut queue = env.queue();
+    {
+        let mut ed = editor(&env, &mut queue);
+        let field_id = ed
+            .define_field(NewField {
+                entity_type: EntityType::Project,
+                key: "stage".into(),
+                label: "Stage".into(),
+                field_type: FieldType::Choice,
+                is_match_key: false,
+                choices: Some(vec!["a".into()]),
+            })
+            .unwrap();
+        assert_eq!(
+            ed.add_choices(&field_id, &["a".into(), "b".into()])
+                .unwrap(),
+            vec!["b".to_string()]
+        );
+    }
+    let report = queue.flush(&env.shared_created(), "0.0.2").unwrap();
+    let id = report.written[0].changeset_id.clone();
+    // the operator found the add_choices in conflict
+    env.next_snapshot(&format!(
+        "INSERT INTO applied_changesets VALUES ('{id}','partial','1 of 2 operations conflicted',\
+'2026-04-01T10:00:00Z','operator','[{{\"op_index\":0,\"status\":\"applied\"}},\
+{{\"op_index\":1,\"status\":\"conflict\",\"reason\":\"field is archived\"}}]','0.0.2',1);"
+    ));
+    let r = reconcile(&env.conn, &mut queue).unwrap();
+    assert_eq!((r.cleared, r.conflicts), (1, 1));
+    let views = conflict_views(&env.conn, &queue).unwrap();
+    assert_eq!(views.len(), 1);
+    assert_eq!(views[0].kind, ConflictKind::AddChoices);
+    assert_eq!(views[0].reason, "field is archived");
+    assert_eq!(views[0].origin, ConflictOrigin::Ingest);
+}
+
 // ------------------------------------------------------------------------------- flush
 
 #[test]

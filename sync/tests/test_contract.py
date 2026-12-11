@@ -139,7 +139,8 @@ def test_sample_changeset_covers_every_operation():
     }
     used = {o["op"] for o in _load(CONTRACTS / "examples/changeset.sample.json")["operations"]}
     assert declared == used == {
-        "set_value", "define_field", "archive_field", "decide_match", "create_match", "undo_merge"
+        "set_value", "define_field", "archive_field", "decide_match", "create_match", "undo_merge",
+        "add_choices",
     }
 
 
@@ -166,6 +167,12 @@ def _mutations():
         "decide_match base_status not open": mutate(lambda d: ops(d)[4].update(base_status="accepted")),
         "create_match bad kind": mutate(lambda d: ops(d)[5].update(kind="merge")),
         "undo_merge extra": mutate(lambda d: ops(d)[6].update(force=True)),
+        "add_choices empty": mutate(lambda d: ops(d)[7].update(choices=[])),
+        "add_choices duplicate": mutate(lambda d: ops(d)[7].update(choices=["a", "a"])),
+        "add_choices blank item": mutate(lambda d: ops(d)[7].update(choices=[""])),
+        "add_choices too long item": mutate(lambda d: ops(d)[7].update(choices=["x" * 101])),
+        "add_choices missing field": mutate(lambda d: ops(d)[7].pop("field_id")),
+        "add_choices extra key": mutate(lambda d: ops(d)[7].update(label="x")),
         "naive timestamp": mutate(lambda d: d.update(created_at="2026-03-15T09:30:00")),
     }
 
