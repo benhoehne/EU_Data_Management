@@ -2,11 +2,12 @@
   import FolderOpen from "@lucide/svelte/icons/folder-open";
   import { api } from "../lib/api";
   import { app } from "../lib/app-state.svelte";
-  import { count } from "../lib/format";
+  import ConflictsView from "./ConflictsView.svelte";
   import ContextMenu from "./ContextMenu.svelte";
   import DataTable from "./DataTable.svelte";
   import ErrorNote from "./ErrorNote.svelte";
   import FilterSummary from "./FilterSummary.svelte";
+  import MatchesView from "./MatchesView.svelte";
 
   const isList = $derived(app.view === "proposals" || app.view === "projects");
 </script>
@@ -38,19 +39,8 @@
     <DataTable />
     <ContextMenu />
   {:else if app.view === "matches"}
-    <div class="view">
-      <h2>Match suggestions</h2>
-      <p>
-        The review screen (accept, reject, evidence side by side) arrives with step B6a.
-        {#if app.counts?.matches_open !== null && app.counts?.matches_open !== undefined}
-          The snapshot lists <strong>{count(app.counts.matches_open)}</strong> open suggestions.
-        {/if}
-      </p>
-    </div>
+    <MatchesView />
   {:else}
-    <div class="view">
-      <h2>Conflicts</h2>
-      <p>Conflicts of your own edits are shown here once editing is available (step B6).</p>
-    </div>
+    <ConflictsView />
   {/if}
 </section>

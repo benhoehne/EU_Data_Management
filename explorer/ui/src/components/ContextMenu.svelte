@@ -1,9 +1,11 @@
 <script lang="ts">
-  // HIG context-menus.md > Best practices: few items, unavailable items are hidden, not dimmed - so
-  // Edit and "Match with..." are not listed until B6/B6a exist. Copy ID / Copy row are own judgement
-  // (not in the menu bar yet, which the page asks for; Show inspector is View > Hide Inspector).
+  // HIG context-menus.md > Best practices: few items, unavailable items are hidden, not dimmed, and every
+  // command is also in the menu bar: Edit Value / Set PI / Match with are in Edit, Show inspector in View.
+  // Copy ID / Copy row are own judgement (not in the menu bar). "Match with..." is hidden for a bulk selection
+  // (it needs exactly one record) and Set PI says how many rows it applies to.
   import { browse } from "../lib/browse.svelte";
   import { ui } from "../lib/ui.svelte";
+  import { runCommand } from "../lib/commands";
 
   let menu = $state<HTMLUListElement>();
   const target = $derived(ui.contextMenu);
@@ -23,6 +25,11 @@
     ui.contextMenu = null;
     if (text) await navigator.clipboard?.writeText(text).catch(() => {});
     document.querySelector<HTMLElement>(".grid-scroll")?.focus();
+  }
+
+  function run(id: string) {
+    ui.contextMenu = null;
+    runCommand(id, performance.now(), true);
   }
 
   function onKey(e: KeyboardEvent) {
@@ -50,6 +57,16 @@
     onkeydown={onKey}
     tabindex="-1"
   >
+    <li role="none"><button role="menuitem" type="button" onclick={() => run("edit-value")}>Edit…</button></li>
+    <li role="none">
+      <button role="menuitem" type="button" onclick={() => run("set-pi")}>
+        {browse.marked.length > 1 ? `Set PI for ${browse.marked.length} rows…` : "Set PI…"}
+      </button>
+    </li>
+    {#if browse.marked.length <= 1}
+      <li role="none"><button role="menuitem" type="button" onclick={() => run("match-with")}>Match with…</button></li>
+    {/if}
+    <li role="separator" aria-hidden="true"></li>
     <li role="none"><button role="menuitem" type="button" onclick={() => copy(row?.id)}>Copy ID</button></li>
     <li role="none">
       <button role="menuitem" type="button" onclick={() => copy(row?.cells.map((c) => c ?? "").join("\t"))}>Copy row</button>

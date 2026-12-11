@@ -2,6 +2,7 @@ import { mockIPC } from "@tauri-apps/api/mocks";
 import { resetCommandGuard } from "../lib/commands";
 import { app } from "../lib/app-state.svelte";
 import { browse } from "../lib/browse.svelte";
+import { edits } from "../lib/edit.svelte";
 import { ui } from "../lib/ui.svelte";
 import { createBackend, type MockOptions } from "../mock/backend";
 
@@ -31,6 +32,9 @@ export function resetState() {
   browse.contains = {};
   browse.ranges = {};
   browse.sort = null;
+  browse.piMissing = false;
+  browse.marks = {};
+  browse.marked = [];
   browse.total = 0;
   browse.unfilteredTotal = 0;
   browse.chips = [];
@@ -48,6 +52,14 @@ export function resetState() {
   ui.filtersOpen = false;
   ui.columnsOpen = false;
   ui.exportOpen = false;
+  ui.pendingOpen = false;
+  ui.addFieldOpen = false;
+  ui.piOpen = false;
+  ui.matchWithOpen = false;
+  ui.addChoiceFor = null;
+  ui.matchKind = null;
+  ui.editRequest = 0;
+  edits.reset();
   ui.contextMenu = null;
   localStorage.clear();
 }

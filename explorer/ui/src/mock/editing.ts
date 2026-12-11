@@ -1,0 +1,620 @@
+// Mock of the editing commands (B6 / B6a) with synthetic data. A small re-implementation of the
+// core's behaviour that the screens depend on: typed validation, replace/revert of an unsent cell,
+// queue states (queued -> sent -> applied | conflict), offline folder, overlapping candidates,
+// merge history. It is never part of the production bundle (see main.ts).
+import type {
+  BulkOutcome,
+  CandidateEntry, CandidateView,
+  CandidateGroupEntry,
+  ConflictView,
+  EditField,
+  EditState,
+  Entity,
+  EntityType,
+  FieldDef,
+  FieldType,
+  MarkState,
+  MatchKind,
+  MergeView,
+  Overlap,
+  PendingCellMark,
+  PendingItem,
+  PendingSummary,
+  RecordBrief,
+  SendOutcome,
+} from "../lib/types";
+
+export interface MockRecord {
+  id: string;
+  v: Record<string, string | number | null>;
+}
+
+type Data = Record<Entity, MockRecord[]>;
+
+interface Entry {
+  id: string;
+  op: "set_value" | "define_field" | "add_choices" | "decide_match" | "create_match" | "undo_merge";
+  state: "queued" | "sent" | "conflict";
+  entity?: Entity;
+  record?: string;
+  field?: string;
+  from?: string | null;
+  to?: string | null;
+  fieldDef?: FieldDef;
+  choices?: string[];
+  candidate?: string;
+  decision?: "accept" | "reject";
+  kind?: MatchKind;
+  left?: string;
+  right?: string;
+  merge?: string;
+  reason?: string;
+  current?: { value: string | null; version: number; updated_by: string; updated_at: string };
+  /** Set when a later ingest should end in a conflict instead of "applied". */
+  willConflict?: boolean;
+}
+
+const SINGULAR: Record<Entity, EntityType> = { proposals: "proposal", projects: "project" };
+const ENTITY_OF: Record<EntityType, Entity> = { proposal: "proposals", project: "projects" };
+
+const PRIORITIES = ["low", "medium", "high"];
+
+function def(id: string, entity: EntityType, key: string, label: string, type: FieldType, choices: string[] | null = null): FieldDef {
+  return { id, entity_type: entity, key, label, field_type: type, is_match_key: key === "pi", choices, owner: "user", archived: false, pending: false };
+}
+
+export function baseFields(): FieldDef[] {
+  const out: FieldDef[] = [];
+  for (const e of ["proposal", "project"] as EntityType[]) {
+    const s = e === "proposal" ? "p" : "q";
+    out.push(def(`f-pi-${s}`, e, "pi", "PI", "text"));
+    out.push(def(`f-amount-${s}`, e, "amount", "Amount (user)", "number"));
+    out.push(def(`f-due-${s}`, e, "due_date", "Due date (user)", "date"));
+    out.push(def(`f-prio-${s}`, e, "priority", "Priority", "choice", [...PRIORITIES]));
+    out.push(def(`f-rev-${s}`, e, "reviewed", "Reviewed", "bool"));
+    out.push(def(`f-contact-${s}`, e, "contact", "Contact person", "user"));
+  }
+  return out;
+}
+
+const COLUMN_OF: Record<string, string> = { pi: "field:pi", amount: "field:amount", due_date: "field:due_date" };
+
+export function createEditing(opts: { data: Data; me: string; calls: { cmd: string; args: unknown }[] }) {
+  const { data } = opts;
+  const fields = baseFields();
+  const entries: Entry[] = [];
+  const extra = new Map<string, string>(); // `${record}|${fieldId}` -> stored value of fields that are no table columns
+  extra.set("p-00001|f-prio-p", "medium");
+  extra.set("p-00001|f-contact-p", "Carla Contact");
+  extra.set("p-00002|f-contact-p", "Dev Example");
+  const versions = new Map<string, number>();
+  let nextId = 1;
+  const id = () => `e-${nextId++}`;
+  const sim = { offline: false, applyNext: "applied" as "applied" | "conflict", userFolderError: null as string | null, pickConflict: 0 };
+
+  const recOf = (entity: Entity, rid: string) => data[entity].find((r) => r.id === rid);
+  const brief = (entity: EntityType, rid: string): RecordBrief | null => {
+    const r = recOf(ENTITY_OF[entity], rid);
+    if (!r) return null;
+    return {
+      id: rid,
+      entity_type: entity,
+      acronym: String(r.v.acronym),
+      title: String(r.v.title),
+      source_number: String(r.v.source_number),
+      status_code: (r.v.status_code as string) ?? null,
+      call_identifier: String(r.v.call_identifier),
+      pi: (r.v["field:pi"] as string) ?? null,
+      merged_into: null,
+    };
+  };
+
+  // ---- field helpers ----
+  const allFields = () => [...fields, ...entries.filter((e) => e.op === "define_field").map((e) => ({ ...e.fieldDef!, pending: true }))];
+  const withChoices = (d: FieldDef): FieldDef => {
+    if (d.field_type !== "choice") return d;
+    const extraChoices = entries.filter((e) => e.op === "add_choices" && e.field === d.id && e.state !== "conflict").flatMap((e) => e.choices ?? []);
+    return { ...d, choices: [...(d.choices ?? []), ...extraChoices.filter((c) => !(d.choices ?? []).includes(c))] };
+  };
+  const fieldById = (fid: string) => {
+    const d = allFields().find((f) => f.id === fid);
+    return d ? withChoices(d) : undefined;
+  };
+
+  function stored(entity: Entity, rid: string, d: FieldDef): string | null {
+    const r = recOf(entity, rid);
+    if (!r) return null;
+    const col = COLUMN_OF[d.key];
+    if (col) {
+      const v = r.v[col];
+      return v === null || v === undefined ? null : String(v);
+    }
+    return extra.get(`${rid}|${d.id}`) ?? null;
+  }
+  const version = (rid: string, fid: string) => versions.get(`${rid}|${fid}`) ?? 0;
+  function writeStored(entity: Entity, rid: string, d: FieldDef, value: string | null) {
+    const r = recOf(entity, rid)!;
+    const col = COLUMN_OF[d.key];
+    if (col) r.v[col] = value === null ? null : d.field_type === "number" ? Number(value) : value;
+    else if (value === null) extra.delete(`${rid}|${d.id}`);
+    else extra.set(`${rid}|${d.id}`, value);
+    versions.set(`${rid}|${d.id}`, version(rid, d.id) + 1);
+  }
+
+  function parse(d: FieldDef, input: string): string | null {
+    const t = input.trim();
+    if (t === "") return null;
+    switch (d.field_type) {
+      case "number":
+        if (!/^[+-]?\d+(\.\d+)?$/.test(t)) throw "not a number (use digits and a decimal point, e.g. 1250.5)";
+        return t;
+      case "date":
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(t) || Number.isNaN(Date.parse(t))) throw "date must be YYYY-MM-DD";
+        return t;
+      case "bool":
+        if (t !== "true" && t !== "false") throw "use true or false";
+        return t;
+      case "choice":
+        if (!d.choices?.includes(t)) throw "value is not one of the field's choices";
+        return t;
+      default:
+        return t;
+    }
+  }
+
+  const liveCell = (rid: string, fid: string) =>
+    entries.filter((e) => e.op === "set_value" && e.record === rid && e.field === fid);
+  const markOf = (rid: string, fid: string) => {
+    const list = liveCell(rid, fid);
+    return [...list].reverse().find((e) => e.state !== "conflict") ?? list.at(-1) ?? null;
+  };
+
+  // ---- edit state ----
+  function editState(entity: Entity, rid: string): EditState | null {
+    if (!recOf(entity, rid)) return null;
+    const et = SINGULAR[entity];
+    const list: EditField[] = allFields()
+      .filter((d) => d.entity_type === et && !d.archived)
+      .sort((a, b) => Number(b.key === "pi") - Number(a.key === "pi") || a.key.localeCompare(b.key))
+      .map((d0) => {
+        const d = withChoices(d0);
+        const value = d.pending ? null : stored(entity, rid, d);
+        const m = markOf(rid, d.id);
+        const pending = m ? { entry_id: m.id, state: m.state as MarkState, value: m.to ?? null } : null;
+        const effective = pending && pending.state !== "conflict" ? pending.value : value;
+        // projects inherit a blank PI from a linked proposal (the synthetic link: q-n -> p-n)
+        let inheritedValue: string | null = null;
+        let inheritedFrom: string | null = null;
+        if (entity === "projects" && d.key === "pi" && value === null && !m) {
+          const n = rid.slice(2);
+          const pr = recOf("proposals", `p-${n}`);
+          const pv = pr?.v["field:pi"];
+          if (typeof pv === "string" && pv) {
+            inheritedValue = pv;
+            inheritedFrom = `p-${n}`;
+          }
+        }
+        const suggestions =
+          d.field_type === "user"
+            ? [...new Set([...extra.entries()].filter(([k]) => k.endsWith(`|${d.id}`)).map(([, v]) => v))]
+            : [];
+        return {
+          field: d,
+          value,
+          version: version(rid, d.id),
+          updated_by: version(rid, d.id) ? "anna" : null,
+          updated_at: version(rid, d.id) ? "2026-03-02T09:12:00Z" : null,
+          pending,
+          effective,
+          inherited_from: inheritedFrom,
+          inherited_value: inheritedValue,
+          suggestions,
+        };
+      });
+    return { id: rid, entity_type: et, redirected_from: null, fields: list };
+  }
+
+  // ---- edits ----
+  function setOne(entity: Entity, rid: string, fid: string, input: string): "queued" | "replaced" | "reverted" | "unchanged" {
+    const d = fieldById(fid);
+    if (!d) throw "unknown field";
+    if (d.archived || d.owner !== "user") throw "this field cannot be edited";
+    const to = parse(d, input);
+    const existing = liveCell(rid, fid).filter((e) => e.state === "queued");
+    const base = d.pending ? null : stored(entity, rid, d);
+    const sent = liveCell(rid, fid).some((e) => e.state === "sent");
+    if (existing.length) {
+      const e = existing[existing.length - 1];
+      if (to === base && !sent) {
+        entries.splice(entries.indexOf(e), 1);
+        return "reverted";
+      }
+      e.to = to;
+      return "replaced";
+    }
+    if (to === base) return "unchanged";
+    entries.push({ id: id(), op: "set_value", state: "queued", entity, record: rid, field: fid, from: base, to });
+    return "queued";
+  }
+
+  function setMany(entity: Entity, ids: string[], fid: string, input: string): BulkOutcome {
+    const d = fieldById(fid);
+    if (!d) throw "unknown field";
+    parse(d, input); // all or nothing: validate before queueing anything
+    const out: BulkOutcome = { queued: 0, replaced: 0, reverted: 0, unchanged: 0 };
+    for (const rid of ids) out[setOne(entity, rid, fid, input)]++;
+    return out;
+  }
+
+  // ---- candidates ----
+  const candidateDefs: { id: string; kind: MatchKind; l: string; r: string; score: number; status: string }[] = [];
+  {
+    const pid = (n: number) => `p-${String(n).padStart(5, "0")}`;
+    const push = (kind: MatchKind, i: number, l: string, r: string, score: number) =>
+      candidateDefs.push({ id: `c-${kind}-${i}`, kind, l, r, score: Math.round(score * 100) / 100, status: "open" });
+    // all ids stay below 30 so the small unit-test dataset has every record
+    for (let i = 0; i < 6; i++) push("same_proposal", i, pid(1 + i * 2), pid(2 + i * 2), 0.95 - i * 0.04);
+    for (let i = 0; i < 4; i++) push("duplicate", i, pid(14 + i * 2), pid(15 + i * 2), 0.9 - i * 0.04);
+    // the first resubmission shares p-00001 with the first same_proposal, the first proposal_project p-00002 with it
+    push("resubmission", 0, pid(1), pid(3), 0.71);
+    for (let i = 1; i < 5; i++) push("resubmission", i, pid(20 + i * 2), pid(21 + i * 2), 0.6 - i * 0.03);
+    push("proposal_project", 0, pid(2), "q-00001", 0.8);
+    for (let i = 1; i < 3; i++) push("proposal_project", i, pid(5 + i), `q-${String(i + 1).padStart(5, "0")}`, 0.7 - i * 0.05);
+  }
+  const SIGNALS: Record<MatchKind, { name: string; value: unknown }[]> = {
+    same_proposal: [{ name: "title_similarity", value: 0.93 }, { name: "call_equal", value: true }],
+    duplicate: [{ name: "pi_equal", value: true }, { name: "title_similarity", value: 0.88 }],
+    resubmission: [{ name: "pi_equal", value: true }, { name: "acronym_similarity", value: 0.7 }],
+    proposal_project: [{ name: "number_equal", value: false }, { name: "acronym_equal", value: true }],
+  };
+  const KINDS: MatchKind[] = ["same_proposal", "duplicate", "resubmission", "proposal_project"];
+  const merging = (k: MatchKind) => k === "same_proposal" || k === "duplicate";
+  const EFFECT: Record<MatchKind, string> = {
+    same_proposal: "Merge into one record",
+    duplicate: "Merge into one record",
+    resubmission: "Link as resubmission",
+    proposal_project: "Link proposal and project",
+  };
+  const status = (cid: string) => candidateDefs.find((c) => c.id === cid)!.status;
+
+  function entry(c: (typeof candidateDefs)[number]): CandidateEntry {
+    const dec = entries.filter((e) => e.op === "decide_match" && e.candidate === c.id && e.state !== "conflict").at(-1);
+    const pending = dec ? { entry_id: dec.id, decision: dec.decision!, sent: dec.state === "sent" } : null;
+    return {
+      id: c.id,
+      kind: c.kind,
+      status: c.status,
+      score: c.score,
+      evidence: {},
+      signals: SIGNALS[c.kind],
+      left: brief("proposal", c.l),
+      right: brief(c.kind === "proposal_project" ? "project" : "proposal", c.r),
+      already_merged: false,
+      decided_by: null,
+      pending,
+      created_by_user: false,
+      merges: merging(c.kind),
+      effect: EFFECT[c.kind],
+      overlaps: [],
+    };
+  }
+
+  function overlapsOf(kind: MatchKind, left: string, right: string, own?: string): Overlap[] {
+    if (!merging(kind)) return [];
+    return candidateDefs
+      .filter((o) => o.status === "open" && o.id !== own && [o.l, o.r].some((x) => x === left || x === right))
+      .map((o) => {
+        const shared = [o.l, o.r].find((x) => x === left || x === right)!;
+        const rest = shared === o.l ? o.r : o.l;
+        const e = entry(o);
+        return {
+          candidate_id: o.id,
+          kind: o.kind,
+          score: o.score,
+          shared: brief("proposal", shared),
+          other: brief(o.kind === "proposal_project" && rest === o.r ? "project" : "proposal", rest),
+          accept_queued: e.pending?.decision === "accept",
+        };
+      });
+  }
+
+  // the reconcile view carries the plain candidate: no merges / effect / overlaps
+  function plainCandidate(c: CandidateEntry): CandidateView {
+    const { merges: _m, effect: _e, overlaps: _o, ...plain } = c;
+    return plain;
+  }
+
+  function candidates(): CandidateGroupEntry[] {
+    return KINDS.map((kind) => ({
+      kind,
+      candidates: candidateDefs
+        .filter((c) => c.kind === kind && c.status === "open")
+        .sort((a, b) => b.score - a.score)
+        .map((c) => ({ ...entry(c), overlaps: overlapsOf(c.kind, c.l, c.r, c.id) })),
+    }));
+  }
+
+  // ---- merges ----
+  const merges: { id: string; survivor: string; merged: string; by: string; at: string; undone: boolean; candidate: string | null }[] = [
+    { id: "m-1", survivor: "p-00010", merged: "p-00011", by: "anna", at: "2026-03-10T09:00:00Z", undone: false, candidate: null },
+    { id: "m-2", survivor: "p-00012", merged: "p-00013", by: "bob", at: "2026-03-01T09:00:00Z", undone: true, candidate: null },
+  ];
+  function mergeViews(includeUndone: boolean): MergeView[] {
+    return merges
+      .filter((m) => includeUndone || !m.undone)
+      .map((m) => ({
+        id: m.id,
+        entity_type: "proposal" as EntityType,
+        survivor: brief("proposal", m.survivor),
+        merged: brief("proposal", m.merged),
+        candidate_id: m.candidate,
+        merged_by: m.by,
+        merged_at: m.at,
+        undone_at: m.undone ? "2026-03-12T09:00:00Z" : null,
+        undone_by: m.undone ? "alice" : null,
+      }));
+  }
+
+  // ---- summary ----
+  function describe(e: Entry): PendingItem {
+    const rec = e.record && e.entity ? brief(SINGULAR[e.entity], e.record) : null;
+    const name = (r: RecordBrief | null, fb: string) => r?.acronym ?? fb;
+    let text = "";
+    switch (e.op) {
+      case "set_value":
+        text = `${fieldById(e.field!)?.label ?? "Field"} of ${name(rec, e.record!)}: ${e.from ?? "(blank)"} → ${e.to ?? "(blank)"}`;
+        break;
+      case "define_field":
+        text = `New field “${e.fieldDef!.label}” (${e.fieldDef!.field_type}, ${ENTITY_OF[e.fieldDef!.entity_type]})`;
+        break;
+      case "add_choices":
+        text = `Add to ${fieldById(e.field!)?.label}: ${(e.choices ?? []).join(", ")}`;
+        break;
+      case "decide_match": {
+        const c = candidateDefs.find((x) => x.id === e.candidate)!;
+        text = `${e.decision === "accept" ? "Accept" : "Reject"} match of ${name(brief("proposal", c.l), c.l)} and ${name(brief("proposal", c.r), c.r)}`;
+        break;
+      }
+      case "create_match":
+        text = `${EFFECT[e.kind!]}: ${name(brief("proposal", e.left!), e.left!)} and ${e.right}`;
+        break;
+      case "undo_merge": {
+        const m = merges.find((x) => x.id === e.merge)!;
+        text = `Undo merge of ${name(brief("proposal", m.merged), m.merged)} into ${name(brief("proposal", m.survivor), m.survivor)}`;
+        break;
+      }
+    }
+    return {
+      id: e.id,
+      state: e.state === "queued" ? "unsent" : e.state,
+      op: e.op,
+      text,
+      record: rec,
+      queued_at: "2026-12-11T11:00:00Z",
+      changeset_id: e.state === "sent" ? "cs-1" : null,
+      can_discard: e.state === "queued",
+    };
+  }
+  function summary(): PendingSummary {
+    const items = entries.map(describe);
+    const n = (s: string) => items.filter((i) => i.state === s).length;
+    return { unsent: n("unsent"), sent: n("sent"), conflicts: n("conflict"), items, queue_error: null };
+  }
+
+  // ---- ingest simulation (a newer snapshot arrives) ----
+  function ingest() {
+    for (const e of [...entries].filter((x) => x.state === "sent")) {
+      if (e.willConflict || sim.applyNext === "conflict") {
+        e.state = "conflict";
+        e.reason = e.op === "set_value" ? "value was changed by someone else (version 2, expected 1)" : "candidate is already superseded";
+        if (e.op === "set_value") e.current = { value: "Changed by Bob", version: 2, updated_by: "bob", updated_at: "2026-12-11T10:00:00Z" };
+        continue;
+      }
+      entries.splice(entries.indexOf(e), 1);
+      if (e.op === "set_value") writeStored(e.entity!, e.record!, fieldById(e.field!)!, e.to ?? null);
+      if (e.op === "define_field") fields.push({ ...e.fieldDef!, pending: false });
+      if (e.op === "add_choices") {
+        const d = fields.find((f) => f.id === e.field);
+        if (d) d.choices = [...(d.choices ?? []), ...(e.choices ?? []).filter((c) => !(d.choices ?? []).includes(c))];
+      }
+      if (e.op === "decide_match") {
+        const c = candidateDefs.find((x) => x.id === e.candidate)!;
+        c.status = e.decision === "accept" ? "accepted" : "rejected";
+        if (e.decision === "accept" && merging(c.kind)) {
+          candidateDefs.filter((o) => o.status === "open" && [o.l, o.r].some((x) => x === c.l || x === c.r)).forEach((o) => (o.status = "superseded"));
+          merges.unshift({ id: `m-${merges.length + 1}`, survivor: c.l, merged: c.r, by: opts.me, at: "2026-12-11T11:30:00Z", undone: false, candidate: c.id });
+        }
+      }
+      if (e.op === "undo_merge") {
+        const m = merges.find((x) => x.id === e.merge);
+        if (m) m.undone = true;
+      }
+    }
+    sim.applyNext = "applied";
+  }
+
+  function conflicts(): ConflictView[] {
+    return entries
+      .filter((e) => e.state === "conflict")
+      .map((e): ConflictView => {
+        const rec = e.record && e.entity ? brief(SINGULAR[e.entity], e.record) : null;
+        const kindMap = { set_value: "set_value", define_field: "define_field", add_choices: "add_choices", decide_match: "decide_match", create_match: "create_match", undo_merge: "undo_merge" } as const;
+        const cand = e.candidate ? candidateDefs.find((c) => c.id === e.candidate) : null;
+        return {
+          entry_id: e.id,
+          kind: kindMap[e.op],
+          origin: "ingest",
+          reason: e.reason ?? "not applied",
+          changeset_id: "cs-1",
+          detected_at: "2026-12-11T10:30:00Z",
+          record: rec,
+          field: e.field ? (fieldById(e.field) ?? null) : null,
+          base: e.from ?? null,
+          yours: e.to ?? null,
+          current: e.current ?? null,
+          candidate: cand ? plainCandidate(entry(cand)) : null,
+          decision: e.decision ?? null,
+          actions: e.op === "set_value" ? ["reapply_on_current", "discard"] : ["discard"],
+        };
+      });
+  }
+
+  function pendingMarks(entity: Entity, rows: { id: string }[], columns: string[]): PendingCellMark[] {
+    const out: PendingCellMark[] = [];
+    for (const row of rows) {
+      for (const col of columns) {
+        if (!col.startsWith("field:")) continue;
+        const d = allFields().find((f) => f.entity_type === SINGULAR[entity] && f.key === col.slice(6));
+        if (!d) continue;
+        const m = markOf(row.id, d.id);
+        if (m) out.push({ row: row.id, column: col, entry_id: m.id, state: m.state as MarkState, value: m.to ?? null });
+      }
+    }
+    return out;
+  }
+
+  /** Effective PI of a record (pending counted); used by "PI missing". */
+  function effectivePi(entity: Entity, rid: string): string | null {
+    const d = allFields().find((f) => f.entity_type === SINGULAR[entity] && f.key === "pi")!;
+    const m = markOf(rid, d.id);
+    const v = m && m.state !== "conflict" ? (m.to ?? null) : stored(entity, rid, d);
+    if (v && v.trim()) return v;
+    if (entity === "projects" && !m) {
+      const p = recOf("proposals", `p-${rid.slice(2)}`)?.v["field:pi"]; // inherited from the linked proposal
+      return typeof p === "string" && p ? p : null;
+    }
+    return null;
+  }
+
+  function handle(cmd: string, args: any): unknown | undefined {
+    switch (cmd) {
+      case "pending_summary":
+        return summary();
+      case "discard_pending": {
+        for (const eid of args.ids as string[]) {
+          const e = entries.find((x) => x.id === eid);
+          if (!e) throw "This change is not in the queue any more.";
+          if (e.state !== "queued") throw "Only changes that were not sent yet can be discarded.";
+        }
+        for (const eid of args.ids as string[]) entries.splice(entries.findIndex((x) => x.id === eid), 1);
+        return args.ids.length;
+      }
+      case "send_changes": {
+        const queued = entries.filter((e) => e.state === "queued");
+        if (sim.offline) return { files: 0, operations: 0, offline: true, message: "shared folder not found: /Users/synthetic/OneDrive-Example/Team", remaining: queued.length } satisfies SendOutcome;
+        queued.forEach((e) => (e.state = "sent"));
+        return { files: queued.length ? 1 : 0, operations: queued.length, offline: false, message: null, remaining: 0 } satisfies SendOutcome;
+      }
+      case "edit_state":
+        return editState(args.entity, args.id);
+      case "set_field_value": {
+        const outcome = setOne(args.entity, args.id, args.fieldId, args.input);
+        const e = liveCell(args.id, args.fieldId).at(-1);
+        return outcome === "queued" || outcome === "replaced" ? { outcome, entry_id: e?.id ?? "" } : { outcome };
+      }
+      case "set_field_values":
+        return setMany(args.entity, args.ids, args.fieldId, args.input);
+      case "set_pi": {
+        const d = allFields().find((f) => f.entity_type === SINGULAR[args.entity as Entity] && f.key === "pi")!;
+        return setMany(args.entity, args.ids, d.id, args.text);
+      }
+      case "pi_suggestion_list": {
+        const q = String(args.input).trim().toLowerCase();
+        const counts = new Map<string, number>();
+        for (const r of data[args.entity as Entity as Entity]) {
+          const v = effectivePi(args.entity, r.id);
+          if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
+        }
+        return [...counts]
+          .filter(([v]) => !q || v.toLowerCase().split(" ").some((w) => q.split(" ").every((p) => w.startsWith(p) || v.toLowerCase().includes(p))))
+          .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+          .slice(0, 8)
+          .map(([value, count]) => ({ value, count, variants: [] }));
+      }
+      case "list_conflicts":
+        return conflicts();
+      case "resolve_pending_conflict": {
+        const e = entries.find((x) => x.id === args.entryId);
+        if (!e || e.state !== "conflict") throw "this entry is not a conflict";
+        if (args.action === "discard") {
+          entries.splice(entries.indexOf(e), 1);
+          return "discarded";
+        }
+        if (e.op !== "set_value") throw "only edits of a value can be re-applied; discard this change instead";
+        e.state = "queued";
+        e.from = e.current?.value ?? null;
+        e.current = undefined;
+        e.reason = undefined;
+        e.willConflict = false;
+        return "requeued";
+      }
+      case "list_fields":
+        return allFields().map(withChoices);
+      case "define_field": {
+        const ets = (args.entities as Entity[]).map((e) => SINGULAR[e]);
+        if (!ets.length) throw "choose proposals, projects or both";
+        if (!/^[a-z][a-z0-9_]{0,63}$/.test(args.key)) throw "the key must start with a letter and use a-z, 0-9 and _ (64 characters at most)";
+        for (const et of ets) if (allFields().some((f) => f.entity_type === et && f.key === args.key)) throw `a field with the key '${args.key}' already exists`;
+        if (args.fieldType === "choice" && !(args.choices ?? []).filter((c: string) => c.trim()).length) throw "a choice field needs at least one value";
+        return ets.map((et) => {
+          const fid = `f-new-${args.key}-${et}`;
+          entries.push({
+            id: id(),
+            op: "define_field",
+            state: "queued",
+            fieldDef: { ...def(fid, et, args.key, args.label, args.fieldType, args.fieldType === "choice" ? (args.choices as string[]).map((c) => c.trim()).filter(Boolean) : null), pending: true },
+          });
+          return fid;
+        });
+      }
+      case "add_choices": {
+        const d = fieldById(args.fieldId);
+        if (!d || d.field_type !== "choice") throw "only choice fields have choices";
+        const fresh = [...new Set((args.values as string[]).map((v) => v.trim()).filter((v) => v && !d.choices?.includes(v)))];
+        if (!(args.values as string[]).some((v) => v.trim())) throw "enter at least one value";
+        if (fresh.length) entries.push({ id: id(), op: "add_choices", state: "queued", field: args.fieldId, choices: fresh });
+        return fresh;
+      }
+      case "list_candidates":
+        return candidates();
+      case "decide_candidate": {
+        const c = candidateDefs.find((x) => x.id === args.candidateId);
+        if (!c) throw "unknown candidate";
+        if (c.status !== "open") throw `candidate is already ${c.status}`;
+        const mine = entries.find((e) => e.op === "decide_match" && e.candidate === c.id && e.state !== "conflict");
+        if (mine && mine.state !== "queued") throw "a decision for this candidate was already sent";
+        if (mine) {
+          mine.decision = args.decision;
+          return mine.id;
+        }
+        const eid = id();
+        entries.push({ id: eid, op: "decide_match", state: "queued", candidate: c.id, decision: args.decision });
+        return eid;
+      }
+      case "pair_overlaps":
+        return overlapsOf(args.kind, args.leftId, args.rightId);
+      case "create_manual_match": {
+        if (args.leftId === args.rightId) throw "a record cannot be matched with itself (or with one it was merged into)";
+        const eid = id();
+        entries.push({ id: eid, op: "create_match", state: "queued", kind: args.kind, left: args.leftId, right: args.rightId });
+        return eid;
+      }
+      case "merge_history":
+        return mergeViews(args.includeUndone);
+      case "undo_merge": {
+        const m = merges.find((x) => x.id === args.mergeId);
+        if (!m) throw "unknown merge";
+        if (m.undone) throw "this merge was already undone";
+        const eid = id();
+        entries.push({ id: eid, op: "undo_merge", state: "queued", merge: m.id });
+        return eid;
+      }
+      default:
+        return undefined;
+    }
+  }
+
+  return { handle, sim, entries, ingest, pendingMarks, effectivePi, summary, candidateDefs, openCandidates: () => candidateDefs.filter((c) => c.status === "open").length };
+}
+
+export type MockEditing = ReturnType<typeof createEditing>;

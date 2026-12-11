@@ -729,3 +729,62 @@ fn add_choices_on_a_field_archived_meanwhile_is_an_ingest_conflict_the_app_shows
     let views = conflict_views(&after, &alice).unwrap();
     assert_eq!(views[0].reason, "field is archived");
 }
+
+#[test]
+fn the_list_answer_overlays_pending_values_and_serves_the_pi_missing_filter() {
+    use explorer_core::editing_view::answer_query;
+    use explorer_core::query::view::QueryRequest;
+    let Some(fx) = setup() else { return };
+    let snap = fx.snapshot("snap1.sqlite3");
+    let mut queue = fx.queue("alice");
+    let request = |value: Value| -> QueryRequest { serde_json::from_value(value).unwrap() };
+    let plain = |r: &QueryRequest, missing: bool, q: Option<&PendingQueue>| {
+        answer_query(&snap, r, fixture_db::ORG, false, missing, q).unwrap()
+    };
+    // exactly what the UI sends for "select all": no columns, a large page
+    let all = request(json!({"entity": "proposals", "columns": [], "page_size": 500}));
+    let before = plain(&all, true, Some(&queue));
+    assert!(before.view.total >= 2, "the fixture needs two PI-less rows");
+    assert_eq!(before.view.rows.len() as u64, before.view.total);
+
+    let victim = before.view.rows[0].id.clone();
+    Editor::new(&snap, &mut queue, 1)
+        .set_pi(
+            EntityType::Proposal,
+            std::slice::from_ref(&victim),
+            "Someone, New",
+        )
+        .unwrap();
+    // the filtered list drops the row at once, the total follows
+    let after = plain(&all, true, Some(&queue));
+    assert_eq!(after.view.total, before.view.total - 1);
+    assert!(after.view.rows.iter().all(|r| r.id != victim));
+
+    // the plain list keeps the row, shows the pending PI in its cell and reports the mark
+    let listed = request(
+        json!({"entity": "proposals", "columns": ["acronym", "field:pi"], "page_size": 500}),
+    );
+    let list = plain(&listed, false, Some(&queue));
+    let pi_col = list
+        .view
+        .columns
+        .iter()
+        .position(|c| c == "field:pi")
+        .unwrap();
+    let row = list.view.rows.iter().find(|r| r.id == victim).unwrap();
+    assert_eq!(row.cells[pi_col], Cell::Text("Someone, New".into()));
+    assert!(list
+        .pending
+        .iter()
+        .any(|m| m.row == victim && m.column == "field:pi"));
+    // without a queue nothing is marked
+    assert!(plain(&listed, false, None).pending.is_empty());
+    // paging of the filtered list
+    let page2 = plain(
+        &request(json!({"entity": "proposals", "columns": ["acronym"], "page_size": 1, "page": 2})),
+        true,
+        Some(&queue),
+    );
+    assert_eq!(page2.view.rows.len(), usize::from(after.view.total >= 2));
+    assert_eq!(page2.view.total, after.view.total);
+}

@@ -47,6 +47,23 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         "Hide Inspector",
         Some("CmdOrCtrl+Alt+I"),
     )?;
+    let send = item(app, "send-changes", "Send Changes", Some("CmdOrCtrl+S"))?;
+    let pending = item(app, "show-pending", "Unsent Changes\u{2026}", None)?;
+    let add_field = item(
+        app,
+        "add-field",
+        "Add Field\u{2026}",
+        Some("CmdOrCtrl+Shift+N"),
+    )?;
+    let edit_value = item(app, "edit-value", "Edit Value", None)?;
+    let set_pi = item(app, "set-pi", "Set PI\u{2026}", Some("CmdOrCtrl+Shift+P"))?;
+    let match_with = item(
+        app,
+        "match-with",
+        "Match with\u{2026}",
+        Some("CmdOrCtrl+Shift+M"),
+    )?;
+    let pi_missing = item(app, "pi-missing", "PI Missing", None)?;
     let about = item(app, "about", "About EU Data Explorer", None)?;
 
     let edit = SubmenuBuilder::new(app, "Edit")
@@ -59,6 +76,10 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&PredefinedMenuItem::select_all(app, None)?)
         .separator()
         .item(&find)
+        .separator()
+        .item(&edit_value)
+        .item(&set_pi)
+        .item(&match_with)
         .build()?;
     let view = SubmenuBuilder::new(app, "View")
         .item(&proposals)
@@ -67,6 +88,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&conflicts)
         .separator()
         .item(&filters)
+        .item(&pi_missing)
         .item(&columns)
         .item(&inspector)
         .separator()
@@ -90,6 +112,10 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             .item(&PredefinedMenuItem::quit(app, None)?)
             .build()?;
         let file = SubmenuBuilder::new(app, "File")
+            .item(&send)
+            .item(&pending)
+            .item(&add_field)
+            .separator()
             .item(&export)
             .separator()
             .item(&PredefinedMenuItem::close_window(app, None)?)
@@ -103,6 +129,10 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     #[cfg(not(target_os = "macos"))]
     {
         let file = SubmenuBuilder::new(app, "File")
+            .item(&send)
+            .item(&pending)
+            .item(&add_field)
+            .separator()
             .item(&export)
             .separator()
             .item(&settings)

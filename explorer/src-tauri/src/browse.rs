@@ -5,11 +5,12 @@
 use std::path::PathBuf;
 
 use explorer_core::db::open_readonly;
+use explorer_core::editing_view::{answer_query, QueryAnswer};
 use explorer_core::export::ExportMeta;
 use explorer_core::query::detail::{record_detail, RecordDetail};
 use explorer_core::query::view::{
-    build_export, check_export_target, counts, run_view, view_meta, Counts, ExportFormat,
-    QueryRequest, ViewMeta, ViewResult, DISPLAY_TIMEZONE,
+    build_export, check_export_target, counts, view_meta, Counts, ExportFormat, QueryRequest,
+    ViewMeta, DISPLAY_TIMEZONE,
 };
 use explorer_core::query::{Context, Entity};
 use rusqlite::Connection;
@@ -67,14 +68,28 @@ pub async fn view_columns(app: AppHandle, entity: String) -> CmdResult<ViewMeta>
     .await
 }
 
+/// With `pi_missing`, only records without a PI (pending PI edits counted, inherited PIs of
+/// projects counted) are listed; facets, chips and the summary still describe the plain filter.
 #[tauri::command]
 pub async fn run_query(
     app: AppHandle,
     request: QueryRequest,
     with_facets: bool,
-) -> CmdResult<ViewResult> {
-    with_snapshot(app, move |conn, snap, _| {
-        run_view(conn, &request, &snap.organisation_key, with_facets).map_err(err)
+    pi_missing: Option<bool>,
+) -> CmdResult<QueryAnswer> {
+    with_snapshot(app, move |conn, snap, state| {
+        // a queue that cannot be read must not hide the list; the status line reports it
+        let mut slot = state.queue.lock().expect("queue lock");
+        let _ = state.ensure_queue(&mut slot);
+        answer_query(
+            conn,
+            &request,
+            &snap.organisation_key,
+            with_facets,
+            pi_missing == Some(true),
+            slot.as_ref(),
+        )
+        .map_err(err)
     })
     .await
 }

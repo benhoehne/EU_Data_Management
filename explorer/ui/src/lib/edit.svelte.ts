@@ -1,0 +1,222 @@
+// Editing state of the main window (B6 / B6a): the pending queue, the record in the inspector as
+// an editing form, conflicts, candidates, merges and fields. Every change goes through the backend
+// (the queue lives there, per user); this store only mirrors it and refreshes what depends on it.
+import { api, errorText } from "./api";
+import { app } from "./app-state.svelte";
+import { browse } from "./browse.svelte";
+import type {
+  CandidateGroupEntry,
+  ConflictAction,
+  ConflictView,
+  EditState,
+  FieldDef,
+  MergeView,
+  PendingSummary,
+  StatusMessage,
+} from "./types";
+
+class Edits {
+  summary = $state<PendingSummary | null>(null);
+  /** The inspector record as a form (user fields with pending values). */
+  state = $state<EditState | null>(null);
+  stateFor = $state<string | null>(null);
+  /** Last problem of an edit (shown next to the field / in the status line). */
+  error = $state<string | null>(null);
+  /** Result of the last "Send changes" (also: the shared folder is not reachable). */
+  notice = $state<StatusMessage | null>(null);
+  sending = $state(false);
+  conflicts = $state<ConflictView[]>([]);
+  candidates = $state<CandidateGroupEntry[] | null>(null);
+  merges = $state<MergeView[]>([]);
+  fields = $state<FieldDef[]>([]);
+  /** Candidates the user skipped in this session (not a decision; nothing is sent). */
+  skipped = $state<string[]>([]);
+  private stateToken = 0;
+  /** Edits on their way to the backend; "Send changes" waits for them (a field still being typed is committed first). */
+  private inflight = new Set<Promise<unknown>>();
+
+  private track<T>(promise: Promise<T>): Promise<T> {
+    this.inflight.add(promise);
+    const done = () => this.inflight.delete(promise);
+    promise.then(done, done);
+    return promise;
+  }
+
+  unsent = $derived(this.summary?.unsent ?? 0);
+  sent = $derived(this.summary?.sent ?? 0);
+  conflictCount = $derived(this.summary?.conflicts ?? 0);
+
+  reset() {
+    this.summary = null;
+    this.state = null;
+    this.stateFor = null;
+    this.error = null;
+    this.notice = null;
+    this.sending = false;
+    this.conflicts = [];
+    this.candidates = null;
+    this.merges = [];
+    this.fields = [];
+    this.skipped = [];
+  }
+
+  async refreshSummary() {
+    try {
+      this.summary = await api.pendingSummary();
+    } catch (e) {
+      this.notice = { kind: "error", text: errorText(e) };
+    }
+  }
+
+  /** The inspector record as a form. Not called while a field has focus (see Inspector). */
+  async loadState(id: string | null) {
+    if (!id) {
+      this.state = null;
+      this.stateFor = null;
+      return;
+    }
+    const token = ++this.stateToken;
+    try {
+      const state = await api.editState(browse.entity, id);
+      if (token !== this.stateToken) return;
+      this.state = state;
+      this.stateFor = id;
+    } catch (e) {
+      if (token !== this.stateToken) return;
+      this.state = null;
+      this.error = errorText(e);
+    }
+  }
+
+  /** After anything changed the queue: everything that shows pending values catches up. */
+  async afterChange() {
+    await Promise.all([
+      this.refreshSummary(),
+      this.loadState(browse.selectedId),
+      browse.refresh(false, false),
+      this.reloadView(),
+    ]);
+  }
+
+  /** Reload the lists of the view that is open (conflicts, matches). */
+  async reloadView() {
+    if (app.view === "conflicts") await this.loadConflicts();
+    else if (app.view === "matches") await this.loadCandidates();
+  }
+
+  // ---- values ----
+  /** Returns the problem text, or null when the edit was accepted. */
+  setValue(fieldId: string, input: string): Promise<string | null> {
+    return this.track(this.doSetValue(fieldId, input));
+  }
+
+  private async doSetValue(fieldId: string, input: string): Promise<string | null> {
+    const id = browse.selectedId;
+    if (!id) return "Select a row first.";
+    try {
+      await api.setFieldValue(browse.entity, id, fieldId, input);
+      this.error = null;
+      await this.afterChange();
+      return null;
+    } catch (e) {
+      return errorText(e);
+    }
+  }
+
+  async setPi(ids: string[], text: string): Promise<string | null> {
+    try {
+      await api.setPi(browse.entity, ids, text);
+      this.error = null;
+      await this.afterChange();
+      return null;
+    } catch (e) {
+      return errorText(e);
+    }
+  }
+
+  async discard(ids: string[]) {
+    try {
+      await api.discardPending(ids);
+      await this.afterChange();
+    } catch (e) {
+      this.notice = { kind: "error", text: errorText(e) };
+    }
+  }
+
+  /** "Send changes": writes to `inbox/<user>/`. An unreachable folder keeps the queue and says so. */
+  async send() {
+    if (this.sending) return;
+    this.sending = true;
+    try {
+      await Promise.allSettled([...this.inflight]);
+      const out = await api.sendChanges();
+      if (out.offline) {
+        this.notice = {
+          kind: "warning",
+          text: `The shared folder is not reachable. ${out.remaining} change${out.remaining === 1 ? " is" : "s are"} kept on this computer and will be sent when you choose Send changes again.`,
+        };
+      } else if (out.files === 0) {
+        this.notice = { kind: "info", text: "Nothing to send." };
+      } else {
+        this.notice = {
+          kind: "ok",
+          text: `Sent ${out.operations} change${out.operations === 1 ? "" : "s"} to the shared folder. They show here once the operator has published the next snapshot.`,
+        };
+      }
+      await this.afterChange();
+    } catch (e) {
+      this.notice = { kind: "error", text: errorText(e) };
+    } finally {
+      this.sending = false;
+    }
+  }
+
+  // ---- conflicts ----
+  async loadConflicts() {
+    try {
+      this.conflicts = await api.listConflicts();
+    } catch (e) {
+      this.error = errorText(e);
+    }
+  }
+
+  async resolve(entryId: string, action: ConflictAction): Promise<string | null> {
+    try {
+      const outcome = await api.resolveConflict(entryId, action);
+      this.notice = {
+        kind: "info",
+        text:
+          outcome === "requeued"
+            ? "Queued again on the current value. Send changes to apply it."
+            : outcome === "already_current"
+              ? "The current value already is what you wanted; nothing left to do."
+              : "Change discarded.",
+      };
+      await this.afterChange();
+      return null;
+    } catch (e) {
+      return errorText(e);
+    }
+  }
+
+  // ---- fields ----
+  async loadFields() {
+    try {
+      this.fields = await api.listFields();
+    } catch (e) {
+      this.error = errorText(e);
+    }
+  }
+
+  // ---- matches ----
+  async loadCandidates() {
+    try {
+      this.candidates = await api.listCandidates();
+      this.merges = await api.mergeHistory(true);
+    } catch (e) {
+      this.error = errorText(e);
+    }
+  }
+}
+
+export const edits = new Edits();

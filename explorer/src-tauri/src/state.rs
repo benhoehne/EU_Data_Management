@@ -6,6 +6,7 @@ use std::sync::Mutex;
 use crate::prefs::Prefs;
 use explorer_core::github::GithubChannel;
 use explorer_core::http::HttpClient;
+use explorer_core::pending::PendingQueue;
 use explorer_core::settings::Settings;
 use explorer_core::signing::parse_public_key;
 use minisign_verify::PublicKey;
@@ -35,6 +36,10 @@ pub struct AppState {
     pub settings: Mutex<Settings>,
     pub prefs: Mutex<Prefs>,
     pub current: Mutex<Option<CurrentSnapshot>>,
+    /// The signed-in user's unsent changes (re-opened when the user name changes).
+    pub queue: Mutex<Option<PendingQueue>>,
+    /// Why the last `reconcile` against a new snapshot failed (shown in the status line).
+    pub reconcile_error: Mutex<Option<String>>,
     pub http: HttpClient,
     pub github: GithubChannel,
 }
@@ -58,6 +63,8 @@ impl AppState {
             settings: Mutex::new(settings),
             prefs: Mutex::new(prefs),
             current: Mutex::new(None),
+            queue: Mutex::new(None),
+            reconcile_error: Mutex::new(None),
             http,
             github: GithubChannel::official(),
             version,
@@ -72,9 +79,80 @@ impl AppState {
             .clone()
     }
 
+    /// Folder of the pending-changes files: below the local app data directory (never pruned
+    /// like the snapshot copies next to it).
+    pub fn queue_dir(&self) -> PathBuf {
+        self.cache_dir.join("pending")
+    }
+
+    pub fn user(&self) -> String {
+        self.settings
+            .lock()
+            .expect("settings lock")
+            .effective_user(Self::os_user().as_deref())
+    }
+
+    /// Makes sure `slot` holds the queue of the current user (opens or re-opens it). A damaged
+    /// file is an error and leaves the slot empty: nothing is replaced silently.
+    pub fn ensure_queue(&self, slot: &mut Option<PendingQueue>) -> Result<(), String> {
+        let user = self.user();
+        if slot.as_ref().is_some_and(|q| q.user() == user) {
+            return Ok(());
+        }
+        std::fs::create_dir_all(self.queue_dir()).map_err(|e| e.to_string())?;
+        *slot = None;
+        match PendingQueue::open(&self.queue_dir(), &user) {
+            Ok(queue) => {
+                *slot = Some(queue);
+                Ok(())
+            }
+            Err(e) => Err(format!(
+                "The file with your unsent changes cannot be read ({e}). Nothing was changed or \
+                 deleted; ask the operator before editing."
+            )),
+        }
+    }
+
     pub fn os_user() -> Option<String> {
         std::env::var("USERNAME")
             .or_else(|_| std::env::var("USER"))
             .ok()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn state(dir: &std::path::Path) -> AppState {
+        AppState::new(
+            dir.join("config"),
+            dir.join("cache"),
+            semver::Version::new(0, 0, 1),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn the_queue_follows_the_user_and_a_damaged_file_is_an_error_not_an_empty_queue() {
+        let tmp = tempfile::tempdir().unwrap();
+        let state = state(tmp.path());
+        state.settings.lock().unwrap().user_name = Some("alice".into());
+        let mut slot = None;
+        state.ensure_queue(&mut slot).unwrap();
+        assert_eq!(slot.as_ref().unwrap().user(), "alice");
+        assert!(state.queue_dir().starts_with(&state.cache_dir));
+        // another name in Settings: the next command opens that user's queue
+        state.settings.lock().unwrap().user_name = Some("bob".into());
+        state.ensure_queue(&mut slot).unwrap();
+        assert_eq!(slot.as_ref().unwrap().user(), "bob");
+        // a damaged file is refused and left alone
+        let file = PendingQueue::file_for(&state.queue_dir(), "carol");
+        std::fs::write(&file, b"{ not json").unwrap();
+        state.settings.lock().unwrap().user_name = Some("carol".into());
+        let error = state.ensure_queue(&mut slot).unwrap_err();
+        assert!(error.contains("cannot be read"), "{error}");
+        assert!(slot.is_none());
+        assert_eq!(std::fs::read(&file).unwrap(), b"{ not json");
     }
 }

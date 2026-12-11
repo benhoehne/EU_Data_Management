@@ -2,6 +2,7 @@
 
 mod browse;
 mod commands;
+mod edits;
 mod menu;
 mod prefs;
 mod state;
@@ -39,6 +40,25 @@ pub fn run() {
             browse::run_query,
             browse::get_record,
             browse::export_rows,
+            edits::pending_summary,
+            edits::discard_pending,
+            edits::send_changes,
+            edits::edit_state,
+            edits::set_field_value,
+            edits::set_field_values,
+            edits::set_pi,
+            edits::pi_suggestion_list,
+            edits::list_conflicts,
+            edits::resolve_pending_conflict,
+            edits::list_fields,
+            edits::define_field,
+            edits::add_choices,
+            edits::list_candidates,
+            edits::decide_candidate,
+            edits::pair_overlaps,
+            edits::create_manual_match,
+            edits::merge_history,
+            edits::undo_merge,
             windows::open_settings,
             windows::open_about,
             commands::write_test_changeset,

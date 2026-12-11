@@ -1,19 +1,293 @@
 {
   "_comment": "Keys of the JSON that crosses the Tauri IPC boundary (mirrors types.ts). Checked by the Rust test crates/explorer-core/tests/view_detail.rs against the real serialisation and by src/ipc-shapes.test.ts against the mock backend.",
-  "ViewResult": ["chips", "columns", "facets", "page", "page_size", "rows", "summary", "total", "unfiltered_total"],
-  "Row": ["cells", "id"],
-  "FilterChip": ["key", "label", "text"],
-  "Facet": ["items", "key"],
-  "FacetItem": ["count", "value"],
-  "ViewMeta": ["columns", "entity", "total", "user_fields"],
-  "Column": ["default", "filter", "key", "kind", "label"],
-  "UserFieldDef": ["id", "key", "label", "type"],
-  "Counts": ["matches_open", "projects", "proposals"],
-  "RecordDetail": ["acronyms", "entity", "fields", "history", "id", "links", "merged_into", "partners", "user_fields"],
-  "DetailField": ["key", "label", "value"],
-  "Partner": ["country", "name", "own", "pic", "requested_ec", "role", "status", "total_cost"],
-  "HistoryEntry": ["at", "by", "detail", "field", "kind", "new", "old"],
-  "LinkedRecord": ["acronym", "entity", "id", "note", "relation", "title"],
-  "AcronymEntry": ["acronym", "first_seen_at", "last_seen_at"],
-  "UserFieldValue": ["id", "inherited_from", "key", "label", "type", "updated_at", "updated_by", "value", "value_version"]
+  "ViewResult": [
+    "chips",
+    "columns",
+    "facets",
+    "page",
+    "page_size",
+    "rows",
+    "summary",
+    "total",
+    "unfiltered_total"
+  ],
+  "Row": [
+    "cells",
+    "id"
+  ],
+  "FilterChip": [
+    "key",
+    "label",
+    "text"
+  ],
+  "Facet": [
+    "items",
+    "key"
+  ],
+  "FacetItem": [
+    "count",
+    "value"
+  ],
+  "ViewMeta": [
+    "columns",
+    "entity",
+    "total",
+    "user_fields"
+  ],
+  "Column": [
+    "default",
+    "filter",
+    "key",
+    "kind",
+    "label"
+  ],
+  "UserFieldDef": [
+    "id",
+    "key",
+    "label",
+    "type"
+  ],
+  "Counts": [
+    "matches_open",
+    "projects",
+    "proposals"
+  ],
+  "RecordDetail": [
+    "acronyms",
+    "entity",
+    "fields",
+    "history",
+    "id",
+    "links",
+    "merged_into",
+    "partners",
+    "user_fields"
+  ],
+  "DetailField": [
+    "key",
+    "label",
+    "value"
+  ],
+  "Partner": [
+    "country",
+    "name",
+    "own",
+    "pic",
+    "requested_ec",
+    "role",
+    "status",
+    "total_cost"
+  ],
+  "HistoryEntry": [
+    "at",
+    "by",
+    "detail",
+    "field",
+    "kind",
+    "new",
+    "old"
+  ],
+  "LinkedRecord": [
+    "acronym",
+    "entity",
+    "id",
+    "note",
+    "relation",
+    "title"
+  ],
+  "AcronymEntry": [
+    "acronym",
+    "first_seen_at",
+    "last_seen_at"
+  ],
+  "UserFieldValue": [
+    "id",
+    "inherited_from",
+    "key",
+    "label",
+    "type",
+    "updated_at",
+    "updated_by",
+    "value",
+    "value_version"
+  ],
+  "QueryAnswer": [
+    "chips",
+    "columns",
+    "facets",
+    "page",
+    "page_size",
+    "pending",
+    "rows",
+    "summary",
+    "total",
+    "unfiltered_total"
+  ],
+  "PendingCellMark": [
+    "column",
+    "entry_id",
+    "row",
+    "state",
+    "value"
+  ],
+  "PendingMark": [
+    "entry_id",
+    "state",
+    "value"
+  ],
+  "PendingSummary": [
+    "conflicts",
+    "items",
+    "queue_error",
+    "sent",
+    "unsent"
+  ],
+  "PendingItem": [
+    "can_discard",
+    "changeset_id",
+    "id",
+    "op",
+    "queued_at",
+    "record",
+    "state",
+    "text"
+  ],
+  "SendOutcome": [
+    "files",
+    "message",
+    "offline",
+    "operations",
+    "remaining"
+  ],
+  "EditState": [
+    "entity_type",
+    "fields",
+    "id",
+    "redirected_from"
+  ],
+  "EditField": [
+    "effective",
+    "field",
+    "inherited_from",
+    "inherited_value",
+    "pending",
+    "suggestions",
+    "updated_at",
+    "updated_by",
+    "value",
+    "version"
+  ],
+  "FieldDef": [
+    "archived",
+    "choices",
+    "entity_type",
+    "field_type",
+    "id",
+    "is_match_key",
+    "key",
+    "label",
+    "owner",
+    "pending"
+  ],
+  "ConflictView": [
+    "actions",
+    "base",
+    "candidate",
+    "changeset_id",
+    "current",
+    "decision",
+    "detected_at",
+    "entry_id",
+    "field",
+    "kind",
+    "origin",
+    "reason",
+    "record",
+    "yours"
+  ],
+  "CurrentValue": [
+    "updated_at",
+    "updated_by",
+    "value",
+    "version"
+  ],
+  "RecordBrief": [
+    "acronym",
+    "call_identifier",
+    "entity_type",
+    "id",
+    "merged_into",
+    "pi",
+    "source_number",
+    "status_code",
+    "title"
+  ],
+  "CandidateGroupEntry": [
+    "candidates",
+    "kind"
+  ],
+  "CandidateEntry": [
+    "already_merged",
+    "created_by_user",
+    "decided_by",
+    "effect",
+    "evidence",
+    "id",
+    "kind",
+    "left",
+    "merges",
+    "overlaps",
+    "pending",
+    "right",
+    "score",
+    "signals",
+    "status"
+  ],
+  "Signal": [
+    "name",
+    "value"
+  ],
+  "PendingDecision": [
+    "decision",
+    "entry_id",
+    "sent"
+  ],
+  "Overlap": [
+    "accept_queued",
+    "candidate_id",
+    "kind",
+    "other",
+    "score",
+    "shared"
+  ],
+  "MergeView": [
+    "candidate_id",
+    "entity_type",
+    "id",
+    "merged",
+    "merged_at",
+    "merged_by",
+    "survivor",
+    "undone_at",
+    "undone_by"
+  ],
+  "PiSuggestion": [
+    "count",
+    "value",
+    "variants"
+  ],
+  "CandidateView": [
+    "already_merged",
+    "created_by_user",
+    "decided_by",
+    "evidence",
+    "id",
+    "kind",
+    "left",
+    "pending",
+    "right",
+    "score",
+    "signals",
+    "status"
+  ]
 }

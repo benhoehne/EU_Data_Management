@@ -24,6 +24,7 @@ tauri-plugin-dialog = "2"
 
 [dev-dependencies]
 tempfile = "3.27.0"
+explorer-core = { path = "../crates/explorer-core", features = ["testkit"] }
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

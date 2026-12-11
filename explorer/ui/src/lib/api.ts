@@ -2,7 +2,23 @@
 // layer (`mockIPC` from @tauri-apps/api/mocks) and never touch a real backend.
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  BulkOutcome,
+  CandidateGroupEntry,
+  ConflictAction,
+  ConflictView,
   Counts,
+  EditOutcome,
+  EditState,
+  FieldDef,
+  FieldType,
+  MatchKind,
+  MergeView,
+  Overlap,
+  PendingSummary,
+  PiSuggestion,
+  QueryAnswer,
+  Resolution,
+  SendOutcome,
   Entity,
   ExportOutcome,
   FolderCheck,
@@ -16,7 +32,6 @@ import type {
   UpdateCheck,
   UpdateOffer,
   ViewMeta,
-  ViewResult,
   WrittenChangeset,
 } from "./types";
 
@@ -34,11 +49,39 @@ export const api = {
   peekSnapshot: () => invoke<ManifestPeek>("peek_snapshot"),
   collectionCounts: () => invoke<Counts>("collection_counts"),
   viewColumns: (entity: Entity) => invoke<ViewMeta>("view_columns", { entity }),
-  runQuery: (request: QueryRequest, withFacets: boolean) =>
-    invoke<ViewResult>("run_query", { request, withFacets }),
+  runQuery: (request: QueryRequest, withFacets: boolean, piMissing = false) =>
+    invoke<QueryAnswer>("run_query", { request, withFacets, piMissing }),
   getRecord: (entity: Entity, id: string) => invoke<RecordDetail>("get_record", { entity, id }),
   exportRows: (request: QueryRequest, format: "xlsx" | "csv") =>
     invoke<ExportOutcome>("export_rows", { request, format }),
+  // ---- B6 / B6a ----
+  pendingSummary: () => invoke<PendingSummary>("pending_summary"),
+  discardPending: (ids: string[]) => invoke<number>("discard_pending", { ids }),
+  sendChanges: () => invoke<SendOutcome>("send_changes"),
+  editState: (entity: Entity, id: string) => invoke<EditState | null>("edit_state", { entity, id }),
+  setFieldValue: (entity: Entity, id: string, fieldId: string, input: string) =>
+    invoke<EditOutcome>("set_field_value", { entity, id, fieldId, input }),
+  setFieldValues: (entity: Entity, ids: string[], fieldId: string, input: string) =>
+    invoke<BulkOutcome>("set_field_values", { entity, ids, fieldId, input }),
+  setPi: (entity: Entity, ids: string[], text: string) => invoke<BulkOutcome>("set_pi", { entity, ids, text }),
+  piSuggestions: (entity: Entity, input: string) =>
+    invoke<PiSuggestion[]>("pi_suggestion_list", { entity, input }),
+  listConflicts: () => invoke<ConflictView[]>("list_conflicts"),
+  resolveConflict: (entryId: string, action: ConflictAction) =>
+    invoke<Resolution>("resolve_pending_conflict", { entryId, action }),
+  listFields: () => invoke<FieldDef[]>("list_fields"),
+  defineField: (entities: Entity[], key: string, label: string, fieldType: FieldType, choices: string[] | null) =>
+    invoke<string[]>("define_field", { entities, key, label, fieldType, choices }),
+  addChoices: (fieldId: string, values: string[]) => invoke<string[]>("add_choices", { fieldId, values }),
+  listCandidates: () => invoke<CandidateGroupEntry[]>("list_candidates"),
+  decideCandidate: (candidateId: string, decision: "accept" | "reject") =>
+    invoke<string>("decide_candidate", { candidateId, decision }),
+  pairOverlaps: (kind: MatchKind, leftId: string, rightId: string) =>
+    invoke<Overlap[]>("pair_overlaps", { kind, leftId, rightId }),
+  createManualMatch: (kind: MatchKind, leftId: string, rightId: string, note: string | null) =>
+    invoke<string>("create_manual_match", { kind, leftId, rightId, note }),
+  mergeHistory: (includeUndone: boolean) => invoke<MergeView[]>("merge_history", { includeUndone }),
+  undoMerge: (mergeId: string) => invoke<string>("undo_merge", { mergeId }),
   openSettings: () => invoke<void>("open_settings"),
   openAbout: () => invoke<void>("open_about"),
   writeTestChangeset: (baseSnapshotSeq: number) =>

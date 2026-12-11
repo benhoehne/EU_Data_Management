@@ -1,6 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { api, errorText } from "./api";
 import { browse } from "./browse.svelte";
+import { edits } from "./edit.svelte";
 import type {
   Counts,
   Entity,
@@ -70,10 +71,15 @@ class AppState {
           ? { kind: "warning", text: `showing the last good local copy - ${snap.source.reason}` }
           : { kind: "ok", text: "signature and checksum verified; local copy opened read-only." };
       this.counts = await api.collectionCounts();
+      // the new snapshot was reconciled with the unsent changes by the backend: show the outcome
+      await edits.refreshSummary();
       if (this.view === "proposals" || this.view === "projects") {
         // keep the user's filters, sort and selection across a reload
         if (browse.meta && browse.entity === this.view) await browse.rebase();
         else await browse.open(this.view);
+        if (browse.selectedId) await edits.loadState(browse.selectedId);
+      } else {
+        await edits.reloadView();
       }
     } catch (e) {
       this.snapshotStatus = { kind: "error", text: errorText(e) };
@@ -98,6 +104,8 @@ class AppState {
 
   async show(view: View) {
     this.view = view;
+    if (view === "conflicts") await edits.loadConflicts();
+    if (view === "matches") await edits.loadCandidates();
     if (view === "proposals" || view === "projects") {
       if (browse.meta === null || browse.entity !== view) await browse.open(view);
     }
@@ -147,6 +155,7 @@ class AppState {
         // only a different folder needs a new snapshot; a name or CSV change must not reset the view
         if (this.settings?.shared_root && this.settings.shared_root !== before) await this.reload();
       }),
+      listen("pending-changed", () => void edits.refreshSummary()),
       listen("snapshot-loaded", async () => {
         if (!this.loadingSnapshot) await this.reload();
       }),

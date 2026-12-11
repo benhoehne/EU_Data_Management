@@ -4,6 +4,8 @@
 import { listen } from "@tauri-apps/api/event";
 import { api } from "./api";
 import { app, safeOff } from "./app-state.svelte";
+import { browse } from "./browse.svelte";
+import { edits } from "./edit.svelte";
 import { ui } from "./ui.svelte";
 
 export type CommandId =
@@ -18,7 +20,14 @@ export type CommandId =
   | "show-projects"
   | "show-matches"
   | "show-conflicts"
-  | "toggle-inspector";
+  | "toggle-inspector"
+  | "send-changes"
+  | "show-pending"
+  | "add-field"
+  | "edit-value"
+  | "set-pi"
+  | "match-with"
+  | "pi-missing";
 
 const lastRun = new Map<string, number>();
 
@@ -27,8 +36,17 @@ export function resetCommandGuard() {
   lastRun.clear();
 }
 
-export function runCommand(id: string, now = performance.now()) {
-  if (now - (lastRun.get(id) ?? -1000) < 150) return;
+const isListView = () => app.view === "proposals" || app.view === "projects";
+
+function needRow(text: string): boolean {
+  if (isListView() && browse.selectedId) return true;
+  edits.notice = { kind: "info", text };
+  return false;
+}
+
+/** `force`: a choice from a menu is never a double delivery (the 150 ms guard is for key + native menu). */
+export function runCommand(id: string, now = performance.now(), force = false) {
+  if (!force && now - (lastRun.get(id) ?? -1000) < 150) return;
   lastRun.set(id, now);
   switch (id as CommandId) {
     case "find": {
@@ -73,6 +91,33 @@ export function runCommand(id: string, now = performance.now()) {
     case "toggle-inspector":
       ui.inspectorOpen = !ui.inspectorOpen;
       break;
+    case "send-changes":
+      // a field that is still being typed is committed first (blur), `send` waits for it
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      void edits.send();
+      break;
+    case "show-pending":
+      ui.pendingOpen = true;
+      break;
+    case "add-field":
+      ui.addFieldOpen = true;
+      break;
+    case "edit-value":
+      if (needRow("Select a row first, then choose Edit Value.")) {
+        ui.inspectorOpen = true;
+        ui.editRequest++;
+      }
+      break;
+    case "set-pi":
+      if (isListView() && browse.targetIds().length) ui.piOpen = true;
+      else edits.notice = { kind: "info", text: "Select one or more rows first, then choose Set PI." };
+      break;
+    case "match-with":
+      if (needRow("Select one row first, then choose Match with.")) ui.matchWithOpen = true;
+      break;
+    case "pi-missing":
+      if (isListView() && browse.meta?.columns.some((c) => c.key === "field:pi")) void browse.setPiMissing(!browse.piMissing);
+      break;
   }
 }
 
@@ -91,6 +136,10 @@ const SHORTCUTS: { key: string; shift?: boolean; alt?: boolean; id: CommandId }[
   { key: "3", id: "show-matches" },
   { key: "4", id: "show-conflicts" },
   { key: "i", alt: true, id: "toggle-inspector" },
+  { key: "s", id: "send-changes" },
+  { key: "n", shift: true, id: "add-field" },
+  { key: "p", shift: true, id: "set-pi" },
+  { key: "m", shift: true, id: "match-with" },
 ];
 
 export function shortcutFor(e: KeyboardEvent): CommandId | null {

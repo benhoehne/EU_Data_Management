@@ -158,12 +158,33 @@ pub async fn load_snapshot(app: tauri::AppHandle) -> CmdResult<LoadedSnapshot> {
             published_at: loaded.published_at.clone(),
             organisation_key,
         });
+        // what became of the unsent changes (applied, conflicts, overtaken): runs for every load,
+        // the main window's and the Settings window's, and on the first load after a start
+        reconcile_queue(&state, &loaded.path);
         // the main window refreshes when the Settings window loaded the snapshot
         let _ = app.emit("snapshot-loaded", loaded.seq);
         Ok(loaded)
     })
     .await
     .map_err(|e| format!("loading the snapshot failed to run: {e}"))?
+}
+
+/// `reconcile` the user's queue with a new snapshot. A queue that cannot be read or reconciled
+/// must not fail loading the snapshot; the error is kept for the status line (otherwise sent
+/// changes would wait for ever without a word).
+fn reconcile_queue(state: &AppState, snapshot: &std::path::Path) {
+    let outcome = (|| -> Result<(), String> {
+        let conn = explorer_core::db::open_readonly(snapshot).map_err(|e| e.to_string())?;
+        let mut slot = state.queue.lock().expect("queue lock");
+        state.ensure_queue(&mut slot)?;
+        if let Some(queue) = slot.as_mut() {
+            explorer_core::reconcile::reconcile(&conn, queue).map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    })();
+    *state.reconcile_error.lock().expect("reconcile lock") = outcome
+        .err()
+        .map(|e| format!("Sent changes could not be compared with the new data: {e}"));
 }
 
 fn organisation_for(state: &AppState, path: &std::path::Path) -> CmdResult<String> {

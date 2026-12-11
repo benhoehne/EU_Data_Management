@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page } from "@playwright/test";
 
 export const SHOTS = "../design/reviews/B5";
+export const SHOTS_B6 = "../design/reviews/B6";
 
 /** Cmd on macOS, Ctrl elsewhere - the app follows `navigator.platform` the same way. */
 export async function modifier(page: Page): Promise<"Meta" | "Control"> {
@@ -39,4 +40,36 @@ export async function expectNoSeriousViolations(page: Page, label: string) {
     bad.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`),
     `axe findings in ${label}`,
   ).toEqual([]);
+}
+
+/** The same scan in light and dark at 1280 and 700 px wide; restores the page afterwards. */
+export async function expectNoSeriousViolationsEverywhere(page: Page, label: string) {
+  const before = page.viewportSize();
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(400); // colour transitions must have finished before axe reads the colours
+    for (const width of [1280, 700]) {
+      await page.setViewportSize({ width, height: before?.height ?? 800 });
+      await expectNoSeriousViolations(page, `${label} (${scheme}, ${width}px)`);
+    }
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+  if (before) await page.setViewportSize(before);
+}
+
+/** Run a function on the mock backend in the page (`window.__mock`). */
+export async function mock<T>(page: Page, fn: string, arg?: unknown): Promise<T> {
+  return page.evaluate(([f, a]) => (window as any).__mock[f as string](a), [fn, arg] as const) as Promise<T>;
+}
+
+export async function entries(page: Page): Promise<any[]> {
+  return page.evaluate(() => JSON.parse(JSON.stringify((window as any).__mock.editing.entries)));
+}
+
+/** Select the second row and wait for the editing form of the inspector. */
+export async function openInspector(page: Page, row = 3) {
+  await page.getByRole("row").nth(row).click();
+  await expect(page.getByRole("complementary", { name: "Inspector" })).toBeVisible();
+  await expect(page.getByLabel("PI", { exact: true })).toBeVisible();
+  await page.waitForTimeout(350); // slide-in
 }
