@@ -42,5 +42,7 @@ jobs:
         run: python -m ruff check .
       - name: Tests
         run: python -m pytest
-      - name: CLI smoke test (doctor on the example config)
-        run: portal-sync doctor -c config.example.toml
+      - name: CLI smoke test (db upgrade + doctor on the example config)
+        run: |
+          portal-sync db upgrade -c config.example.toml
+          portal-sync doctor -c config.example.toml
