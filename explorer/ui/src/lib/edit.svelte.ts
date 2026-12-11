@@ -30,6 +30,12 @@ class Edits {
   candidates = $state<CandidateGroupEntry[] | null>(null);
   merges = $state<MergeView[]>([]);
   fields = $state<FieldDef[]>([]);
+  /**
+   * C6: unsent changes the user discarded and may still undo. They stay in the queue until the time is up,
+   * the sheet closes or the changes are sent (`send` flushes them first, whatever started the send).
+   */
+  discarding = $state<Record<string, boolean>>({});
+  private discardTimers = new Map<string, ReturnType<typeof setTimeout>>();
   /** Candidates the user skipped in this session (not a decision; nothing is sent). */
   skipped = $state<string[]>([]);
   private stateToken = 0;
@@ -59,6 +65,9 @@ class Edits {
     this.merges = [];
     this.fields = [];
     this.skipped = [];
+    for (const timer of this.discardTimers.values()) clearTimeout(timer);
+    this.discardTimers.clear();
+    this.discarding = {};
   }
 
   async refreshSummary() {
@@ -135,6 +144,32 @@ class Edits {
     }
   }
 
+  static readonly UNDO_MS = 8000;
+
+  /** Discard with a way back: nothing leaves the queue for `UNDO_MS`. */
+  discardSoon(id: string) {
+    this.discarding[id] = true;
+    this.discardTimers.set(id, setTimeout(() => void this.flushDiscards([id]), Edits.UNDO_MS));
+  }
+
+  undoDiscard(id: string) {
+    clearTimeout(this.discardTimers.get(id));
+    this.discardTimers.delete(id);
+    delete this.discarding[id];
+  }
+
+  /** Really discard what waits for its time (all of it, or the given ids). */
+  async flushDiscards(only?: string[]) {
+    const ids = (only ?? Object.keys(this.discarding)).filter((id) => this.discarding[id]);
+    if (!ids.length) return;
+    for (const id of ids) {
+      clearTimeout(this.discardTimers.get(id));
+      this.discardTimers.delete(id);
+    }
+    await this.discard(ids);
+    for (const id of ids) delete this.discarding[id];
+  }
+
   async discard(ids: string[]) {
     try {
       await api.discardPending(ids);
@@ -149,6 +184,7 @@ class Edits {
     if (this.sending) return;
     this.sending = true;
     try {
+      await this.flushDiscards(); // a change that is waiting to be discarded must not be sent
       await Promise.allSettled([...this.inflight]);
       const out = await api.sendChanges();
       if (out.offline) {

@@ -82,7 +82,9 @@ export const api = {
     fieldType: FieldType,
     choices: string[] | null,
     team: string | null = null,
-  ) => invoke<string[]>("define_field", { entities, key, label, fieldType, choices, team }),
+    /** B9a: a personal field (only its creator can change it); exclusive with `team`. */
+    personal = false,
+  ) => invoke<string[]>("define_field", { entities, key, label, fieldType, choices, team, personal }),
   listTeams: () => invoke<TeamView[]>("list_teams"),
   myTeams: () => invoke<Team[]>("my_teams"),
   addChoices: (fieldId: string, values: string[]) => invoke<string[]>("add_choices", { fieldId, values }),

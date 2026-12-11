@@ -6,6 +6,8 @@
   import { browse } from "../lib/browse.svelte";
   import { count } from "../lib/format";
   import { columnLabel, t } from "../lib/i18n/index.svelte";
+  import { groupColumns } from "../lib/teams";
+  import { teams } from "../lib/teams.svelte";
   import type { Column } from "../lib/types";
   import ErrorNote from "./ErrorNote.svelte";
 
@@ -13,6 +15,9 @@
   let expanded = $state<Record<string, boolean>>({});
 
   const filterable = $derived(browse.listed.filter((c) => c.filter !== "none"));
+  // grouped like the column chooser: my teams', my personal fields ("My fields"), the rest, then (if shown) the others'
+  const groups = $derived(groupColumns(filterable, teams.mineKeys, teams.all, (c) => teams.personalOf(c)));
+  const hasMine = $derived(groups.mine.length > 0 || groups.personal.length > 0);
 
   function items(column: Column) {
     const facet = browse.facets.find((f) => f.key === column.key)?.items ?? [];
@@ -37,7 +42,7 @@
   {/if}
 </div>
 <ErrorNote />
-{#each filterable as column (column.key)}
+{#snippet facet(column: Column)}
   {@const list = items(column)}
   <details open={active(column)} class="facet">
     <summary>
@@ -104,4 +109,22 @@
       </div>
     {/if}
   </details>
+{/snippet}
+{#each groups.mine as group (group.team_key)}
+  <h3 class="column-group">{t("teams.myTeam", { team: group.label })}</h3>
+  {#each group.items as column (column.key)}{@render facet(column)}{/each}
+{/each}
+{#if groups.personal.length}
+  <h3 class="column-group">{t("teams.myFields")}</h3>
+  {#each groups.personal as column (column.key)}{@render facet(column)}{/each}
+{/if}
+{#if hasMine}<h3 class="column-group">{t("columns.general")}</h3>{/if}
+{#each groups.general as column (column.key)}{@render facet(column)}{/each}
+{#each groups.others as group (group.team_key)}
+  <h3 class="column-group">{t("teams.otherTeam", { team: group.label })}</h3>
+  {#each group.items as column (column.key)}{@render facet(column)}{/each}
+{/each}
+{#each groups.othersPersonal as group (group.owner)}
+  <h3 class="column-group">{t("teams.otherPersonal", { name: group.label })}</h3>
+  {#each group.items as column (column.key)}{@render facet(column)}{/each}
 {/each}

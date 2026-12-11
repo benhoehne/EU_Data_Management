@@ -7,6 +7,7 @@
   import { t, tOptional } from "../lib/i18n/index.svelte";
   import { edits } from "../lib/edit.svelte";
   import { brussels } from "../lib/format";
+  import { ownerName } from "../lib/teams";
   import { teams } from "../lib/teams.svelte";
   import type { ConflictView } from "../lib/types";
 
@@ -78,7 +79,11 @@
           <button type="button" onclick={() => act(c, "discard")}>{t("conflicts.discard")}</button>
         {/if}
       </div>
-      {#if c.field?.team_key && !teams.mineKeys.includes(c.field.team_key) && !c.actions.includes("reapply_on_current")}
+      {#if c.kind === "define_field" && /already exists/.test(c.reason)}
+        <p class="small muted">{t("conflicts.keyHint")}</p>
+      {:else if c.kind !== "define_field" && c.field?.owner_user && teams.fields.find((f) => f.id === c.field?.id)?.scope !== "my_personal" && !c.actions.includes("reapply_on_current")}
+        <p class="small muted">{t("conflicts.personalHint", { name: ownerName(c.field.owner_user) })}</p>
+      {:else if c.field?.team_key && !teams.mineKeys.includes(c.field.team_key) && !c.actions.includes("reapply_on_current")}
         <p class="small muted">{t("conflicts.teamHint", { team: teams.label(c.field.team_key) })}</p>
       {:else if !c.actions.includes("reapply_on_current")}
         <p class="small muted">{t("conflicts.discardHint")}</p>

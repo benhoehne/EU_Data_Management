@@ -612,7 +612,10 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
         }
         if (!ets.length) throw "choose proposals, projects or both";
         if (!/^[a-z][a-z0-9_]{0,63}$/.test(args.key)) throw "the key must start with a letter and use a-z, 0-9 and _ (64 characters at most)";
-        for (const et of ets) if (allFields().some((f) => f.entity_type === et && f.key === args.key)) throw `a field with the key '${args.key}' already exists`;
+        for (const et of ets) {
+          // the core's wording; the ingest's "key 'x' already exists as a personal field of alice" only comes back as a conflict
+          if (allFields().some((f) => f.entity_type === et && f.key === args.key)) throw `a field with the key '${args.key}' already exists`;
+        }
         if (args.fieldType === "choice" && !(args.choices ?? []).filter((c: string) => c.trim()).length) throw "a choice field needs at least one value";
         return ets.map((et) => {
           const fid = `f-new-${args.key}-${et}`;

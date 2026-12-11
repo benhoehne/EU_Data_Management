@@ -1,7 +1,7 @@
 // Teams (B9, plan D18): pure helpers that group fields and columns. Teams organise fields; there are
 // no logins, so the app can only help (the core refuses an edit of a non-member, the operator's
 // ingest repeats the check). Kept free of state so Vitest can test the grouping on its own.
-import type { Column, EditField, Team, TeamView } from "./types";
+import type { Column, EditField, FieldDef, Team, TeamView } from "./types";
 
 export interface TeamGroup<T> {
   team_key: string;
@@ -9,9 +9,25 @@ export interface TeamGroup<T> {
   items: T[];
 }
 
+/** One owner's personal fields (B9a): `owner` is the stored, sanitised name, `label` the readable one. */
+export interface OwnerGroup<T> {
+  owner: string;
+  label: string;
+  items: T[];
+}
+
+/** The stored creator name is sanitised ("Alice_Example"); show it with spaces. */
+export function ownerName(owner: string): string {
+  return owner.replace(/_+/g, " ").trim() || owner;
+}
+
 export interface FieldGroups {
   /** One section per team the user is in (own teams first, in the order of `mine`). */
   mine: TeamGroup<EditField>[];
+  /** The user's own personal fields (B9a). */
+  personal: EditField[];
+  /** One collapsed, read-only section per other creator of personal fields. */
+  othersPersonal: OwnerGroup<EditField>[];
   /** Global fields (PI first, then in the given order). */
   shared: EditField[];
   /** One section per other team. */
@@ -24,14 +40,31 @@ function isMine(field: EditField, mineKeys: string[]): boolean {
   return !!key && (mineKeys.includes(key) || field.editable_by_me === true);
 }
 
-/** The inspector's order: my team(s), shared fields, other teams. */
+/** A personal field is the user's own when the core says so (`scope`) or says "editable". */
+function isMyPersonal(field: EditField): boolean {
+  return field.scope === "my_personal" || (field.scope === undefined && field.editable_by_me === true);
+}
+
+/** The inspector's order: my team(s), my personal fields, shared fields, other teams, others' personal fields. */
 export function groupFields(fields: EditField[], mineKeys: string[], teams: Team[] = []): FieldGroups {
   const labelOf = (f: EditField) =>
     f.team_label ?? teams.find((t) => t.key === f.field.team_key)?.label ?? f.field.team_key ?? "";
   const mine = new Map<string, TeamGroup<EditField>>();
   const others = new Map<string, TeamGroup<EditField>>();
   const shared: EditField[] = [];
+  const personal: EditField[] = [];
+  const owners = new Map<string, OwnerGroup<EditField>>();
   for (const f of fields) {
+    const owner = f.field.owner_user;
+    if (owner) {
+      if (isMyPersonal(f)) personal.push(f);
+      else {
+        const group = owners.get(owner) ?? { owner, label: ownerName(owner), items: [] };
+        group.items.push(f);
+        owners.set(owner, group);
+      }
+      continue;
+    }
     const key = f.field.team_key;
     if (!key) {
       shared.push(f);
@@ -46,6 +79,8 @@ export function groupFields(fields: EditField[], mineKeys: string[], teams: Team
     mineKeys.indexOf(a.team_key) - mineKeys.indexOf(b.team_key) || a.label.localeCompare(b.label);
   return {
     mine: [...mine.values()].sort(byOrder),
+    personal,
+    othersPersonal: [...owners.values()].sort((a, b) => a.label.localeCompare(b.label)),
     shared,
     others: [...others.values()].sort((a, b) => a.label.localeCompare(b.label)),
   };
@@ -61,18 +96,49 @@ export function listedColumns(columns: Column[], mineKeys: string[], showOthers:
   return columns.filter((c) => showOthers || !isOtherTeamColumn(c, mineKeys));
 }
 
+/**
+ * A personal field's column: `mine` or `others` (a column carries only `owner_user`, so the scope comes
+ * from the field catalogue (`list_fields`, key `field:<key>`)); `null` for every other column.
+ */
+export type PersonalKind = "mine" | "others";
+export function personalKind(column: Column, fields: FieldDef[], userName = ""): PersonalKind | null {
+  const owner = column.owner_user;
+  if (!owner) return null;
+  const def = fields.find((f) => f.owner_user === owner && `field:${f.key}` === column.key);
+  if (def?.scope) return def.scope === "my_personal" ? "mine" : "others";
+  // not in the catalogue (yet) or no scope: the name in Settings decides, compared like the core does
+  return userName && nameKey(userName) === nameKey(owner) ? "mine" : "others";
+}
+
 export interface ColumnGroups {
   general: Column[];
   mine: TeamGroup<Column>[];
+  /** My personal fields (B9a). */
+  personal: Column[];
   others: TeamGroup<Column>[];
+  /** Other creators' personal fields, one group per owner. */
+  othersPersonal: OwnerGroup<Column>[];
 }
 
-/** The column chooser: columns without a team, then my teams', then (if listed) other teams'. */
-export function groupColumns(columns: Column[], mineKeys: string[], teams: Team[]): ColumnGroups {
+/** The column chooser: my teams', my personal fields, columns without a team, other teams', others' personal fields. */
+export function groupColumns(columns: Column[], mineKeys: string[], teams: Team[], kindOf: (c: Column) => PersonalKind | null = () => null): ColumnGroups {
   const label = (key: string) => teams.find((t) => t.key === key)?.label ?? key;
   const general: Column[] = [];
+  const personal: Column[] = [];
+  const owners = new Map<string, OwnerGroup<Column>>();
   const groups = new Map<string, TeamGroup<Column>>();
   for (const c of columns) {
+    const kind = kindOf(c);
+    if (kind === "mine") {
+      personal.push(c);
+      continue;
+    }
+    if (kind === "others" && c.owner_user) {
+      const group = owners.get(c.owner_user) ?? { owner: c.owner_user, label: ownerName(c.owner_user), items: [] };
+      group.items.push(c);
+      owners.set(c.owner_user, group);
+      continue;
+    }
     if (!c.team_key) {
       general.push(c);
       continue;
@@ -84,6 +150,8 @@ export function groupColumns(columns: Column[], mineKeys: string[], teams: Team[
   const all = [...groups.values()];
   return {
     general,
+    personal,
+    othersPersonal: [...owners.values()].sort((a, b) => a.label.localeCompare(b.label)),
     mine: all.filter((g) => mineKeys.includes(g.team_key)).sort((a, b) => mineKeys.indexOf(a.team_key) - mineKeys.indexOf(b.team_key)),
     others: all.filter((g) => !mineKeys.includes(g.team_key)).sort((a, b) => a.label.localeCompare(b.label)),
   };

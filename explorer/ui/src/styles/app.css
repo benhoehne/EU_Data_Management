@@ -395,3 +395,46 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-fill); 
 .candidate-head h3 { font-size: var(--text-subhead); margin: 0; }
 .team-others summary, .inspector summary { min-height: 24px; }
 .inspector .link, .view .link { display: inline-flex; align-items: center; min-height: 24px; }
+
+/* ---- B9a UI + G-D2 polish (independent review N1-N8, K4) ---- */
+/* B9a: the hint under "My fields" and the personal-field checkbox in the Add-field sheet */
+.team-hint { margin: 0 0 var(--space-2); }
+.team-group .team-hint + .uf { margin-top: var(--space-2); }
+/* N3: the version is in About; hide it when the content area is narrow (long status lines in German wrap at 920 px) */
+@container content (max-width: 60rem) { .statusline .version { display: none; } }
+/* N6: the sheet's buttons stay in reach when the sheet scrolls (200 % text, short windows) */
+.sheet-actions { position: sticky; bottom: 0; padding: var(--space-2) 0 0; background: var(--bg-cell); }
+/* N7: black over the dark surface barely dims; the dark scrims are stronger */
+@media (prefers-color-scheme: dark) {
+  .scrim, .sheet::backdrop { background: rgba(0, 0, 0, 0.55); }
+}
+@media (forced-colors: active) { .scrim { background: transparent; } }
+/* N8: the checkbox sits on the centre line of its label in the lists; scroll cue (edge shadows) for the popover */
+.facet-list .check { align-items: center; }
+.popover {
+  background:
+    linear-gradient(var(--bg-cell) 30%, transparent) top / 100% 1.5rem no-repeat local,
+    linear-gradient(transparent, var(--bg-cell) 70%) bottom / 100% 1.5rem no-repeat local,
+    linear-gradient(rgba(0, 0, 0, 0.16), transparent) top / 100% 0.4rem no-repeat scroll,
+    linear-gradient(transparent, rgba(0, 0, 0, 0.16)) bottom / 100% 0.4rem no-repeat scroll;
+  background-color: var(--bg-cell);
+}
+/* K4: no reserved empty line under every inspector field; the hint takes room only when it has a message */
+.uf-hint { min-height: 0; }
+
+/* ---- B9a Part 3: resizable columns, cell focus, copy buttons (logical properties: safe for RTL) ---- */
+.grid-head > [role="columnheader"] { position: relative; }
+.col-resize { position: absolute; inset-block: 0; inset-inline-end: 0; inline-size: 0.625rem; cursor: col-resize; touch-action: none; z-index: 1; }
+/* the line is the grab handle: faint at rest on hover, strong on keyboard focus */
+.col-resize::after { content: ""; position: absolute; inset-block: 0.25rem; inset-inline-end: 0; inline-size: 2px; background: var(--separator); }
+.col-resize:hover::after { background: var(--accent); }
+.col-resize:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.col-resize:focus-visible::after { background: var(--accent); }
+/* cell focus (Left/Right in the focused row): the ring moves from the row to the cell */
+.grid-scroll.cell-mode:focus-visible .grid-row.selected { outline: none; }
+.grid-scroll:focus-visible .grid-row > .cell-focus { outline: 3px solid var(--focus-ring); outline-offset: -3px; }
+@media (forced-colors: active) { .grid-scroll:focus-visible .grid-row > .cell-focus { outline: 3px double CanvasText; } .col-resize::after { background: ButtonText; } }
+.uf-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.copy-btn { min-inline-size: 24px; min-block-size: 24px; padding: 0 4px; color: var(--label-2); }
+.inspector dd .copy-btn { margin-inline-start: var(--space-1); vertical-align: middle; }
+.column-widths { margin: var(--space-2) 0 0; }

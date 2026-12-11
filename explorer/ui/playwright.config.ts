@@ -2,7 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 // UI against the Vite dev build with the synthetic mock backend (src/mock/backend.ts): there is no
 // Tauri runtime in a plain browser. Port 1421 so a running `tauri dev` (1420) is not disturbed.
-const PORT = 1421;
+// `PORT=5190 npm run test:e2e` runs on another port, so parallel agents never reuse each other's dev server.
+const PORT = Number(process.env.PORT ?? 1421);
 
 export default defineConfig({
   testDir: "e2e",

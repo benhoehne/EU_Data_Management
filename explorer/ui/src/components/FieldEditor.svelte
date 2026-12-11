@@ -16,6 +16,8 @@
   import type { EditField } from "../lib/types";
   import { brussels } from "../lib/format";
   import { t } from "../lib/i18n/index.svelte";
+  import { ownerName } from "../lib/teams";
+  import CopyButton from "./CopyButton.svelte";
   import { ui } from "../lib/ui.svelte";
 
   let { field }: { field: EditField } = $props();
@@ -124,13 +126,13 @@
 
 {#if readOnly}
   <div class="uf uf-readonly" data-key={def.key} role="group" aria-labelledby="{inputId}-label">
-    <div class="uf-label" id="{inputId}-label">{def.label}</div>
+    <div class="uf-head"><div class="uf-label" id="{inputId}-label">{def.label}</div><CopyButton field={def.label} text={readText ?? ""} /></div>
     <div class="uf-value" aria-describedby={hintId}>{#if readText === null}<span class="muted">{t("common.blank")}</span>{:else}{readText}{/if}</div>
-    <div id={hintId} class="uf-hint small muted"><Lock size={14} aria-hidden="true" /> {t("teams.readonly", { team: teamName })}</div>
+    <div id={hintId} class="uf-hint small muted"><Lock size={14} aria-hidden="true" /> {def.owner_user ? t("teams.readonlyPersonal", { name: ownerName(def.owner_user) }) : t("teams.readonly", { team: teamName })}</div>
   </div>
 {:else}
 <div class="uf" class:uf-pending={live} class:uf-inherited={inherited} data-key={def.key}>
-  <label for={inputId} class="uf-label">{def.label}</label>
+  <div class="uf-head"><label for={inputId} class="uf-label">{def.label}</label><CopyButton field={def.label} text={readText ?? ""} /></div>
 
   {#if type === "choice"}
     <div class="uf-row">

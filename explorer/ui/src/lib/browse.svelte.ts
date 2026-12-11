@@ -1,5 +1,6 @@
 import { api, errorText } from "./api";
 import type {
+  Cell,
   Column,
   Entity,
   Facet,
@@ -11,6 +12,7 @@ import type {
   ViewMeta,
   QueryAnswer,
 } from "./types";
+import { columnWidth } from "./format";
 import { teams } from "./teams.svelte";
 import { ui } from "./ui.svelte";
 
@@ -25,11 +27,31 @@ function stored(entity: Entity): string[] | null {
   }
 }
 
+/** Narrowest and widest a column can be made (rem): readable, and not wider than a screen. */
+export const MIN_WIDTH = 4;
+export const MAX_WIDTH = 60;
+
+/** Column widths the user set, per view (rem by column key); unknown or invalid entries are dropped. */
+function storedWidths(entity: Entity): Record<string, number> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(`widths:${entity}`) ?? "{}") as Record<string, unknown>;
+    const out: Record<string, number> = {};
+    for (const [key, value] of Object.entries(raw)) {
+      if (typeof value === "number" && Number.isFinite(value)) out[key] = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, value));
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
 /** The collection on screen: query state, the row cache (pages), selection and the inspector record. */
 class Browse {
   entity = $state<Entity>("proposals");
   meta = $state<ViewMeta | null>(null);
   visible = $state<string[]>([]);
+  /** Column widths the user chose (rem, by column key) for this view; absent = the default width. */
+  widths = $state<Record<string, number>>({});
   search = $state("");
   multi = $state<Record<string, string[]>>({});
   contains = $state<Record<string, string>>({});
@@ -142,6 +164,7 @@ class Browse {
     const known = new Set(this.meta.columns.map((c) => c.key));
     const saved = stored(entity)?.filter((k) => known.has(k));
     this.visible = saved?.length ? saved : this.meta.columns.filter((c) => c.default).map((c) => c.key);
+    this.widths = Object.fromEntries(Object.entries(storedWidths(entity)).filter(([k]) => known.has(k)));
     await this.refresh(true, true);
   }
 
@@ -250,6 +273,27 @@ class Browse {
     await this.refresh(true);
   }
 
+  /**
+   * "Filter by this value" (B9a Part 3b): sets or adds a filter on the column for exactly this cell. A list
+   * facet gets the value added to its selection, a text column the text filter (which matches containing text),
+   * a number or date column the range filter with min = max. Ranges take plain numbers and `YYYY-MM-DD` (the core's
+   * grammar), so the value is not the localised display text. Returns false when the column has no filter or the cell is blank.
+   */
+  async filterByValue(column: Column, cell: Cell): Promise<boolean> {
+    if (cell === null || cell === undefined || column.filter === "none") return false;
+    const value = String(cell);
+    if (column.filter === "multi") {
+      if (!(this.multi[column.key] ?? []).includes(value)) await this.toggleMulti(column.key, value);
+    } else if (column.filter === "contains") {
+      await this.setContains(column.key, value);
+    } else {
+      const day = column.kind === "date_ms" || column.kind === "date_iso" || column.kind === "day";
+      const exact = day ? value.slice(0, 10) : value;
+      await this.setRange(column.key, exact, exact);
+    }
+    return true;
+  }
+
   async setPiMissing(on: boolean) {
     this.piMissing = on;
     await this.refresh(true);
@@ -280,6 +324,36 @@ class Browse {
     const dir = this.sort?.key === key && this.sort.dir === "asc" ? "desc" : "asc";
     this.sort = { key, dir };
     await this.refresh(false);
+  }
+
+  /** Width of a column in rem: the user's or the default of its kind. */
+  widthOf(column: Pick<Column, "key" | "kind">): number {
+    return this.widths[column.key] ?? columnWidth(column);
+  }
+
+  /** Set (or with `null` clear) one column's width; `persist` is off while the pointer is still dragging. */
+  setWidth(key: string, rem: number | null, persist = true) {
+    if (rem === null) {
+      const { [key]: _drop, ...rest } = this.widths;
+      this.widths = rest;
+    } else {
+      this.widths = { ...this.widths, [key]: Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(rem * 100) / 100)) };
+    }
+    if (persist) this.saveWidths();
+  }
+
+  resetWidths() {
+    this.widths = {};
+    this.saveWidths();
+  }
+
+  private saveWidths() {
+    try {
+      // `widths` holds every known column (also hidden ones); removed columns were dropped on load
+      localStorage.setItem(`widths:${this.entity}`, JSON.stringify(this.widths));
+    } catch {
+      /* storage unavailable: the choice just does not persist */
+    }
   }
 
   async setVisible(keys: string[]) {

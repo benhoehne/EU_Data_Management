@@ -167,7 +167,31 @@ removes all filters and the search at once.
 ### Columns and sorting
 - **Columns** (**⌘⇧C** / **Ctrl+Shift+C**): tick the columns you want to see. At least one stays on.
 - Click a column heading to sort; click again to reverse.
-- Fields of other teams are listed only after **Show other teams' fields** is ticked; see [Teams](#teams).
+- Fields of other teams and other people's personal fields are listed only after **Show other teams' and personal fields** is ticked; see [Teams](#teams) and [Personal fields](#personal-fields).
+
+- **Column width:** drag the right edge of a column heading to make the column wider or narrower;
+  **double-click** the edge to fit the column to its content (to the rows loaded so far). With the keyboard,
+  Tab to the edge of the heading you want (the heading row is one tab stop; move along it with the arrow keys),
+  then **Left/Right** change the width, **Shift+Left/Right** in bigger steps, **Enter** fits it to the content and
+  **Home** resets it. A column cannot get narrower than about 4 characters' worth of space (4 rem). The widths are
+  remembered on this computer, for Proposals and Projects separately; **Columns → Reset column widths** brings
+  back the defaults. If the columns are wider than the window, the table scrolls sideways.
+
+### Copying values and filtering by a value
+- Click a cell, or move within the row with **Left/Right** (the frame moves from the row to a cell), and press
+  **⌘C** / **Ctrl+C**: the cell is copied as plain text, **as it is shown** (a number as "250,000.50" in
+  English, a date in the app language), so it pastes into a spreadsheet the way you see it. With the frame on
+  the row (no cell), **⌘C** copies the whole row as tab-separated text. The status line says "Copied".
+- Right-click a cell: **Copy value**, **Copy row**, **Copy ID** and **Filter by this value**. The last one
+  sets or adds a filter on that column for exactly this value: a list column (status, programme, …) gets the
+  value ticked, a text column the text filter, a number or date column the range filter with the same value
+  as From and To. The status line says "Filter added", and the chip appears above the table.
+- **Note:** the **range filters accept plain numbers (`250000.5`) and ISO dates (`2026-03-15`) only**, not the
+  localised display (`250,000.50`, `15 Mar 2026`). Pasting a copied number or date into a range field therefore
+  does not work; use **Filter by this value** instead, which writes the right form for you. Text fields and
+  the search box take pasted text as it is.
+- In the inspector every field and value has a small copy button ("Copy PI", …), also for read-only fields.
+- In a text field ⌘C / Ctrl+C keeps copying the selected text.
 
 ### Inspector
 Click a row to see everything about it in the inspector on the right (hide or show it with
@@ -188,8 +212,8 @@ outside, and you are back in the table. Make the window wider and it docks to th
 - **Space** ticks a row; **⌘/Ctrl-click** adds a row; **Shift-click** selects a range;
   **⌘A** / **Ctrl+A** selects all rows of the current filter **when the table has the focus**
   (click into the table first). In a text field it selects the text instead. **Esc** clears the selection.
-- Right-click a row (or press Shift+F10) for **Edit…**, **Set PI…**, **Match with…**, **Copy ID**,
-  **Copy row**, **Show inspector**.
+- Right-click a row (or press Shift+F10) for **Edit…**, **Set PI…**, **Match with…**, **Copy value** (on a
+  cell), **Copy row**, **Copy ID**, **Filter by this value** (on a cell) and **Show inspector**.
 
 ## 5. Export
 
@@ -241,7 +265,9 @@ the status bar reads "N unsent".
 - **Send changes** (**⌘S** / **Ctrl+S**) in the toolbar sends all of them at once. This writes one
   file into your own folder in the shared folder.
 - **Unsent changes…** (File menu, or click the status bar entry) lists everything. **Discard**
-  removes a change you do not want to send.
+  removes a change you do not want to send. The row then reads "Discarded: …" with an **Undo** button for
+  8 seconds; the change leaves the queue when the time is up, when you close the sheet or when you send.
+  (If you quit the app within those seconds, the change is still in the queue.)
 
 ![The Unsent changes sheet listing one change with a Discard button.](images/user-guide/unsent-changes.png)
 
@@ -268,7 +294,9 @@ displays the value of its linked proposal. If you type a value into the project,
 3. Pick the **Type**: Text, Number, Date, Yes / no, Choice or Person. For Choice, enter the allowed
    values, one per line.
 4. If your snapshot has teams, pick the **Team**: one of *your own* teams, or **Shared (all)**. With
-   exactly one team it is preselected; otherwise the field is shared. See [Teams](#teams).
+   exactly one team it is preselected; otherwise the field is shared. Or tick **Personal (only me)**
+   (then the team choice is off): only you can change that field. See [Teams](#teams) and
+   [Personal fields](#personal-fields).
 5. Tick **Proposals** and/or **Projects**, then **Add field**.
 6. Send your changes. The field is active for everybody after the operator's next run.
 
@@ -288,7 +316,8 @@ as PI, which everyone can change).
   fields**, then **Other team: …**. The sections of other teams are folded; open one to read it. Their
   fields are shown as plain text with the note "Only members of <team> can change this field."
 - In **Columns**, the columns of your teams are listed in groups. The columns of other teams are hidden;
-  tick **Show other teams' fields** to list them. The choice stays on your computer, nothing is deleted
+  tick **Show other teams' fields** to list them (the label reads **Show other teams' and personal fields**
+  when other people's personal fields exist too). The choice stays on your computer, nothing is deleted
   or unticked, and the export contains the columns you see.
 - Choose who you are in **Settings** under **Your name**: pick yourself from the member list (each entry
   shows the team or teams), or **Other…** to type a name if you are in no team. Settings then shows
@@ -301,13 +330,34 @@ as PI, which everyone can change).
 
 If you are missing from your team's member list, ask the operator.
 
-**Personal fields:** coming in a later version.
-
 ![Inspector of a member of Team Alpha: "My team: Team Alpha", "Shared fields" and the folded "Other team: Team Beta".](images/user-guide/teams-inspector.png)
 
 ![The Columns panel with the groups of your team and the option "Show other teams' fields".](images/user-guide/teams-columns.png)
 
 ![Settings with the name picker (members and their teams) and "Your teams: Team Alpha".](images/user-guide/teams-settings.png)
+
+### Personal fields
+Every user can create **personal fields**, also users who are in no team. Only the creator can change the
+values and the definition of a personal field; for everybody else it is read-only. Create one in **Add
+field…** by ticking **Personal (only me)**; this replaces the team choice (a field is shared, a team's or
+personal, never two of these).
+
+- In the inspector your own personal fields are listed under **My fields**, right after **My team: …**.
+  Other people's personal fields are folded, one section for each person ("Personal: <name> · read-only"),
+  and show the note "Only <name> can change this field."
+- In **Columns** and in the filters your own personal fields are grouped as **My fields**. Other people's
+  are hidden until you tick **Show other teams' and personal fields**; then they appear per person, read-only.
+  The choice stays on your computer; nothing is deleted or unticked.
+- Field keys are shared by all fields. If the key you chose is already used by someone's personal field
+  (which you may not see), the sheet says so; pick a different name.
+- If a change to somebody else's personal field still reaches the operator (for example from an older app
+  version), it appears under **Conflicts** with the reason and can only be discarded.
+
+**Personal fields are not private.** They keep other people's edits away from your field, nothing more:
+everyone who can open the snapshot can read the values, they are part of every export that includes the
+column, and the creator's name is the name you typed in Settings (there are no logins). Do not put anything
+in a personal field that must stay secret.
+
 
 ## 7. Conflicts
 
@@ -498,6 +548,9 @@ If an error message appears that is not covered here, note the exact text and se
 | Clear selection, close a sheet or the inspector sheet | Esc | Esc |
 | Row actions (context menu) | Shift+F10 or right-click | Shift+F10 or right-click |
 | Move in the table | Arrow keys, Page Up/Down, Home, End | Arrow keys, Page Up/Down, Home, End |
+| Move between cells of the row | Left / Right | Left / Right |
+| Copy the focused cell, or the row | ⌘C | Ctrl+C |
+| Resize a column (edge of a heading focused) | Left / Right, Shift for bigger steps, Enter fit, Home reset | the same |
 
 The commands without a shortcut (**Unsent changes…**, **Edit Value**, **PI missing**) are in the menus:
 **File** (Send Changes, Unsent Changes…, Add Field…, Export…), **Edit** (Select All, Find, Edit Value, Set PI…,
