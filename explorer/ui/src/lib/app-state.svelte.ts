@@ -10,6 +10,7 @@ import type {
   LoadedSnapshot,
   SettingsView,
   StatusMessage,
+  PeerStatus,
   UpdateOffer,
 } from "./types";
 
@@ -46,6 +47,8 @@ class AppState {
   lastUpdateCheck = 0;
   /** B7: "Later" hides the notice for this version until the next start. */
   updateNoticeDismissed = $state(false);
+  /** D19: what the last peer scan found (changes by others that are not published yet). */
+  peers = $state<PeerStatus | null>(null);
   private pollTimer: ReturnType<typeof setInterval> | undefined;
 
   newSnapshotAvailable = $derived(
@@ -89,6 +92,7 @@ class AppState {
       await teams.load(); // before the table asks for columns: other teams' columns are hidden by default
       // the new snapshot was reconciled with the unsent changes by the backend: show the outcome
       await edits.refreshSummary();
+      await this.scanPeers(true); // before the list loads, so it already carries the peers' values
       if (this.view === "proposals" || this.view === "projects") {
         // keep the user's filters, sort and selection across a reload
         if (browse.meta && browse.entity === this.view) await browse.rebase();
@@ -160,10 +164,35 @@ class AppState {
     }
   }
 
+  /**
+   * D19: rescan the other users' sent changes. Quiet: a folder that cannot be read leaves the last
+   * result; nothing is shown as an error (the overlay is a convenience). Returns true if the overlay changed.
+   */
+  async scanPeers(force = false): Promise<boolean> {
+    try {
+      const status = await api.refreshPeers(force);
+      this.peers = status;
+      return status.changed;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Window focus / timer: rescan and, only if something changed, let list and inspector catch up. */
+  async refreshPeers() {
+    if (!this.snapshot || this.loadingSnapshot) return;
+    if (await this.scanPeers()) {
+      if (this.view === "proposals" || this.view === "projects") {
+        await Promise.all([browse.refresh(false, false), edits.loadState(browse.selectedId)]);
+      }
+    }
+  }
+
   /** Poll on window focus and every two minutes; returns a stop function. */
   startPolling(): () => void {
     const check = () => {
       void this.checkManifest();
+      void this.refreshPeers();
       void this.checkUpdateQuietly();
     };
     window.addEventListener("focus", check);
@@ -177,6 +206,7 @@ class AppState {
   /** The name in Settings changed: teams, columns and the open record follow it. */
   async refreshForUser() {
     await teams.load();
+    await this.scanPeers(true); // the guards depend on who the user is
     await edits.afterChange();
     if (browse.selectedId) await browse.loadDetail(browse.selectedId);
   }

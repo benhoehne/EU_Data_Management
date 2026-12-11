@@ -14,6 +14,7 @@ import type {
   MatchKind,
   MergeView,
   Overlap,
+  PeerStatus,
   PendingSummary,
   PiSuggestion,
   QueryAnswer,
@@ -60,6 +61,8 @@ export const api = {
   exportRows: (request: QueryRequest, format: "xlsx" | "csv", headers?: Record<string, string>, piMissing = false) =>
     invoke<ExportOutcome>("export_rows", { request, format, headers, piMissing }),
   // ---- B6 / B6a ----
+  /** D19: rescan the other users' sent changes (read only). `force` recomputes. */
+  refreshPeers: (force = false) => invoke<PeerStatus>("refresh_peers", { force }),
   pendingSummary: () => invoke<PendingSummary>("pending_summary"),
   discardPending: (ids: string[]) => invoke<number>("discard_pending", { ids }),
   sendChanges: () => invoke<SendOutcome>("send_changes"),

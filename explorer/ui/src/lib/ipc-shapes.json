@@ -117,11 +117,20 @@
     "facets",
     "page",
     "page_size",
+    "peer",
     "pending",
     "rows",
     "summary",
     "total",
     "unfiltered_total"
+  ],
+  "PeerStatus": [
+    "authors",
+    "changed",
+    "changes",
+    "conflicts",
+    "files",
+    "skipped"
   ],
   "PendingCellMark": [
     "column",

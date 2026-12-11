@@ -8,12 +8,21 @@
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import Check from "@lucide/svelte/icons/check";
   import Clock from "@lucide/svelte/icons/clock";
+  import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
+  import Users from "@lucide/svelte/icons/users";
   import { browse, MAX_WIDTH, MIN_WIDTH } from "../lib/browse.svelte";
   import { copyText, flash } from "../lib/clipboard";
-  import { cellText, count, isNumeric } from "../lib/format";
+  import { brussels, cellText, count, isNumeric } from "../lib/format";
   import { tick } from "svelte";
   import { columnLabel, t } from "../lib/i18n/index.svelte";
   import { ui } from "../lib/ui.svelte";
+  import type { PeerListMark } from "../lib/types";
+
+  /** D19: tooltip of a cell that carries (or waits with) other users' unpublished values. */
+  function peerTitle(pm: PeerListMark): string {
+    const sent = pm.applied ? t("cell.peer", { author: pm.applied.author, when: brussels(pm.applied.at) }) : "";
+    return pm.held.length ? [t("cell.peerConflict"), sent].filter(Boolean).join(" ") : sent;
+  }
 
   const OVERSCAN = 8;
   const FALLBACK_VIEWPORT = 600; // jsdom has no layout
@@ -473,10 +482,11 @@
               {@const cell = row?.cells[c]}
               {@const shown = row ? cellText(column, cell ?? null) : ""}
               {@const mark = row ? browse.marks[`${row.id}|${column.key}`] : undefined}
-              <div role="gridcell" id="cell-{i}-{c}" aria-colindex={c + 1} class:cell-focus={browse.selectedIndex === i && focusCol === c} class:num={isNumeric(column.kind)} class:cell-pending={mark && mark.state !== "conflict"}
-                title={mark ? (mark.state === "queued" ? t("cell.queued") : mark.state === "sent" ? t("cell.sent") : t("cell.conflict")) : (shown ?? undefined)}>
+              {@const pm = row && !(mark && mark.state !== "conflict") ? browse.peerMarks[`${row.id}|${column.key}`] : undefined}
+              <div role="gridcell" id="cell-{i}-{c}" aria-colindex={c + 1} class:cell-focus={browse.selectedIndex === i && focusCol === c} class:num={isNumeric(column.kind)} class:cell-pending={mark && mark.state !== "conflict"} class:cell-peer={pm}
+                title={mark ? (mark.state === "queued" ? t("cell.queued") : mark.state === "sent" ? t("cell.sent") : t("cell.conflict")) : pm ? peerTitle(pm) : (shown ?? undefined)}>
                 {#if c === 0 && row && browse.isMarked(row.id)}<span class="mark-tick"><Check size={12} aria-hidden="true" /><span class="visually-hidden">{t("table.selectedForBulk")} </span></span>{/if}
-                {#if mark && mark.state !== "conflict"}<Clock size={12} aria-hidden="true" /><span class="visually-hidden">{mark.state === "queued" ? t("cell.srQueued") : t("cell.srSent")} </span>{/if}
+                {#if mark && mark.state !== "conflict"}<Clock size={12} aria-hidden="true" /><span class="visually-hidden">{mark.state === "queued" ? t("cell.srQueued") : t("cell.srSent")} </span>{:else if pm}{#if pm.held.length}<TriangleAlert size={12} aria-hidden="true" /><span class="visually-hidden">{t("cell.srPeerConflict")} </span>{:else}<Users size={12} aria-hidden="true" /><span class="visually-hidden">{t("cell.srPeer")} </span>{/if}{/if}
                 {#if !row}
                   <span class="skeleton" aria-hidden="true"></span>
                 {:else if shown === null}

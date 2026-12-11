@@ -292,6 +292,26 @@ You can edit without a connection. Changes stay unsent. Press **Send** when the 
 available again (connected and synced by OneDrive). The data you see is the last good local copy; the status bar says
 "Warning: last good local copy" if the folder could not be read.
 
+### Changes by others before the weekly update
+Colleagues' changes reach everyone only after the operator's next run. To avoid surprises in the meantime, the app
+also reads the changes that others have **already sent** to the shared folder (read-only; it still writes only to
+your own folder) and shows them on top of the published data:
+
+- In the table such a cell shows the other person's value in italics with a dotted underline and a people icon.
+  Hover over it: "Sent by {name}, {time}: not yet published".
+- In the inspector the field shows the value, the line "Sent by {name}, {time} – not yet published" and the
+  published value ("published value: …").
+- The status bar says "N changes by others not yet published".
+- If two people sent different values for the same field, the cell keeps the published value and carries a
+  warning icon: "Conflict: waiting for the operator". The inspector lists the competing values. The operator decides;
+  you do not need to do anything. Your own unsent changes always win on your screen.
+
+**Sorting, filtering and export use the published values only** (exactly like your own unsent changes), so a list
+and an export never contain half-published data. Changes that the operator's rules would refuse (for example a
+team field of another team) are not shown. The app looks again when you switch back to the window and every two
+minutes; if the shared folder is not available the last result stays and nothing is reported as an error. Only
+changes of values in existing fields are shown; matches, new fields and new dropdown values appear after the update.
+
 ### "(from proposal)" on projects
 A project can show a value that is marked **(from proposal)**. The project has none of its own, so it
 displays the value of its linked proposal. If you type a value into the project, it gets

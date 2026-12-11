@@ -5,6 +5,7 @@ import type {
   Entity,
   Facet,
   FilterChip,
+  PeerListMark,
   PendingCellMark,
   QueryRequest,
   RecordDetail,
@@ -73,6 +74,8 @@ class Browse {
   piMissing = $state(false);
   /** Pending values the rows already carry, by `${row id}|${column key}`. */
   marks = $state<Record<string, PendingCellMark>>({});
+  /** D19: other users' unpublished values the rows already carry (or that wait for the operator), same key as `marks`. */
+  peerMarks = $state<Record<string, PeerListMark>>({});
   /** Rows ticked for a bulk action (ids, in click order). The inspector row is separate. */
   marked = $state<string[]>([]);
 
@@ -164,6 +167,7 @@ class Browse {
     this.entity = entity;
     this.piMissing = false;
     this.marks = {};
+    this.peerMarks = {};
     this.marked = [];
     this.search = "";
     this.multi = {};
@@ -243,6 +247,7 @@ class Browse {
     this.columnKeys = result.columns;
     this.pages = { 1: result.rows };
     this.marks = Object.fromEntries(result.pending.map((m) => [`${m.row}|${m.column}`, m]));
+    this.peerMarks = Object.fromEntries((result.peer ?? []).map((m) => [`${m.row}|${m.column}`, m]));
     if (top) {
       this.generation++;
       this.selectedIndex = null;
@@ -264,6 +269,7 @@ class Browse {
           if (token !== this.token) return;
           this.pages = { ...this.pages, [page]: result.rows };
           this.marks = { ...this.marks, ...Object.fromEntries(result.pending.map((m) => [`${m.row}|${m.column}`, m])) };
+          this.peerMarks = { ...this.peerMarks, ...Object.fromEntries((result.peer ?? []).map((m) => [`${m.row}|${m.column}`, m])) };
         })
         .catch((e) => {
           if (token === this.token) this.error = errorText(e);
