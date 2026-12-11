@@ -11,9 +11,10 @@ green after every merge (commands in §5 and `CLAUDE.md`). Per-step reports: `do
 
 **Releases:** v0.0.2 and v0.0.3 published and verified (minisign key id `8F30257548BD49F1`).
 **v0.0.4** released and verified (tag on `468c5ba`: localisation, B7 packaging, B9 teams backend,
-macOS in-place update). 0.0.3 → 0.0.4 is the owner's last
-manual update; **0.0.5** (team screens + G-D2 fixes, on `main` after 0.0.4) would be the first
-automatic in-place update test – propose, do not tag without the owner.
+macOS in-place update). **v0.0.5** released and verified (tag on `b7373c8`: personal fields, G-D2
+polish, resizable columns, copy / Filter by this value). The automatic in-place update 0.0.4 → 0.0.5
+worked on the Mac (replaced + restarted, no *Open Anyway*); Windows in-place update still to test.
+Next release: propose, do not tag without the owner.
 
 **Done on 2026-12-11** (all in `progress.md`): Mac setup, Dependabot, release environment, G3 contract
 freeze (v1 → v1.3 additive since), G-D1 design approval, B1 Svelte shell, identity/query/ops/sync
@@ -33,10 +34,8 @@ guard; UI after merge), independent report-only G-D2 re-review (`agent/G-D2-inde
    other UI work serial with it.
 3. G-D2: merge the independent re-review; if it agrees, mark G-D2 passed except the on-device
    checks (VoiceOver, NVDA, native menu Select All, WebView2 text scaling, forced colours).
-4. **0.0.5 approved by the owner (2026-12-11)** once personal fields are merged; also includes resizable
-   table columns and copy value / copy row / "Filter by this value" (added to the B9a UI agent's scope).
-   Tag after full checks and green CI on Mac + Windows; then verify assets and the first automatic
-   in-place update 0.0.4 → 0.0.5.
+4. 0.0.5 released and verified; Mac in-place update confirmed by the owner. Open: in-place update and
+   copy (⌘C/Ctrl+C, inspector copy buttons) in the packaged app on Windows.
 5. Leftover polish from the G-D2 report: A5 (F6 pane cycle), C5 (View/Window/Help menu items), C6
    (Discard undo), K4/K5/K7, P3–P5.
 
