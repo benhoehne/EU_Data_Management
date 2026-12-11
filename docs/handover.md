@@ -34,17 +34,18 @@ empty in the app).
 
 ## 2. Next steps
 
-0. **Operator on the Mac (owner, 2026-12-11):** the owner starts with an initial fetch on the Mac,
+0. **Operator on the Mac (owner, 2026-12-11):** done so far: fresh master on the Mac, first live
+   `fetch --auto` (2040 proposals, 446 projects; `draftId` present in proposals), `cycle` published
+   seq 1 with 10 PI-missing candidates. Then: the owner
    tests the Explorer with it, then moves the operator role to Windows with
    `portal-sync handover export/import` (`docs/operator-runbook.md`). Open question to the owner:
    does the old Windows master hold anything not from the portal (v1 annotations)? If yes, move it
    to the Mac first instead of starting a fresh master. First live run of `fetch --auto` pending.
 
-1. **Release dry run 0.0.2**: owner approves the `sign-and-publish` job in Actions; then
-   `gh run download 48779221917 -n signed-release-0.0.2` and verify `latest.json.minisig` against
-   `explorer/src-tauri/pubkey/minisign.pub` (no private key needed). If green: **ask the owner**
-   before `git tag v0.0.2 && git push origin v0.0.2`. The 0.0.1 test build trusts the old key →
-   reinstall once from the new release.
+1. **v0.0.2 is released** (2026-12-11, verified). Owner installs it on the Mac and Windows (the 0.0.1
+   test build trusts the old key → reinstall once). Verification script used: download the
+   release assets and check the minisign signature of `latest.json` against
+   `explorer/src-tauri/pubkey/minisign.pub`, version, sha256 and size of each installer.
 2. **B5** (rust-ui): screens per brief; integrate the logo (brief §10.2: sidebar header + About,
    srcset, **negative logo in dark mode**, no plate); move "Setup" into a settings window (⌘,); range filter inputs for
    `number`/`date` user fields (`Kind` gained `number`, `day`); CSV decimal separator setting passed
