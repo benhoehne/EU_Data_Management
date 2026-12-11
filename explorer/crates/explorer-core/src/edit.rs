@@ -19,6 +19,7 @@ use crate::fields::{
 };
 use crate::matches::resolve_record;
 use crate::pending::{EntryState, PendingEntry, PendingQueue};
+use crate::teams::{edit_refusal, is_member, team_label};
 
 fn edit<T>(message: impl Into<String>) -> Result<T> {
     Err(Error::Edit(message.into()))
@@ -58,6 +59,8 @@ pub struct NewField {
     pub field_type: FieldType,
     pub is_match_key: bool,
     pub choices: Option<Vec<String>>,
+    /// Contract v1.3: key of a team the user belongs to (`None` = global field).
+    pub team: Option<String>,
 }
 
 /// One cell plan (pure; applied in one batch).
@@ -91,6 +94,7 @@ pub(crate) fn pending_field_defs(queue: &PendingQueue) -> Vec<FieldDef> {
                 field_type,
                 is_match_key,
                 choices,
+                team,
             } => Some(FieldDef {
                 id: field_id.clone(),
                 entity_type: *entity_type,
@@ -102,6 +106,7 @@ pub(crate) fn pending_field_defs(queue: &PendingQueue) -> Vec<FieldDef> {
                 owner: "user".into(),
                 archived: false,
                 pending: true,
+                team_key: team.clone(),
             }),
             _ => None,
         })
@@ -354,6 +359,15 @@ impl<'a> Editor<'a> {
         })
     }
 
+    /// Team fields can only be changed by the members of the team (contract v1.3). A guard
+    /// against mistakes: the ingest repeats the check with the author of the changeset.
+    fn guard_team(&self, def: &FieldDef) -> Result<()> {
+        match edit_refusal(self.conn, def, self.queue.user())? {
+            Some(reason) => edit(reason),
+            None => Ok(()),
+        }
+    }
+
     /// The field must exist, be a non-archived user field of this entity type.
     fn editable_field(&self, entity: EntityType, field_id: &str) -> Result<FieldDef> {
         let Some(def) = lookup_field(self.conn, self.queue, field_id)? else {
@@ -368,6 +382,7 @@ impl<'a> Editor<'a> {
         if def.entity_type != entity {
             return edit("this field belongs to another record type");
         }
+        self.guard_team(&def)?;
         Ok(def)
     }
 
@@ -402,8 +417,17 @@ impl<'a> Editor<'a> {
             field_type: new.field_type,
             is_match_key: new.is_match_key,
             choices,
+            team: new.team.clone(),
         };
         operation.validate(0)?;
+        if let Some(team) = new.team.as_deref() {
+            let Some(label) = team_label(self.conn, team)? else {
+                return edit(format!("unknown team '{team}'"));
+            };
+            if !is_member(self.conn, team, self.queue.user())? {
+                return edit(format!("only members of {label} can define fields for it"));
+            }
+        }
         if portal_columns(self.conn, new.entity_type)?.contains(&key) {
             return edit(format!(
                 "'{key}' is the name of a portal column; pick another key"
@@ -441,6 +465,7 @@ impl<'a> Editor<'a> {
         if def.field_type != FieldType::Choice {
             return edit("only choice fields have choices");
         }
+        self.guard_team(&def)?;
         let have: HashSet<&String> = def.choices.iter().flatten().collect();
         let mut seen: HashSet<String> = HashSet::new();
         let mut new = Vec::new();
@@ -480,6 +505,7 @@ impl<'a> Editor<'a> {
         if def.is_match_key && def.key == "pi" {
             return edit("the PI field cannot be archived");
         }
+        self.guard_team(&def)?;
         let created_by_system = self
             .conn
             .query_row(

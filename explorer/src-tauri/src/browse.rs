@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use explorer_core::db::open_readonly;
 use explorer_core::editing_view::{answer_query, QueryAnswer};
 use explorer_core::export::ExportMeta;
-use explorer_core::query::detail::{record_detail, RecordDetail};
+use explorer_core::query::detail::{record_detail_as, RecordDetail};
 use explorer_core::query::view::{
     build_export, check_export_target, counts, view_meta, Counts, ExportFormat, QueryRequest,
     ViewMeta, DISPLAY_TIMEZONE,
@@ -97,10 +97,11 @@ pub async fn run_query(
 #[tauri::command]
 pub async fn get_record(app: AppHandle, entity: String, id: String) -> CmdResult<RecordDetail> {
     let entity: Entity = entity.parse().map_err(err)?;
-    with_snapshot(app, move |conn, snap, _| {
+    with_snapshot(app, move |conn, snap, state| {
         let ctx =
             Context::load(conn, entity, &snap.organisation_key, DISPLAY_TIMEZONE).map_err(err)?;
-        record_detail(conn, &ctx, &id).map_err(err)
+        // team fields say whether the current user may change them (contract v1.3)
+        record_detail_as(conn, &ctx, &id, Some(&state.user())).map_err(err)
     })
     .await
 }

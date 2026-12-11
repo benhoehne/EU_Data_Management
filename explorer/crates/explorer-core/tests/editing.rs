@@ -279,6 +279,7 @@ fn define_field_is_validated_and_usable_in_the_same_queue() {
         field_type: ft,
         is_match_key: false,
         choices: choices.map(|c| c.into_iter().map(String::from).collect()),
+        team: None,
     };
     let mut ed = editor(&env, &mut queue);
     for bad in [
@@ -375,6 +376,7 @@ fn add_choices_on_a_field_defined_in_the_same_queue_and_the_conflict_view() {
                 field_type: FieldType::Choice,
                 is_match_key: false,
                 choices: Some(vec!["a".into()]),
+                team: None,
             })
             .unwrap();
         assert_eq!(

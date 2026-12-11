@@ -1,0 +1,130 @@
+//! Teams (contract v1.3, plan D18/B9): who may change a team's fields.
+//!
+//! A snapshot lists `teams` (`key`, `label`), `team_members` (`team_key`, `user`) and gives
+//! `field_definitions.team_key` (NULL = global field). Older snapshots have none of that: every
+//! field is global then. The check is a guard against mistakes, **not security**: the user name is
+//! self-declared. The operator's ingest repeats the same rule (`user_fields.team_edit_conflict`
+//! in `sync/`); a change that passes here but not there comes back as a conflict.
+
+use rusqlite::Connection;
+use serde::Serialize;
+
+use crate::error::Result;
+use crate::fields::{table_exists, FieldDef};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Team {
+    pub key: String,
+    pub label: String,
+}
+
+/// Comparison key of a user name; twin of `user_key` in `sync/.../services/user_fields.py`.
+///
+/// The app writes the *sanitised* settings name as author (`fsutil::sanitize_user`), so
+/// membership compares names the way they are written: every character outside `[A-Za-z0-9_-]`
+/// becomes `_`, at most 40 characters, surrounding `_` removed (empty gives `user`), then ASCII
+/// lower case. The member `Person 1` of the operator's file matches the author `Person_1`.
+pub fn user_key(name: &str) -> String {
+    crate::fsutil::sanitize_user(name).to_ascii_lowercase()
+}
+
+/// All teams of the snapshot, ordered by key (none for a snapshot without teams).
+pub fn load_teams(conn: &Connection) -> Result<Vec<Team>> {
+    if !table_exists(conn, "teams")? {
+        return Ok(Vec::new());
+    }
+    let mut statement = conn.prepare("SELECT key, label FROM teams ORDER BY key")?;
+    let rows = statement.query_map([], |row| {
+        Ok(Team {
+            key: row.get(0)?,
+            label: row.get(1)?,
+        })
+    })?;
+    Ok(rows.collect::<std::result::Result<_, _>>()?)
+}
+
+pub fn team_label(conn: &Connection, team_key: &str) -> Result<Option<String>> {
+    Ok(load_teams(conn)?
+        .into_iter()
+        .find(|t| t.key == team_key)
+        .map(|t| t.label))
+}
+
+/// Member names of one team as the operator wrote them, ordered.
+pub fn members_of(conn: &Connection, team_key: &str) -> Result<Vec<String>> {
+    if !table_exists(conn, "team_members")? {
+        return Ok(Vec::new());
+    }
+    let mut statement =
+        conn.prepare("SELECT \"user\" FROM team_members WHERE team_key = ?1 ORDER BY \"user\"")?;
+    let rows = statement.query_map([team_key], |row| row.get::<_, String>(0))?;
+    Ok(rows.collect::<std::result::Result<_, _>>()?)
+}
+
+pub fn is_member(conn: &Connection, team_key: &str, user: &str) -> Result<bool> {
+    let wanted = user_key(user);
+    Ok(members_of(conn, team_key)?
+        .iter()
+        .any(|member| user_key(member) == wanted))
+}
+
+/// The teams `user` belongs to (a user may be in several).
+pub fn teams_of(conn: &Connection, user: &str) -> Result<Vec<Team>> {
+    let mut out = Vec::new();
+    for team in load_teams(conn)? {
+        if is_member(conn, &team.key, user)? {
+            out.push(team);
+        }
+    }
+    Ok(out)
+}
+
+/// The label shown for a team key; the key itself if the snapshot has no such team.
+fn label_or_key(conn: &Connection, team_key: &str) -> Result<String> {
+    Ok(team_label(conn, team_key)?.unwrap_or_else(|| team_key.to_string()))
+}
+
+/// Why `user` may not change this field, or `None` (global field, or a member of its team).
+/// Same wording as the ingest conflict reason.
+pub fn edit_refusal(conn: &Connection, def: &FieldDef, user: &str) -> Result<Option<String>> {
+    let Some(team_key) = def.team_key.as_deref() else {
+        return Ok(None);
+    };
+    if is_member(conn, team_key, user)? {
+        return Ok(None);
+    }
+    Ok(Some(format!(
+        "only members of {} can change this field",
+        label_or_key(conn, team_key)?
+    )))
+}
+
+/// `(team_label, editable_by_me)` of a field for the UI; `None` for a global field.
+pub fn field_team_info(
+    conn: &Connection,
+    team_key: Option<&str>,
+    user: Option<&str>,
+) -> Result<Option<(String, Option<bool>)>> {
+    let Some(team_key) = team_key else {
+        return Ok(None);
+    };
+    let editable = match user {
+        Some(user) => Some(is_member(conn, team_key, user)?),
+        None => None,
+    };
+    Ok(Some((label_or_key(conn, team_key)?, editable)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_compare_the_way_the_app_writes_them() {
+        assert_eq!(user_key("Person 1"), "person_1");
+        assert_eq!(user_key("Person_1"), "person_1");
+        assert_eq!(user_key("Jürgen Müller"), "j_rgen_m_ller");
+        assert_eq!(user_key("  "), "user");
+        assert_eq!(user_key(&"x".repeat(100)).len(), 40);
+    }
+}

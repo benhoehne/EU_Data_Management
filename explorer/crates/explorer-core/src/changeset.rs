@@ -92,6 +92,10 @@ pub enum Operation {
         is_match_key: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         choices: Option<Vec<String>>,
+        /// Contract v1.3: key of a team; the field is then a team field (only its members can
+        /// change it). `None` = global field.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        team: Option<String>,
     },
     ArchiveField {
         field_id: String,
@@ -215,6 +219,7 @@ impl Operation {
                 label,
                 field_type,
                 choices,
+                team,
                 ..
             } => {
                 if !is_uuid(field_id, false) {
@@ -222,6 +227,9 @@ impl Operation {
                 }
                 if !is_field_key(key) {
                     return Err(at("key must match ^[a-z][a-z0-9_]{0,63}$"));
+                }
+                if team.as_deref().is_some_and(|t| !is_field_key(t)) {
+                    return Err(at("team must match ^[a-z][a-z0-9_]{0,63}$"));
                 }
                 if !(1..=100).contains(&char_len(label)) {
                     return Err(at("label must have 1..=100 characters"));
@@ -498,6 +506,10 @@ mod tests {
                 .unwrap()
                 .remove("choices");
         }));
+        // contract v1.3: the team of a field is a key
+        assert!(rejected(|v| v["operations"][0]["team"] = json!("Team A")));
+        assert!(rejected(|v| v["operations"][0]["team"] = json!("")));
+        assert!(rejected(|v| v["operations"][0]["team"] = json!(["team_a"])));
         assert!(rejected(|v| v["operations"][0]["type"] = json!("text")));
         assert!(rejected(
             |v| v["operations"][0]["choices"] = json!(["a", "a"])

@@ -141,10 +141,30 @@ class FieldDefinition(Base):
     created_by: Mapped[str] = mapped_column(String(100), nullable=False)
     created_at: Mapped[str] = mapped_column(String(40), nullable=False)
     archived_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    # contract v1.3 (migration 0009): NULL = global field, else the key of a team
+    team_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     __table_args__ = (
         UniqueConstraint("entity_type", "key", name="uq_field_definitions_entity_key"),
     )
+
+
+class Team(Base):
+    """A team (contract v1.3): organises fields and limits who edits them."""
+
+    __tablename__ = "teams"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    label: Mapped[str] = mapped_column(String(100), nullable=False)
+
+
+class TeamMember(Base):
+    __tablename__ = "team_members"
+
+    team_key: Mapped[str] = mapped_column(
+        ForeignKey("teams.key", ondelete="CASCADE"), primary_key=True
+    )
+    user: Mapped[str] = mapped_column(String(40), primary_key=True)
 
 
 class EntityFieldValue(Base):

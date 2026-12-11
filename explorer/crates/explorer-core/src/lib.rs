@@ -25,6 +25,7 @@ pub mod release;
 pub mod settings;
 pub mod signing;
 pub mod snapshot;
+pub mod teams;
 pub mod updater;
 
 #[cfg(any(test, feature = "testkit"))]

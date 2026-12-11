@@ -178,11 +178,13 @@ def apply_fields(session: Session, specs: list[FieldSpec], *, at: str | None = N
     return lines
 
 
-def run_fields_apply(
-    cfg: AppConfig, path: Path, *, dry_run: bool = False, lock_path: Path | None = None,
-    work_root: Path | None = None,
-) -> list[str]:
-    specs = load_fields_file(path)  # an invalid file stops here, before the master is opened
+def run_on_master(
+    cfg: AppConfig, action, *, dry_run: bool, lock_path: Path | None, work_root: Path | None,
+    tmp_prefix: str = "fields-",
+):
+    """Run ``action(session)`` on the master the way the operator commands do: under the cycle
+    lock, refused on a handed-over machine (exit 36), one transaction (rolled back on any error
+    and in a dry run, which works on a throw-away copy so the plan is exactly the real run)."""
     master = cfg.database_path()
     if not master.is_file():
         raise ConfigurationError(f"master database not found: {master}")
@@ -191,10 +193,9 @@ def run_fields_apply(
         workdir = None
         target = master
         if dry_run:
-            # same code path on a throw-away copy: the plan is exactly what a real run would do
             work_root = work_root or resolve_local_path("runtime/tmp")
             work_root.mkdir(parents=True, exist_ok=True)
-            workdir = Path(tempfile.mkdtemp(prefix="fields-", dir=work_root))
+            workdir = Path(tempfile.mkdtemp(prefix=tmp_prefix, dir=work_root))
             target = workdir / "master-copy.sqlite3"
             database.backup_database(master, target)
         engine = database.make_engine(target)
@@ -202,7 +203,7 @@ def run_fields_apply(
             database.upgrade_db(engine)
             with database.make_session_factory(engine)() as session:
                 try:
-                    lines = apply_fields(session, specs)
+                    result = action(session)
                 except Exception:
                     session.rollback()
                     raise
@@ -214,4 +215,13 @@ def run_fields_apply(
             engine.dispose()
             if workdir is not None:
                 shutil.rmtree(workdir, ignore_errors=True)
-    return lines
+    return result
+
+
+def run_fields_apply(
+    cfg: AppConfig, path: Path, *, dry_run: bool = False, lock_path: Path | None = None,
+    work_root: Path | None = None,
+) -> list[str]:
+    specs = load_fields_file(path)  # an invalid file stops here, before the master is opened
+    return run_on_master(cfg, lambda session: apply_fields(session, specs), dry_run=dry_run,
+                         lock_path=lock_path, work_root=work_root)

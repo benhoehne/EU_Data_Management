@@ -170,3 +170,46 @@ fn search_works_on_a_snapshot_without_acronym_history() {
     assert_eq!(total("ökologie"), 1);
     assert_eq!(total("alpha"), 1);
 }
+
+/// Column-chooser attribute `team_key` of the user-field columns (contract v1.3): the same
+/// golden values as `test_user_field_columns_carry_the_team_key` in Python.
+#[test]
+fn user_field_columns_carry_the_team_key_like_python() {
+    let tmp = tempfile::tempdir().unwrap();
+    let Some(db) = fixture_db::build(tmp.path()) else {
+        return;
+    };
+    let conn = open_readonly(&db).unwrap();
+    let spec: Value = serde_json::from_slice(
+        &std::fs::read(fixture_db::repo_root().join("contracts/fixtures/query_cases.json"))
+            .unwrap(),
+    )
+    .unwrap();
+    for entity in ["proposals", "projects"] {
+        let ctx = Context::load(
+            &conn,
+            entity.parse().unwrap(),
+            fixture_db::ORG,
+            fixture_db::TZ,
+        )
+        .unwrap();
+        let expected = spec["column_team_keys"][entity].as_object().unwrap();
+        let actual: Vec<(String, Option<String>)> = ctx
+            .columns()
+            .into_iter()
+            .filter(|c| c.key.starts_with("field:"))
+            .map(|c| (c.key, c.team_key))
+            .collect();
+        assert_eq!(actual.len(), expected.len(), "{entity}");
+        for (key, team) in actual {
+            assert_eq!(expected[&key].as_str().map(str::to_string), team, "{key}");
+        }
+    }
+    // static columns never carry a team
+    let ctx = Context::load(&conn, Entity::Proposals, fixture_db::ORG, fixture_db::TZ).unwrap();
+    assert!(ctx
+        .columns()
+        .iter()
+        .filter(|c| !c.key.starts_with("field:"))
+        .all(|c| c.team_key.is_none()));
+}

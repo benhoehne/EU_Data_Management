@@ -1,0 +1,18 @@
+# Example for `portal-sync teams apply sync/runtime/teams.toml` (the real file is git-ignored;
+# names here are synthetic).  Fields must exist already (`portal-sync fields apply`).
+#
+# Membership is a guard against mistakes, not security: the app only knows a self-declared
+# user name.  Members missing from this file are reported, not removed (use --remove-missing);
+# a field that belongs to another team is only moved with --move-fields.
+
+[[team]]
+key = "team_a"
+label = "Team A"
+members = ["Person 1", "Person 2"]
+fields = ["status", "notes"]   # existing field keys (both entity types) assigned to this team
+
+[[team]]
+key = "team_b"
+label = "Team B"
+members = ["Person 3"]
+fields = []

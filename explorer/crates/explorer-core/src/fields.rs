@@ -85,6 +85,11 @@ pub struct FieldDef {
     /// True while the definition only exists as a pending operation.
     #[serde(default)]
     pub pending: bool,
+    /// Contract v1.3: the team that owns the field (only its members can change it); `None` =
+    /// global field. Left out of the JSON for a global field, so the IPC shape of a global field
+    /// is the one of older versions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team_key: Option<String>,
 }
 
 impl FieldDef {
@@ -92,6 +97,12 @@ impl FieldDef {
     pub fn is_editable(&self) -> bool {
         self.owner == "user" && !self.archived
     }
+}
+
+pub(crate) fn column_exists(conn: &Connection, table: &str, column: &str) -> Result<bool> {
+    let mut statement = conn.prepare(&format!("PRAGMA table_info({table})"))?;
+    let mut names = statement.query_map([], |row| row.get::<_, String>(1))?;
+    Ok(names.any(|name| name.is_ok_and(|n| n == column)))
 }
 
 pub(crate) fn table_exists(conn: &Connection, name: &str) -> Result<bool> {
@@ -125,18 +136,29 @@ fn row_to_def(row: &rusqlite::Row<'_>) -> rusqlite::Result<Option<FieldDef>> {
         owner: row.get(7)?,
         archived: archived.is_some(),
         pending: false,
+        team_key: row.get(9)?,
     }))
 }
 
-const FIELD_SQL: &str = "SELECT id, entity_type, key, label, type, is_match_key, choices_json, \
-                         owner, archived_at FROM field_definitions";
+/// Explicit columns (a later minor may add more); `team_key` is NULL for snapshots without it.
+fn field_sql(conn: &Connection) -> Result<String> {
+    let team = if column_exists(conn, "field_definitions", "team_key")? {
+        "team_key"
+    } else {
+        "NULL"
+    };
+    Ok(format!(
+        "SELECT id, entity_type, key, label, type, is_match_key, choices_json, owner, \
+         archived_at, {team} FROM field_definitions"
+    ))
+}
 
 /// All field definitions of the snapshot (archived ones too), ordered by entity type and key.
 pub fn load_field_defs(conn: &Connection) -> Result<Vec<FieldDef>> {
     if !table_exists(conn, "field_definitions")? {
         return Ok(Vec::new());
     }
-    let mut statement = conn.prepare(&format!("{FIELD_SQL} ORDER BY entity_type, key"))?;
+    let mut statement = conn.prepare(&format!("{} ORDER BY entity_type, key", field_sql(conn)?))?;
     let rows = statement.query_map([], row_to_def)?;
     let mut out = Vec::new();
     for row in rows {
@@ -151,7 +173,7 @@ pub fn find_field(conn: &Connection, field_id: &str) -> Result<Option<FieldDef>>
     }
     let found = conn
         .query_row(
-            &format!("{FIELD_SQL} WHERE id = ?1"),
+            &format!("{} WHERE id = ?1", field_sql(conn)?),
             [field_id],
             row_to_def,
         )

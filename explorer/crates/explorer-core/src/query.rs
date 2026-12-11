@@ -130,6 +130,10 @@ pub struct Column {
     pub attr: Option<String>,
     pub filter: FilterKind,
     pub default: bool,
+    /// Column-chooser attribute (contract v1.3): the team of a team field, so the UI can group
+    /// or hide a team's columns. `None` (and left out of the JSON) for every other column.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub team_key: Option<String>,
 }
 
 fn col(key: &str, label: &str, kind: Kind, filter: FilterKind, default: bool) -> Column {
@@ -151,6 +155,7 @@ fn col_attr(
         attr: attr.map(Into::into),
         filter,
         default,
+        team_key: None,
     }
 }
 
@@ -324,6 +329,9 @@ pub struct UserField {
     pub label: String,
     #[serde(rename = "type")]
     pub field_type: String,
+    /// Contract v1.3: the owning team of a team field (left out of the JSON for a global field).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub team_key: Option<String>,
 }
 
 impl UserField {
@@ -342,6 +350,7 @@ impl UserField {
             attr: Some(self.id.clone()),
             filter,
             default: false,
+            team_key: self.team_key.clone(),
         }
     }
 }
@@ -359,16 +368,23 @@ pub fn load_user_fields(conn: &Connection, entity: Entity) -> Result<Vec<UserFie
     if !table_exists(conn, "field_definitions")? {
         return Ok(Vec::new());
     }
-    let mut statement = conn.prepare(
-        "SELECT id, key, label, type FROM field_definitions \
-         WHERE entity_type = ?1 AND archived_at IS NULL ORDER BY key",
-    )?;
+    // snapshots before contract v1.3 have no `team_key`: every field is global then
+    let team = if crate::fields::column_exists(conn, "field_definitions", "team_key")? {
+        "team_key"
+    } else {
+        "NULL"
+    };
+    let mut statement = conn.prepare(&format!(
+        "SELECT id, key, label, type, {team} FROM field_definitions \
+         WHERE entity_type = ?1 AND archived_at IS NULL ORDER BY key"
+    ))?;
     let rows = statement.query_map([entity.singular()], |row| {
         Ok(UserField {
             id: row.get(0)?,
             key: row.get(1)?,
             label: row.get(2)?,
             field_type: row.get(3)?,
+            team_key: row.get(4)?,
         })
     })?;
     Ok(rows.collect::<std::result::Result<_, _>>()?)

@@ -50,16 +50,70 @@ def field_by_key(session: Session, entity_type: str, key: str):
     ).mappings().first()
 
 
+def team_label(session: Session, team_key: str) -> str | None:
+    return session.execute(
+        text("SELECT label FROM teams WHERE key=:k"), {"k": team_key}
+    ).scalar()
+
+
+def user_key(name: str) -> str:
+    """Comparison key of a user name (twin of ``teams::user_key`` in explorer-core).
+
+    The app writes the *sanitised* settings name as changeset author (``Jürgen Müller`` ->
+    ``J_rgen_M_ller``), so membership compares names the way the app writes them: every
+    character outside ``[A-Za-z0-9_-]`` becomes ``_``, at most 40 characters, surrounding ``_``
+    removed (empty -> ``user``), then ASCII lower case.  ``Person 1`` therefore is member
+    ``person_1`` and matches the author ``Person_1``.
+    """
+    cleaned = "".join(
+        c if ("a" <= c <= "z" or "A" <= c <= "Z" or "0" <= c <= "9" or c in "-_") else "_"
+        for c in name
+    )[:40].strip("_")
+    return (cleaned or "user").lower()
+
+
+def is_member(session: Session, team_key: str, user: str) -> bool:
+    wanted = user_key(user)
+    return any(
+        user_key(row[0]) == wanted
+        for row in session.execute(
+            text('SELECT "user" FROM team_members WHERE team_key=:t'), {"t": team_key})
+    )
+
+
+def team_edit_conflict(session: Session, definition, author: str) -> str | None:
+    """Contract v1.3: the conflict reason if ``author`` may not change this team field, else None.
+
+    A guard against mistakes, not security: the author is a self-declared name.  Global fields
+    (``team_key`` NULL) are open to everyone.
+    """
+    team_key = definition["team_key"]
+    if team_key is None or is_member(session, team_key, author):
+        return None
+    label = team_label(session, team_key) or team_key
+    return f"only members of {label} can change this field"
+
+
 def define_field(
     session: Session, *, field_id: str, entity_type: str, key: str, label: str, type: str,
     is_match_key: bool = False, choices: list[str] | None = None, created_by: str, at: str,
+    team: str | None = None, check_member: bool = False,
 ) -> DefineOutcome:
+    """``team`` (contract v1.3) makes it a team field; with ``check_member`` (changeset ingest)
+    the author must be a member of that team, otherwise the operation conflicts."""
     if key in portal_columns(session, entity_type):
         return DefineOutcome("conflict", f"key '{key}' collides with a portal column")
+    if team is not None:
+        name = team_label(session, team)
+        if name is None:
+            return DefineOutcome("conflict", f"unknown team '{team}'")
+        if check_member and not is_member(session, team, created_by):
+            return DefineOutcome("conflict", f"only members of {name} can define fields for it")
     wanted = {
         "type": type,
         "is_match_key": 1 if is_match_key else 0,
         "choices_json": json.dumps(choices) if choices is not None else None,
+        "team_key": team,
     }
     by_id = session.execute(
         text("SELECT * FROM field_definitions WHERE id=:i"), {"i": field_id}
@@ -86,11 +140,12 @@ def define_field(
     session.execute(
         text(
             "INSERT INTO field_definitions (id, entity_type, key, label, type, is_match_key, "
-            "choices_json, owner, created_by, created_at) VALUES "
-            "(:id,:e,:k,:l,:t,:m,:c,'user',:by,:at)"
+            "choices_json, owner, created_by, created_at, team_key) VALUES "
+            "(:id,:e,:k,:l,:t,:m,:c,'user',:by,:at,:tk)"
         ),
         {"id": field_id, "e": entity_type, "k": key, "l": label, "t": type,
-         "m": wanted["is_match_key"], "c": wanted["choices_json"], "by": created_by, "at": at},
+         "m": wanted["is_match_key"], "c": wanted["choices_json"], "by": created_by, "at": at,
+         "tk": team},
     )
     return DefineOutcome("applied")
 

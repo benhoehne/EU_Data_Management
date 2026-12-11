@@ -666,6 +666,7 @@ fn add_choices_through_the_ingest_ends_in_the_state_the_app_predicted() {
                 field_type: explorer_core::changeset::FieldType::Choice,
                 is_match_key: false,
                 choices: Some(to_vec(&["a"])),
+                team: None,
             })
             .unwrap();
         ed.add_choices(&new_field, &to_vec(&["b", "a"])).unwrap();
