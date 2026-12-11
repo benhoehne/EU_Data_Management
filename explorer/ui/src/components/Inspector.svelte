@@ -8,6 +8,7 @@
   import { browse } from "../lib/browse.svelte";
   import { edits } from "../lib/edit.svelte";
   import { tick } from "svelte";
+  import CopyButton from "./CopyButton.svelte";
   import FieldEditor from "./FieldEditor.svelte";
   import { brussels, cellText } from "../lib/format";
   import { columnLabel, t, tOptional } from "../lib/i18n/index.svelte";
@@ -173,6 +174,7 @@
             <dt>{columnLabel(field.key, field.label)}</dt>
             <dd class:num={col?.kind === "money" || col?.kind === "int"}>
               {#if text === null}<span class="muted">{t("common.blank")}</span>{:else}{text}{/if}
+              <CopyButton field={columnLabel(field.key, field.label)} text={text ?? ""} />
             </dd>
           {/each}
         </dl>

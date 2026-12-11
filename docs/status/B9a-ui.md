@@ -56,12 +56,12 @@ in `explorer/ui`, `docs/user-guide.md` and this file.
   K7 untouched. N2, N4, N5 not in the task.
 
 ## Tests
-- Vitest: 160 passed (13 files; new `src/personal.test.ts` with 12 tests; `editing.test.ts` got the undo flow and the
+- Vitest: 168 passed (14 files, with Part 3; new `src/personal.test.ts` with 12 tests; `editing.test.ts` got the undo flow and the
   send-after-discard flow; `teams.test.ts`/`App.test.ts` adapted: "My fields" heading, `.inspector` selector).
 - Playwright (`PORT=5190 npm run test:e2e`, port now read from `process.env.PORT`, default 1421): new
   `e2e/personal.spec.ts` (8 tests; axe in light/dark x 1280/700 px, en and de; `timeout: 180_000`) and in
   `e2e/gd2-fixes.spec.ts` regression tests for A5, C6, N1, N3, N6, N7. `flows.spec.ts` reaches the Acronym header with
-  the arrow keys now (the header is one tab stop). See the end of this file for the final full run.
+  the arrow keys now (the header is one tab stop). Final run at the end of this file.
 - Screenshots: the specs write to `explorer/design/reviews/B9a/` (1.7 MB, **not committed**, regenerate by running the
   spec); screenshots the full run regenerated elsewhere were reverted.
 
@@ -73,3 +73,63 @@ in `explorer/ui`, `docs/user-guide.md` and this file.
    other special characters will look slightly different from what was typed in Settings.
 4. C6: a real backend undo (re-queue a removed entry) would remove the deferral; it needs `explorer-core` work.
 5. F6 pane cycle (rest of A5) and K5 are still open "could" items.
+
+## Part 3 (added 2026-12-11, owner): resizable columns, copying, "Filter by this value"
+Everything in `explorer/ui`; no Rust, no Tauri capability, no plugin (see "Clipboard" below).
+
+**3a Resizable columns (Proposals and Projects)**
+- Each header cell has a `role="separator"` (`aria-orientation="vertical"`, `aria-valuenow/min/max` in px, label "Resize
+  column <name>", hint via `aria-describedby`) at its inline end. Mouse: pointer drag with pointer capture (live, stored on
+  release); double-click fits the column to the header and the loaded rows (canvas `measureText`; with nothing loaded the
+  width is reset to the default). Keyboard: Left/Right 0.5 rem, Shift 2 rem, Enter fits, Home resets (RTL flips the arrows).
+  Minimum 4 rem, maximum 60 rem (`MIN_WIDTH`/`MAX_WIDTH` in `browse.svelte.ts`).
+- The separators join the A5 roving tabindex: only the active header column has two tab stops (its sort button and its
+  separator), the rest of the row is reached with the arrow keys on the sort buttons.
+- Widths are in rem (so 200 % text scales them), stored per view in `localStorage` as `widths:<entity>` (same pattern as
+  `columns:<entity>`), unknown/invalid entries dropped on load. **Columns -> Reset column widths** (disabled when nothing
+  is customised). CSS uses logical properties; the grid keeps its sticky header, virtualisation and horizontal scroll.
+
+**3b Copying**
+- **Cell focus:** Left/Right in the focused row moves a cell focus (`aria-activedescendant` points at `cell-<row>-<col>`,
+  the focus ring moves to the cell; clicking a cell focuses it; the cell scrolls into view). Left/Right used to scroll the
+  grid sideways; they now move the cell (the scroll bar and the cell reveal still scroll).
+- **Copy:** the grid handles both the keydown (Cmd/Ctrl+C) and the `copy` event (the native Edit > Copy item on macOS may
+  swallow the key), only when the grid itself has the focus: text fields, buttons and the search box keep their own copy.
+  Focused cell = that cell as displayed; no cell = the row, tab-separated, as displayed. Feedback in the status line
+  ("Copied", "Row copied", "Filter added: <column> = <value>", disappears after 5 s).
+- **Context menu on a cell:** Copy value, Copy row (now as displayed, it used the raw values before), Copy ID, **Filter by
+  this value** (hidden for blank cells and columns without a filter). With the keyboard (Shift+F10) the focused cell is used.
+- **Filter by this value:** list column -> value added to the facet selection; text column -> the existing text filter
+  (it matches "contains", the app's only text filter); number/date column -> the range filter with min = max.
+- **Inspector:** `CopyButton` ("Copy <field>") next to every detail value and every user field, read-only ones included.
+- **Clipboard:** `navigator.clipboard.writeText` with a `textarea` + `execCommand("copy")` fallback (`lib/clipboard.ts`).
+  The Tauri 2 web views allow it from a user gesture, so no plugin and no new capability were added. **Not verified in the
+  packaged app** (WebView2 / WKWebView): please try Copy once on a Windows and a macOS build.
+
+**Decision for the owner (the request's premise was not right):** the request said the range filters accept the localised
+number/date format, so that "copy as displayed" could be pasted back. They do not: the core's grammar is strict
+(`parse_number`: plain `[+-]digits[.digits][e..]`, no thousands separator or decimal comma; days `YYYY-MM-DD`). I did what
+was asked (**copy as displayed**, which is what a spreadsheet paste wants) and made "Filter by this value" write the plain
+machine form itself; the guide says that pasting a displayed number or date into a range field does not work. If you want
+a "Copy value (plain)" item or to make the range filters accept the localised form, that is a separate step (the latter
+touches `explorer-core`/`sync` parity).
+
+**Tests:** Vitest `src/table-tools.test.ts` (widths store, separator semantics, filterByValue, copy event/keydown, no
+interference in the search box). Playwright `e2e/table-tools.spec.ts` (8 tests, `timeout: 180_000`, clipboard permissions
+granted): drag + persistence + other view untouched + reset, keyboard resize incl. min/home/Enter and axe, double-click fit
+and horizontal scroll at 200 % text, Ctrl/Cmd+C of row and cell, context menu copy and "Filter by this value" for list,
+number and date columns, copy inside a text input, inspector copy buttons (also read-only), axe in light and dark at 1280
+and 700 px. `editing.spec.ts` (context menu items) and `flows.spec.ts` (header tab stop) were adapted.
+
+## Final run (committed state)
+- `npm run check` 0 errors / 0 warnings; `npm test` **168 passed** (14 files); `npm run build` ok;
+  `PORT=5190 npm run test:e2e`: **90 passed, 27 skipped (opt-in review specs), 0 failed** (an earlier full run had one
+  flaky About-window logo decode in dark mode, `screens.spec.ts`; it passed alone and in the next full run).
+- `cargo fmt --check` ok; `cargo clippy --workspace --all-targets -- -D warnings` clean; `cargo test --workspace` with
+  `REQUIRE_PYTHON_PUBLISHER=1`: every result line ok, no failure (no Rust change on this branch; the run was made before Part 3);
+  `check_bundle_config.py` OK; `design/contrast.py` "all pairs pass"; `pytest` (sync) 521 passed, 2 skipped, 1 xfailed;
+  `ruff check .` clean.
+- Review screenshots regenerated by the runs were reverted; `explorer/design/reviews/B9a/` (written by the new specs)
+  is not committed (regenerate with the specs).
+- Side effect for test authors: the new copy buttons have the accessible name "Copy <field>", so a non-exact
+  `getByLabel("Amount (user)")` now matches two elements; the two such calls in the specs got `{ exact: true }`.

@@ -31,6 +31,9 @@
   </label>
   <p class="small muted">{hasOthersPersonal ? t("teams.showOthersAllHint") : t("teams.showOthersHint")}</p>
 {/if}
+<p class="column-widths">
+  <button type="button" class="link small" disabled={Object.keys(browse.widths).length === 0} onclick={() => browse.resetWidths()}>{t("columns.resetWidths")}</button>
+</p>
 {#snippet item(column: Column)}
   {@const on = browse.effective.includes(column.key)}
   <li>

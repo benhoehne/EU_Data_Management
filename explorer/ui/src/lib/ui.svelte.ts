@@ -17,7 +17,8 @@ class UiState {
   matchKind = $state<MatchKind | null>(null);
   /** Bumped by Enter in the table / Edit Value: the inspector focuses its first field. */
   editRequest = $state(0);
-  contextMenu = $state<{ x: number; y: number; index: number } | null>(null);
+  /** `col` = the cell the menu was opened on (column index in the shown columns), when there is one. */
+  contextMenu = $state<{ x: number; y: number; index: number; col?: number | null } | null>(null);
 
   /** The inspector is a modal sheet instead of a docked pane (same breakpoint as `@container app` in app.css). */
   sheetMode = $state(false);

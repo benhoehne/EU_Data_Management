@@ -4,9 +4,11 @@
   // Copy ID / Copy row are own judgement (not in the menu bar). "Match with..." is hidden for a bulk selection
   // (it needs exactly one record) and Set PI says how many rows it applies to.
   import { browse } from "../lib/browse.svelte";
-  import { t } from "../lib/i18n/index.svelte";
+  import { columnLabel, t } from "../lib/i18n/index.svelte";
   import { ui } from "../lib/ui.svelte";
   import { runCommand } from "../lib/commands";
+  import { copyText, flash } from "../lib/clipboard";
+  import { cellText } from "../lib/format";
 
   let menu = $state<HTMLUListElement>();
   const target = $derived(ui.contextMenu);
@@ -22,9 +24,24 @@
     return () => window.removeEventListener("mousedown", away);
   });
 
-  async function copy(text: string | undefined) {
+  /** The cell the menu was opened on (right click, or the focused cell with the keyboard). */
+  const column = $derived(target?.col !== undefined && target.col !== null ? browse.shown[target.col] : undefined);
+  const cell = $derived(column && row ? row.cells[target!.col!] : undefined);
+  const shownText = $derived(column ? (cellText(column, cell ?? null) ?? "") : "");
+  const canFilter = $derived(!!column && column.filter !== "none" && cell !== null && cell !== undefined);
+
+  async function copy(text: string | undefined, done: "copy.done" | "copy.rowDone" = "copy.done") {
     ui.contextMenu = null;
-    if (text) await navigator.clipboard?.writeText(text).catch(() => {});
+    if (text) await copyText(text, done);
+    document.querySelector<HTMLElement>(".grid-scroll")?.focus();
+  }
+
+  async function filterBy() {
+    const col = column;
+    const value = shownText;
+    const raw = cell ?? null; // read before the menu closes: these are derived from it
+    ui.contextMenu = null;
+    if (col && (await browse.filterByValue(col, raw))) flash("filter.added", { column: columnLabel(col.key, col.label), value });
     document.querySelector<HTMLElement>(".grid-scroll")?.focus();
   }
 
@@ -68,10 +85,16 @@
       <li role="none"><button role="menuitem" type="button" onclick={() => run("match-with")}>{t("ctx.matchWith")}</button></li>
     {/if}
     <li role="separator" aria-hidden="true"></li>
-    <li role="none"><button role="menuitem" type="button" onclick={() => copy(row?.id)}>{t("ctx.copyId")}</button></li>
+    {#if column}
+      <li role="none"><button role="menuitem" type="button" onclick={() => copy(shownText)}>{t("ctx.copyValue")}</button></li>
+    {/if}
     <li role="none">
-      <button role="menuitem" type="button" onclick={() => copy(row?.cells.map((c) => c ?? "").join("\t"))}>{t("ctx.copyRow")}</button>
+      <button role="menuitem" type="button" onclick={() => copy(row ? browse.shown.map((c, i) => cellText(c, row.cells[i] ?? null) ?? "").join("\t") : undefined, "copy.rowDone")}>{t("ctx.copyRow")}</button>
     </li>
+    <li role="none"><button role="menuitem" type="button" onclick={() => copy(row?.id)}>{t("ctx.copyId")}</button></li>
+    {#if canFilter}
+      <li role="none"><button role="menuitem" type="button" onclick={filterBy}>{t("ctx.filterBy")}</button></li>
+    {/if}
     <li role="none">
       <button role="menuitem" type="button" onclick={() => { ui.inspectorOpen = true; ui.contextMenu = null; }}>{t("ctx.showInspector")}</button>
     </li>

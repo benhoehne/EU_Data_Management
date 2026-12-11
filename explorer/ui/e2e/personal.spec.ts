@@ -33,7 +33,7 @@ test("the owner edits a personal field under 'My fields', after 'My team'", asyn
   const order = await pane.locator(".team-group h4").allInnerTexts();
   expect(order.map((t) => t.replace(/\s+/g, " ").trim())).toEqual(["My team: Team Alpha", "My fields", "Shared fields"]);
   await expect(pane.getByText(/Everyone can still read them; they are not private\./)).toBeVisible();
-  await pane.getByLabel("Private to-do").fill("call back");
+  await pane.getByLabel("Private to-do", { exact: true }).fill("call back");
   await page.keyboard.press("Enter");
   await expect(pane.getByText("Unsent")).toBeVisible();
   expect((await entries(page)).map((e) => [e.op, e.to])).toEqual([["set_value", "call back"]]);

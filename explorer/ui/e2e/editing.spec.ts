@@ -154,7 +154,9 @@ test("match with…: context menu on a row, keyboard only", async ({ page }) => 
   await ready(page);
   await page.getByRole("row").nth(3).click({ button: "right" });
   const menu = page.getByRole("menu", { name: "Row actions" });
-  await expect(menu.getByRole("menuitem")).toHaveText(["Edit…", "Set PI…", "Match with…", "Copy ID", "Copy row", "Show inspector"]);
+  // B9a Part 3b: a right click on a cell adds "Copy value" and (for a filterable cell) "Filter by this value"
+  const items = (await menu.getByRole("menuitem").allInnerTexts()).map((x) => x.trim());
+  expect(items).toEqual(expect.arrayContaining(["Edit…", "Set PI…", "Match with…", "Copy value", "Copy row", "Copy ID", "Show inspector"]));
   await menu.getByRole("menuitem", { name: "Match with…" }).click();
   const sheet = page.getByRole("dialog", { name: /^Match .* with…$/ });
   await expect(sheet).toBeVisible();
@@ -184,7 +186,7 @@ test("keyboard only: Enter in the table edits the PI, Escape cancels, Tab commit
   await expect.poll(async () => (await calls(page, "set_field_value")).length).toBe(1);
   expect((await calls(page, "set_field_value"))[0].input).toBe("Real Name");
   // number field: German input
-  const amount = page.getByLabel("Amount (user)");
+  const amount = page.getByLabel("Amount (user)", { exact: true });
   await amount.fill("1.234,56");
   await amount.press("Enter");
   await expect.poll(async () => (await calls(page, "set_field_value")).length).toBe(2);
@@ -202,7 +204,7 @@ for (const scheme of ["light", "dark"] as const) {
         await openInspector(page);
         await page.getByLabel("PI", { exact: true }).fill("Zora Neu");
         await page.keyboard.press("Enter");
-        await page.getByLabel("Amount (user)").fill("12abc");
+        await page.getByLabel("Amount (user)", { exact: true }).fill("12abc");
         await page.keyboard.press("Enter");
         await expect(page.getByRole("alert").first()).toBeVisible();
         await expectNoSeriousViolations(page, `editing inspector ${scheme} ${size}`);

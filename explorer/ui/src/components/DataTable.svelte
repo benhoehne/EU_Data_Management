@@ -8,8 +8,10 @@
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import Check from "@lucide/svelte/icons/check";
   import Clock from "@lucide/svelte/icons/clock";
-  import { browse } from "../lib/browse.svelte";
-  import { cellText, columnWidth, count, isNumeric } from "../lib/format";
+  import { browse, MAX_WIDTH, MIN_WIDTH } from "../lib/browse.svelte";
+  import { copyText, flash } from "../lib/clipboard";
+  import { cellText, count, isNumeric } from "../lib/format";
+  import { tick } from "svelte";
   import { columnLabel, t } from "../lib/i18n/index.svelte";
   import { ui } from "../lib/ui.svelte";
 
@@ -20,18 +22,22 @@
   let scrollTop = $state(0);
   let viewport = $state(0);
   let rowH = $state(28);
+  let rootPx = $state(16);
+  /** Cell focus inside the focused row (Left/Right); `null` = the row itself is the focus. */
+  let focusCol = $state<number | null>(null);
 
   const view = $derived(viewport || FALLBACK_VIEWPORT);
   const bodyViewport = $derived(Math.max(rowH, view - rowH));
   const first = $derived(Math.max(0, Math.floor(scrollTop / rowH) - OVERSCAN));
   const last = $derived(Math.min(browse.total - 1, Math.ceil((scrollTop + bodyViewport) / rowH) + OVERSCAN));
   const indexes = $derived(last >= first ? Array.from({ length: last - first + 1 }, (_, i) => first + i) : []);
-  const template = $derived(browse.shown.map((c) => `${columnWidth(c)}rem`).join(" "));
-  const widthRem = $derived(browse.shown.reduce((sum, c) => sum + columnWidth(c), 0));
+  const template = $derived(browse.shown.map((c) => `${browse.widthOf(c)}rem`).join(" "));
+  const widthRem = $derived(browse.shown.reduce((sum, c) => sum + browse.widthOf(c), 0));
 
   function measure() {
     // row height follows the root font size (rem), so text scaling keeps the rows readable
     const root = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    rootPx = root;
     rowH = Math.round(root * 1.75);
     if (scroller?.clientHeight) viewport = scroller.clientHeight;
   }
@@ -99,6 +105,11 @@
         if (e.shiftKey && at > 0) browse.markRange(at, at - 1);
         move(at < 0 ? 0 : at - 1);
         break;
+      case "ArrowRight":
+      case "ArrowLeft":
+        if (browse.selectedIndex === null || e.metaKey || e.ctrlKey || e.altKey) return;
+        moveCell(e.key === "ArrowRight" ? direction() : -direction());
+        break;
       case "PageDown":
         move(at + pageStep);
         break;
@@ -126,6 +137,15 @@
           if (id) browse.toggleMark(id);
         }
         break;
+      case "c":
+      case "C": {
+        // the native Copy item may or may not deliver this key (macOS menu accelerator); the `copy` event covers that
+        if (!(e.metaKey || e.ctrlKey)) return;
+        const source = copySource();
+        if (!source) return;
+        void copyText(source.text, source.key);
+        break;
+      }
       case "a":
       case "A":
         if (!(e.metaKey || e.ctrlKey)) return;
@@ -136,7 +156,7 @@
         if (e.key === "F10" && !e.shiftKey) return;
         if (browse.selectedIndex !== null) {
           const el = document.getElementById(`row-${browse.selectedIndex}`)?.getBoundingClientRect();
-          ui.contextMenu = { x: (el?.left ?? 0) + 24, y: (el?.bottom ?? 0), index: browse.selectedIndex };
+          ui.contextMenu = { x: (el?.left ?? 0) + 24, y: (el?.bottom ?? 0), index: browse.selectedIndex, col: focusCol };
         }
         break;
       case "Escape":
@@ -165,6 +185,109 @@
     scroller?.querySelectorAll<HTMLElement>(".grid-head .sort")[next]?.focus();
   }
 
+  // ---- cell focus and copying (B9a Part 3b) ----
+  const direction = () => (scroller && getComputedStyle(scroller).direction === "rtl" ? -1 : 1);
+  $effect(() => {
+    if (focusCol !== null && focusCol >= browse.shown.length) focusCol = null;
+  });
+  const display = (c: number, rowIndex: number) => {
+    const column = browse.shown[c];
+    const cell = browse.rowAt(rowIndex)?.cells[c];
+    return column ? (cellText(column, cell ?? null) ?? "") : "";
+  };
+  /** The text a copy takes: the focused cell, else the focused row as tab-separated text (as displayed). */
+  function copySource(): { text: string; key: "copy.done" | "copy.rowDone" } | null {
+    const i = browse.selectedIndex;
+    if (i === null || !browse.rowAt(i)) return null;
+    if (focusCol !== null) return { text: display(focusCol, i), key: "copy.done" };
+    return { text: browse.shown.map((_, c) => display(c, i)).join("\t"), key: "copy.rowDone" };
+  }
+  function onCopy(e: ClipboardEvent) {
+    // only with the grid itself focused: a text field or a button keeps its own copy
+    if (e.target !== e.currentTarget) return;
+    const source = copySource();
+    if (!source) return;
+    e.preventDefault();
+    e.clipboardData?.setData("text/plain", source.text);
+    flash(source.key);
+  }
+  function moveCell(dir: number) {
+    const n = browse.shown.length;
+    if (!n || browse.selectedIndex === null) return;
+    focusCol = focusCol === null ? (dir > 0 ? 0 : n - 1) : Math.max(0, Math.min(n - 1, focusCol + dir));
+    const at = browse.selectedIndex;
+    void tick().then(() => document.getElementById(`cell-${at}-${focusCol}`)?.scrollIntoView?.({ block: "nearest", inline: "nearest" }));
+  }
+  function cellOf(e: Event): number | null {
+    const el = (e.target as HTMLElement | null)?.closest<HTMLElement>('[role="gridcell"]');
+    const n = Number(el?.getAttribute("aria-colindex"));
+    return el && n ? n - 1 : null;
+  }
+
+  // ---- column widths (B9a Part 3a) ----
+  const hint = "col-resize-hint";
+  const px = (rem: number) => Math.round(rem * rootPx);
+  /** Width that fits the header and the loaded rows of a column; `null` when nothing is loaded to measure. */
+  function fitWidth(column: (typeof browse.shown)[number], c: number): number | null {
+    const rows = Object.values(browse.pages).flat().slice(0, 600);
+    if (!rows.length || !scroller) return null;
+    const sample = scroller.querySelector<HTMLElement>('[role="gridcell"]');
+    const head = scroller.querySelector<HTMLElement>('[role="columnheader"] .sort');
+    const canvas = document.createElement("canvas").getContext?.("2d") ?? null;
+    const cs = sample ? getComputedStyle(sample) : null;
+    const hs = head ? getComputedStyle(head) : null;
+    const measure = (text: string, weight: string, size: string, family: string) => {
+      if (canvas) {
+        canvas.font = `${weight} ${size} ${family}`;
+        return canvas.measureText(text).width;
+      }
+      return text.length * (parseFloat(size) || 14) * 0.6; // no canvas (tests): a rough estimate
+    };
+    let widest = 0;
+    for (const row of rows) {
+      const text = cellText(column, row.cells[c] ?? null) ?? "";
+      widest = Math.max(widest, measure(text, cs?.fontWeight ?? "400", cs?.fontSize ?? "14px", cs?.fontFamily ?? "sans-serif"));
+    }
+    const label = measure(columnLabel(column.key, column.label), hs?.fontWeight ?? "600", hs?.fontSize ?? "14px", hs?.fontFamily ?? "sans-serif") + 20;
+    const padding = 2 * 8 + 4; // cell padding (--space-2 each side) and a little air
+    return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, (Math.max(widest, label) + padding) / rootPx));
+  }
+  /** Double click / Enter on the edge: fit to the content; reset to the default when there is nothing to measure. */
+  function autoFit(column: (typeof browse.shown)[number], c: number) {
+    const fit = fitWidth(column, c);
+    browse.setWidth(column.key, fit);
+  }
+  function startDrag(e: PointerEvent, column: (typeof browse.shown)[number]) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const handle = e.currentTarget as HTMLElement;
+    handle.setPointerCapture?.(e.pointerId);
+    handle.focus();
+    const startX = e.clientX;
+    const startW = browse.widthOf(column);
+    const sign = direction();
+    const move = (ev: PointerEvent) => browse.setWidth(column.key, startW + (sign * (ev.clientX - startX)) / rootPx, false);
+    const stop = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", stop);
+      handle.removeEventListener("pointercancel", stop);
+      browse.setWidth(column.key, browse.widthOf(column));
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", stop);
+    handle.addEventListener("pointercancel", stop);
+  }
+  function onResizeKey(e: KeyboardEvent, column: (typeof browse.shown)[number], c: number) {
+    const step = e.shiftKey ? 2 : 0.5;
+    const w = browse.widthOf(column);
+    if (e.key === "ArrowRight") browse.setWidth(column.key, w + direction() * step);
+    else if (e.key === "ArrowLeft") browse.setWidth(column.key, w - direction() * step);
+    else if (e.key === "Enter") autoFit(column, c);
+    else if (e.key === "Home") browse.setWidth(column.key, null);
+    else return;
+    e.preventDefault();
+  }
+
   function sortState(key: string): "ascending" | "descending" | "none" {
     if (browse.sort?.key !== key) return "none";
     return browse.sort.dir === "asc" ? "ascending" : "descending";
@@ -181,9 +304,13 @@
   aria-rowcount={browse.total + 1}
   aria-colcount={browse.shown.length}
   aria-busy={browse.loading}
+  class:cell-mode={focusCol !== null}
   aria-activedescendant={browse.selectedIndex !== null && browse.selectedIndex >= first && browse.selectedIndex <= last
-    ? `row-${browse.selectedIndex}`
+    ? focusCol !== null
+      ? `cell-${browse.selectedIndex}-${focusCol}`
+      : `row-${browse.selectedIndex}`
     : undefined}
+  oncopy={onCopy}
   bind:this={scroller}
   onscroll={(e) => (scrollTop = e.currentTarget.scrollTop)}
   onkeydown={onKey}
@@ -198,6 +325,23 @@
               {#if browse.sort.dir === "asc"}<ArrowUp size={12} aria-hidden="true" />{:else}<ArrowDown size={12} aria-hidden="true" />{/if}
             {/if}
           </button>
+          <!-- a focusable separator is a widget (ARIA window splitter pattern); Svelte only knows it as static -->
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+          <span
+            class="col-resize"
+            role="separator"
+            aria-orientation="vertical"
+            tabindex={c === headStop ? 0 : -1}
+            aria-label={t("table.resize", { column: columnLabel(column.key, column.label) })}
+            aria-describedby={hint}
+            aria-valuenow={px(browse.widthOf(column))}
+            aria-valuemin={px(MIN_WIDTH)}
+            aria-valuemax={px(MAX_WIDTH)}
+            onpointerdown={(e) => startDrag(e, column)}
+            onkeydown={(e) => onResizeKey(e, column, c)}
+            onfocus={() => (headCol = c)}
+            ondblclick={() => autoFit(column, c)}
+          ></span>
         </div>
       {/each}
     </div>
@@ -221,6 +365,7 @@
             tabindex="-1"
             onclick={(e) => {
               ui.contextMenu = null;
+              focusCol = null; // a click selects the row; the cell focus comes from Left/Right
               if ((e.metaKey || e.ctrlKey) && row) {
                 // the row that was selected before counts as the first of the selection
                 if (!browse.marked.length && browse.selectedId) browse.toggleMark(browse.selectedId);
@@ -237,14 +382,14 @@
               e.preventDefault();
               if (row && !browse.isMarked(row.id)) browse.clearMarks();
               browse.selectIndex(i);
-              ui.contextMenu = { x: e.clientX, y: e.clientY, index: i };
+              ui.contextMenu = { x: e.clientX, y: e.clientY, index: i, col: cellOf(e) };
             }}
           >
             {#each browse.shown as column, c (column.key)}
               {@const cell = row?.cells[c]}
               {@const shown = row ? cellText(column, cell ?? null) : ""}
               {@const mark = row ? browse.marks[`${row.id}|${column.key}`] : undefined}
-              <div role="gridcell" aria-colindex={c + 1} class:num={isNumeric(column.kind)} class:cell-pending={mark && mark.state !== "conflict"}
+              <div role="gridcell" id="cell-{i}-{c}" aria-colindex={c + 1} class:cell-focus={browse.selectedIndex === i && focusCol === c} class:num={isNumeric(column.kind)} class:cell-pending={mark && mark.state !== "conflict"}
                 title={mark ? (mark.state === "queued" ? t("cell.queued") : mark.state === "sent" ? t("cell.sent") : t("cell.conflict")) : (shown ?? undefined)}>
                 {#if c === 0 && row && browse.isMarked(row.id)}<span class="mark-tick"><Check size={12} aria-hidden="true" /><span class="visually-hidden">{t("table.selectedForBulk")} </span></span>{/if}
                 {#if mark && mark.state !== "conflict"}<Clock size={12} aria-hidden="true" /><span class="visually-hidden">{mark.state === "queued" ? t("cell.srQueued") : t("cell.srSent")} </span>{/if}
@@ -263,6 +408,7 @@
     </div>
   </div>
 </div>
+<span id={hint} class="visually-hidden">{t("table.resizeHint")}</span>
 {#if isEmpty}
   <div class="empty" role="status">
     <p class="empty-text">{t(filtered ? "table.emptyFiltered" : "table.empty", { total: browse.unfilteredTotal })}</p>

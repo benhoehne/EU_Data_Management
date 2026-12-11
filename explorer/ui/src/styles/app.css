@@ -421,3 +421,20 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-fill); 
 }
 /* K4: no reserved empty line under every inspector field; the hint takes room only when it has a message */
 .uf-hint { min-height: 0; }
+
+/* ---- B9a Part 3: resizable columns, cell focus, copy buttons (logical properties: safe for RTL) ---- */
+.grid-head > [role="columnheader"] { position: relative; }
+.col-resize { position: absolute; inset-block: 0; inset-inline-end: 0; inline-size: 0.625rem; cursor: col-resize; touch-action: none; z-index: 1; }
+/* the line is the grab handle: faint at rest on hover, strong on keyboard focus */
+.col-resize::after { content: ""; position: absolute; inset-block: 0.25rem; inset-inline-end: 0; inline-size: 2px; background: var(--separator); }
+.col-resize:hover::after { background: var(--accent); }
+.col-resize:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.col-resize:focus-visible::after { background: var(--accent); }
+/* cell focus (Left/Right in the focused row): the ring moves from the row to the cell */
+.grid-scroll.cell-mode:focus-visible .grid-row.selected { outline: none; }
+.grid-scroll:focus-visible .grid-row > .cell-focus { outline: 3px solid var(--focus-ring); outline-offset: -3px; }
+@media (forced-colors: active) { .grid-scroll:focus-visible .grid-row > .cell-focus { outline: 3px double CanvasText; } .col-resize::after { background: ButtonText; } }
+.uf-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.copy-btn { min-inline-size: 24px; min-block-size: 24px; padding: 0 4px; color: var(--label-2); }
+.inspector dd .copy-btn { margin-inline-start: var(--space-1); vertical-align: middle; }
+.column-widths { margin: var(--space-2) 0 0; }

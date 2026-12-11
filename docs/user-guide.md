@@ -169,6 +169,30 @@ removes all filters and the search at once.
 - Click a column heading to sort; click again to reverse.
 - Fields of other teams and other people's personal fields are listed only after **Show other teams' and personal fields** is ticked; see [Teams](#teams) and [Personal fields](#personal-fields).
 
+- **Column width:** drag the right edge of a column heading to make the column wider or narrower;
+  **double-click** the edge to fit the column to its content (to the rows loaded so far). With the keyboard,
+  Tab to the edge of the heading you want (the heading row is one tab stop; move along it with the arrow keys),
+  then **Left/Right** change the width, **Shift+Left/Right** in bigger steps, **Enter** fits it to the content and
+  **Home** resets it. A column cannot get narrower than about 4 characters' worth of space (4 rem). The widths are
+  remembered on this computer, for Proposals and Projects separately; **Columns → Reset column widths** brings
+  back the defaults. If the columns are wider than the window, the table scrolls sideways.
+
+### Copying values and filtering by a value
+- Click a cell, or move within the row with **Left/Right** (the frame moves from the row to a cell), and press
+  **⌘C** / **Ctrl+C**: the cell is copied as plain text, **as it is shown** (a number as "250,000.50" in
+  English, a date in the app language), so it pastes into a spreadsheet the way you see it. With the frame on
+  the row (no cell), **⌘C** copies the whole row as tab-separated text. The status line says "Copied".
+- Right-click a cell: **Copy value**, **Copy row**, **Copy ID** and **Filter by this value**. The last one
+  sets or adds a filter on that column for exactly this value: a list column (status, programme, …) gets the
+  value ticked, a text column the text filter, a number or date column the range filter with the same value
+  as From and To. The status line says "Filter added", and the chip appears above the table.
+- **Note:** the **range filters accept plain numbers (`250000.5`) and ISO dates (`2026-03-15`) only**, not the
+  localised display (`250,000.50`, `15 Mar 2026`). Pasting a copied number or date into a range field therefore
+  does not work; use **Filter by this value** instead, which writes the right form for you. Text fields and
+  the search box take pasted text as it is.
+- In the inspector every field and value has a small copy button ("Copy PI", …), also for read-only fields.
+- In a text field ⌘C / Ctrl+C keeps copying the selected text.
+
 ### Inspector
 Click a row to see everything about it in the inspector on the right (hide or show it with
 **⌘⌥I** / **Ctrl+Alt+I**). It shows the portal **Details**, your **User fields**, **Partners**,
@@ -188,8 +212,8 @@ outside, and you are back in the table. Make the window wider and it docks to th
 - **Space** ticks a row; **⌘/Ctrl-click** adds a row; **Shift-click** selects a range;
   **⌘A** / **Ctrl+A** selects all rows of the current filter **when the table has the focus**
   (click into the table first). In a text field it selects the text instead. **Esc** clears the selection.
-- Right-click a row (or press Shift+F10) for **Edit…**, **Set PI…**, **Match with…**, **Copy ID**,
-  **Copy row**, **Show inspector**.
+- Right-click a row (or press Shift+F10) for **Edit…**, **Set PI…**, **Match with…**, **Copy value** (on a
+  cell), **Copy row**, **Copy ID**, **Filter by this value** (on a cell) and **Show inspector**.
 
 ## 5. Export
 
@@ -524,6 +548,9 @@ If an error message appears that is not covered here, note the exact text and se
 | Clear selection, close a sheet or the inspector sheet | Esc | Esc |
 | Row actions (context menu) | Shift+F10 or right-click | Shift+F10 or right-click |
 | Move in the table | Arrow keys, Page Up/Down, Home, End | Arrow keys, Page Up/Down, Home, End |
+| Move between cells of the row | Left / Right | Left / Right |
+| Copy the focused cell, or the row | ⌘C | Ctrl+C |
+| Resize a column (edge of a heading focused) | Left / Right, Shift for bigger steps, Enter fit, Home reset | the same |
 
 The commands without a shortcut (**Unsent changes…**, **Edit Value**, **PI missing**) are in the menus:
 **File** (Send Changes, Unsent Changes…, Add Field…, Export…), **Edit** (Select All, Find, Edit Value, Set PI…,
