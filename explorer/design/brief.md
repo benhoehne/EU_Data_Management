@@ -37,6 +37,9 @@ window (⌘/Ctrl+,). Every command is also in the native menu bar (plan B0 item 
 
 Commands: search ⌘/Ctrl+F, export ⌘/Ctrl+E, settings ⌘/Ctrl+,, reload ⌘/Ctrl+R, edit Enter,
 cancel Esc.
+Added with B6 / B6a (all also in the menu bar): send changes ⌘/Ctrl+S, add field ⌘/Ctrl+Shift+N, set PI for
+the selected rows ⌘/Ctrl+Shift+P, match with… ⌘/Ctrl+Shift+M, edit value F2 (as Enter), tick a row Space,
+select all rows of the filter ⌘/Ctrl+A. Unsent changes and PI missing are menu items without a shortcut.
 
 Platform: Apple design language inside the window; Windows keeps native title bar/controls
 (optional Mica) and Ctrl shortcuts; macOS gets traffic lights, ⌘ and app menu (plan D4).

@@ -68,6 +68,7 @@
         aria-haspopup="dialog"
         aria-expanded={ui.filtersOpen}
         aria-controls="filters-panel"
+        title="Filters"
         disabled={!isList}
         onclick={() => {
           ui.columnsOpen = false;
@@ -90,6 +91,7 @@
         aria-haspopup="dialog"
         aria-expanded={ui.columnsOpen}
         aria-controls="columns-panel"
+        title="Columns"
         disabled={!isList}
         onclick={() => {
           ui.filtersOpen = false;
@@ -135,7 +137,7 @@
       type="button"
       class="tool"
       disabled={!isList || browse.total === 0 || browse.piMissing}
-      title={browse.piMissing ? "Export is off while PI missing is on: it would export all rows. Turn PI missing off first." : undefined}
+      title={browse.piMissing ? "Export is off while PI missing is on: it would export all rows. Turn PI missing off first." : "Export"}
       onclick={() => (ui.exportOpen = true)}
     >
       <Download size={16} aria-hidden="true" />

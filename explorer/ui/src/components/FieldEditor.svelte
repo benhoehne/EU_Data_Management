@@ -183,7 +183,7 @@
     {:else if stateLabel}
       <span class="uf-state" class:uf-conflict={field.pending?.state === "conflict"}>
         {#if field.pending?.state === "sent"}<Send size={14} aria-hidden="true" />{:else if field.pending?.state === "conflict"}<TriangleAlert size={14} aria-hidden="true" />{:else}<Clock size={14} aria-hidden="true" />{/if}
-        {stateLabel}{#if live} · saved value: {field.value ?? "(blank)"}{/if}
+        {stateLabel}{#if live}{" "}· saved value: {field.value ?? "(blank)"}{/if}
       </span>
     {:else if inherited}
       <span class="muted">(from proposal) Typing a value writes this {browse.entity === "projects" ? "project's" : "record's"} own value.</span>

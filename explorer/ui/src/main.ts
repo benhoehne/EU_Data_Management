@@ -12,6 +12,7 @@ async function boot() {
     installMockBackend({
       peekSeq: p.has("mockPeek") ? Number(p.get("mockPeek")) : undefined,
       proposals: p.has("mockRows") ? Number(p.get("mockRows")) : undefined,
+      offline: p.has("mockOffline"),
       settings: p.get("mockRoot") === "none" ? { shared_root: null } : undefined,
     });
   }

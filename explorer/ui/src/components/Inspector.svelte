@@ -50,9 +50,15 @@
     if (ui.editRequest > 0) wantFocus = true;
   });
   $effect(() => {
-    if (!wantFocus || !ui.inspectorOpen || !edits.state || edits.stateFor !== browse.selectedId) return;
-    wantFocus = false;
-    void tick().then(() => panel?.querySelector<HTMLElement>(".uf input, .uf select")?.focus());
+    // the form exists once the record's detail and its editing state are both there
+    if (!wantFocus || !ui.inspectorOpen || !browse.detail || browse.detail.id !== browse.selectedId) return;
+    if (!edits.state || edits.stateFor !== browse.selectedId) return;
+    void tick().then(() => {
+      const field = panel?.querySelector<HTMLElement>(".uf input, .uf select");
+      if (!field) return;
+      wantFocus = false;
+      field.focus();
+    });
   });
   // sheet mode: move focus into the pane when it opens
   $effect(() => {
