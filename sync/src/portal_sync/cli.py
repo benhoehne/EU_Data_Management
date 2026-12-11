@@ -86,7 +86,10 @@ def doctor(config: ConfigOpt = None) -> None:
 
 
 @app.command()
-def backup(dest: str, config: ConfigOpt = None) -> None:
+def backup(
+    dest: Annotated[str, typer.Argument(help="Backup file to write")],
+    config: ConfigOpt = None,
+) -> None:
     """Back up the database using SQLite's online backup API."""
     cfg = _load_config(config)
     result = database.backup_database(cfg.database_path(), dest)
@@ -125,7 +128,7 @@ def import_json(
 
 @app.command()
 def ui(
-    port: Annotated[int | None, typer.Option("--port", help="Override [ui].port")] = None,
+    port: Annotated[int | None, typer.Option("--port", help="Port to use instead of ui.port from the config")] = None,
     open_browser: Annotated[
         bool, typer.Option("--open/--no-open", help="Open the explorer in your browser")
     ] = True,
@@ -471,12 +474,18 @@ def _run_cycle_command(config, **options) -> None:
 
 @app.command()
 def cycle(
-    fetch: Annotated[bool, typer.Option("--fetch", help="Phase 2: browser fetch (manual login)")] = False,
-    dry_run: Annotated[bool, typer.Option("--dry-run", help="Phases 0-6 on a copy; writes nothing")] = False,
-    until: Annotated[str | None, typer.Option("--until", help="Stop after this phase (0-8 or name)")] = None,
+    fetch: Annotated[bool, typer.Option("--fetch", help="Also run phase 2: browser fetch of the portal exports (you log in by hand; no --auto here)")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Run on a throw-away copy of the master; writes nothing to the master or the shared folder (no publish)")] = False,
+    until: Annotated[str | None, typer.Option("--until", help="Stop after this phase: a number 0-8 or a name (preflight, ingest, fetch, matching, lists, build, guards, publish, tidy)")] = None,
     config: ConfigOpt = None,
 ) -> None:
-    """One locked run: preflight, ingest, [fetch], matching, build, guards, publish, tidy."""
+    """One locked run: preflight, ingest inbox, (fetch), matching, build, guards, publish, tidy.
+
+    Run it weekly with --fetch, or without --fetch whenever edits should reach everyone.
+    Refuses on a handed-over master (36), a master behind the shared folder (35) and a master
+    whose schema is not current (2: run `portal-sync db upgrade`). Writes a report to
+    runtime/reports/ (not with --dry-run).
+    """
     from .ops.cycle import parse_until
 
     try:
@@ -489,7 +498,7 @@ def cycle(
 
 @app.command()
 def publish(
-    dry_run: Annotated[bool, typer.Option("--dry-run")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Build and run the guards on a throw-away copy; write nothing")] = False,
     config: ConfigOpt = None,
 ) -> None:
     """Publish the current master state (phases 0, 5, 6, 7 only; no ingest, no fetch)."""
@@ -502,7 +511,7 @@ def recover(
     force: Annotated[bool, typer.Option("--force", help="Replace an existing master (kept as backup)")] = False,
     config: ConfigOpt = None,
 ) -> None:
-    """Rebuild a lost master database from a published snapshot."""
+    """Rebuild a lost master database from a published snapshot (the one manifest.json names)."""
     from .ops.lock import FileLock
     from .ops.recover import recover_from_snapshot
 
@@ -528,7 +537,9 @@ app.add_typer(handover_app, name="handover")
 
 
 @handover_app.command("export")
-def handover_export(file: Path, config: ConfigOpt = None) -> None:
+def handover_export(
+    file: Annotated[Path, typer.Argument(help="New file to write (must not exist, not inside the shared folder)")],
+    config: ConfigOpt = None) -> None:
     """Old machine: write the hand-over file and mark this master as handed over."""
     from .ops.handover import export_handover
 
@@ -544,7 +555,7 @@ def handover_export(file: Path, config: ConfigOpt = None) -> None:
 
 @handover_app.command("import")
 def handover_import(
-    file: Path,
+    file: Annotated[Path, typer.Argument(help="Hand-over file written by `handover export` on the other machine")],
     replace_local: Annotated[
         bool, typer.Option("--replace-local", help="Replace a local master that is not marked "
                            "handed over (the old file is kept as a timestamped backup)")] = False,
@@ -567,7 +578,7 @@ def handover_import(
 
 @app.command()
 def status(config: ConfigOpt = None) -> None:
-    """Operator role (hand-over), last fetch/publish, inbox, conflicts, suggestions, PI coverage."""
+    """Operator role (hand-over), last fetch/publish, inbox, conflicts, suggestions, PI coverage (read-only)."""
     from .ops.layout import SharedLayout
     from .ops.status import collect_handover, collect_status, format_status
 
@@ -590,9 +601,9 @@ def release_mirror(
     from_dir: Annotated[Path | None, typer.Option(
         "--from", help="Use a local folder (e.g. the workflow artifact) instead of downloading")] = None,
     repo: Annotated[str | None, typer.Option(
-        "--repo", help="owner/name; default [shared].releases_repo")] = None,
+        "--repo", help="GitHub owner/name; default: releases_repo from the shared section of the config")] = None,
     public_key: Annotated[Path | None, typer.Option(
-        "--public-key", help="default: the key embedded in the app")] = None,
+        "--public-key", help="Public minisign key file; default: the key embedded in the app (explorer/src-tauri/pubkey/minisign.pub)")] = None,
     dry_run: Annotated[bool, typer.Option("--dry-run", help="Verify, write nothing")] = False,
     config: ConfigOpt = None,
 ) -> None:
