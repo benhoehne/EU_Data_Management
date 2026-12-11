@@ -20,6 +20,8 @@ pub struct Prefs {
     /// Interim: the organisation whose records the app shows. `None` = the most frequent
     /// `organisation_key` of the snapshot (the contract does not define it yet).
     pub organisation_key: Option<String>,
+    /// B7: look for a new app version at start and once a day (default on).
+    pub auto_update_check: bool,
 }
 
 impl Default for Prefs {
@@ -28,6 +30,7 @@ impl Default for Prefs {
             csv_separator: ";".into(),
             csv_decimal: ",".into(),
             organisation_key: None,
+            auto_update_check: true,
         }
     }
 }
@@ -99,6 +102,20 @@ mod tests {
             };
             assert!(p.csv_options().is_err(), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn automatic_update_check_is_on_by_default_and_old_files_keep_it_on() {
+        assert!(Prefs::default().auto_update_check);
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(FILE_NAME), br#"{"csv_decimal": "."}"#).unwrap();
+        assert!(Prefs::load(dir.path()).auto_update_check);
+        std::fs::write(
+            dir.path().join(FILE_NAME),
+            br#"{"auto_update_check": false}"#,
+        )
+        .unwrap();
+        assert!(!Prefs::load(dir.path()).auto_update_check);
     }
 
     #[test]

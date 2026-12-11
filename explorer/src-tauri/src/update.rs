@@ -159,3 +159,54 @@ async fn launch(
 ) -> Result<InstallStarted, String> {
     Err("updates are not supported on this OS".into())
 }
+
+#[cfg(test)]
+mod tests {
+    //! The Windows uninstaller (`nsis/hooks.nsh`) cannot parse JSON: it decides whether a queue
+    //! file still holds unsent changes from one line of the pretty-printed file. These tests pin
+    //! that line to the real serialisation, so a format change cannot silently disable the warning.
+
+    use explorer_core::changeset::{EntityType, Operation};
+    use explorer_core::pending::PendingQueue;
+
+    /// What the hook does: `StrCpy $5 $4 13 2` on every line, compared with the empty marker.
+    fn nsis_says_empty(file_text: &str) -> bool {
+        file_text
+            .lines()
+            .any(|line| line.get(2..15) == Some("\"entries\": []"))
+    }
+
+    #[test]
+    fn pending_queue_marker_matches_the_installer() {
+        let hook = include_str!("../nsis/hooks.nsh");
+        assert!(hook.contains("StrCpy $5 $4 13 2"));
+        assert!(hook.contains("'\"entries\": []'"));
+        assert!(hook.contains("pending-*.json"));
+
+        let dir = tempfile::tempdir().unwrap();
+        let mut queue = PendingQueue::open(dir.path(), "tester").unwrap();
+        let id = queue
+            .add(
+                Operation::SetValue {
+                    entity_type: EntityType::Proposal,
+                    entity_id: "9d9d4c9e-6f0e-4a55-8d0e-0e7f2f1d0a01".into(),
+                    field_id: "0b6f7a52-1b0b-4d0e-9b3b-6a7c3f9a2c10".into(),
+                    base_value_version: 0,
+                    value: serde_json::json!("x"),
+                },
+                1,
+                None,
+            )
+            .unwrap();
+        let file = PendingQueue::file_for(dir.path(), "tester");
+        assert!(file
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .starts_with("pending-"));
+        assert!(!nsis_says_empty(&std::fs::read_to_string(&file).unwrap()));
+
+        queue.remove(&[id]).unwrap();
+        assert!(nsis_says_empty(&std::fs::read_to_string(&file).unwrap()));
+    }
+}

@@ -30,6 +30,8 @@ export interface MockOptions {
   failQuery?: string;
   /** Start with the shared folder unreachable ("Send changes" keeps the queue). */
   offline?: boolean;
+  /** Version `check_update` offers (default: none, up to date). */
+  updateOffer?: string;
 }
 
 export interface Call {
@@ -175,6 +177,7 @@ export function createBackend(options: MockOptions = {}) {
       cache_dir: "/Users/synthetic/Library/Caches/eu-data-explorer",
       csv_separator: ";",
       csv_decimal: ",",
+      auto_update_check: true,
       ...options.settings,
     } as SettingsView,
     seq: options.seq ?? 8,
@@ -303,8 +306,16 @@ export function createBackend(options: MockOptions = {}) {
         return { exists: true, has_subfolder: true, has_manifest: true };
       case "pick_folder":
         return "/Users/synthetic/Library/CloudStorage/OneDrive-Example/Other";
+      case "save_auto_update_check":
+        state.settings = { ...state.settings, auto_update_check: args.enabled };
+        return state.settings;
       case "check_update":
-        return { offer: null, github_unreachable: null };
+        return {
+          offer: options.updateOffer
+            ? { version: options.updateOffer, notes: "", pub_date: "2026-03-01T00:00:00Z", file: "x", sha256: "", size: 1, source: "github" }
+            : null,
+          github_unreachable: null,
+        };
       case "load_snapshot":
         // the first load gets the initial snapshot; later loads pick up a newer one (peekSeq)
         if (state.loads++ > 0) {

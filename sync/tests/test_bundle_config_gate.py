@@ -17,7 +17,7 @@ def config():
 
 
 def test_committed_config_passes():
-    assert gate.problems(config()) == []
+    assert gate.problems(config(), CONFIG.parent) == []
 
 
 def test_per_machine_and_both_are_rejected():
@@ -69,3 +69,30 @@ def test_sync_command_with_blocking_dialog_is_rejected():
            "    app.dialog().file().blocking_pick_folder();\n}\n")
     [issue] = gate.blocking_in_sync_commands(bad)
     assert "pick_folder" in issue
+
+
+def test_b7_languages_template_and_hooks_are_enforced(tmp_path):
+    cfg = config()
+    cfg["bundle"]["windows"]["nsis"]["languages"] = ["English", "German"]
+    assert any("French" in p for p in gate.problems(cfg, CONFIG.parent))
+    cfg = config()
+    del cfg["bundle"]["windows"]["nsis"]["template"]
+    assert any("template" in p for p in gate.problems(cfg, CONFIG.parent))
+    cfg = config()
+    del cfg["bundle"]["windows"]["nsis"]["installerHooks"]
+    assert any("installerHooks" in p for p in gate.problems(cfg, CONFIG.parent))
+    # a hook that touches HKLM (comments are ignored) or loses the silent default is refused
+    (tmp_path / "nsis").mkdir()
+    template = CONFIG.parent / "nsis" / "installer.nsi"
+    (tmp_path / "nsis" / "installer.nsi").write_text(template.read_text(encoding="utf-8"), encoding="utf-8")
+    hooks = (CONFIG.parent / "nsis" / "hooks.nsh").read_text(encoding="utf-8-sig")
+    (tmp_path / "nsis" / "hooks.nsh").write_text(hooks + "\n; HKLM in a comment is fine\n", encoding="utf-8")
+    assert gate.problems(cfg_with_hooks(), tmp_path) == []
+    (tmp_path / "nsis" / "hooks.nsh").write_text(hooks + "\nWriteRegStr HKLM a b c\n", encoding="utf-8")
+    assert any("HKLM" in p for p in gate.problems(cfg_with_hooks(), tmp_path))
+    (tmp_path / "nsis" / "hooks.nsh").write_text(hooks.replace("/SD IDYES", ""), encoding="utf-8")
+    assert any("/SD IDYES" in p for p in gate.problems(cfg_with_hooks(), tmp_path))
+
+
+def cfg_with_hooks():
+    return config()

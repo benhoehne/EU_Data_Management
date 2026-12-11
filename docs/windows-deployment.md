@@ -86,6 +86,52 @@ clears the translocation), and later updates need no Finder work and no "Open An
 archive is downloaded by the app, so it has no quarantine flag). Folders that need admin rights
 (`/Applications` of a standard user) are not handled: the update shows the message only.
 
+### Install, uninstall and update behaviour (B7)
+
+| | Windows 11 (NSIS `-setup.exe`, `currentUser`) | macOS (`.dmg` / `.app`) |
+|---|---|---|
+| Admin rights | never: the setup runs `asInvoker`, no UAC prompt; only the user's profile and `HKCU` are touched; no service, no scheduled task, no autostart entry | none when the app lives in `~/Applications` |
+| Program | `%LOCALAPPDATA%\Programs\EU Data Explorer` (a fresh install; an installation made by 0.0.1-0.0.3 lives in `%LOCALAPPDATA%\EU Data Explorer` and stays there on update, see below). Start-menu shortcut for the current user, desktop shortcut optional. The app never writes into this folder (CI compares a hash of the folder before and after a run) | `EU Data Explorer.app`, any folder the user can write to |
+| Settings | `%APPDATA%\de.eudatamanagement.explorer` (`settings.json`, `preferences.json`) | `~/Library/Application Support/de.eudatamanagement.explorer` |
+| Cache, pending queue, logs | `%LOCALAPPDATA%\de.eudatamanagement.explorer` (snapshot copies, downloaded updates, WebView2 data, `pending\pending-<user>.json`) | the same folder (`~/Library/Application Support/de.eudatamanagement.explorer`; Settings > Advanced shows the paths) |
+| Uninstall | Settings > Apps > *EU Data Explorer* (HKCU entry) or `uninstall.exe`; silent: `uninstall.exe /S` | drag the app to the Bin |
+| Installer languages | English, German, French, Spanish (the system language, English as fallback) | - |
+| WebView2 | embedded bootstrapper, installed silently per user if missing | system WebKit |
+| Silent rollout | `setup.exe /S` (still per user, no admin) | - |
+
+**Uninstall on Windows** (`explorer/src-tauri/nsis/hooks.nsh`; not run for an update):
+
+1. Program, shortcuts and the HKCU uninstall entry are removed, then the **cache** (everything below
+   `%LOCALAPPDATA%\de.eudatamanagement.explorer` except `pending\`).
+2. **Unsent changes:** if a `pending-<user>.json` holds at least one entry the uninstaller warns and
+   asks: *Yes* keeps the queue (the changes can be sent after installing the app again), *No* deletes
+   it, *Cancel* stops the uninstall so the user can open the app and send first. A queue file
+   without entries does not count. A silent uninstall (`/S`) always keeps the queue; nothing is
+   deleted without a human answer.
+3. **Settings:** removed only if the checkbox *Delete the application data* on the uninstall page is
+   ticked (silent: `/DELETEAPPDATA`); otherwise they stay for a later reinstall.
+
+The decision uses one line of the pretty-printed queue file; the test
+`pending_queue_marker_matches_the_installer` (`src-tauri/src/update.rs`) pins it to the real
+format. If the file cannot be read, it counts as pending.
+
+**Install location and the template.** The stock Tauri 2.11 template installs to
+`%LOCALAPPDATA%\<product>` and gives hooks no way to change the default before the directory page.
+`nsis/installer.nsi` is therefore a verbatim copy of the stock template with one changed line (the
+default folder gets `Programs\`). An existing installation keeps its folder (the template reads the
+install location from `HKCU\Software\<manufacturer>\<product>`), so updating from 0.0.1-0.0.3 does
+not move the app. When Tauri's template changes in a way we need, re-copy it and redo the one line;
+`scripts/check_bundle_config.py` fails if the line is missing and `check_installer.ps1` fails if the
+folder is wrong. Dropping the `template` key returns to the stock folder.
+
+**Updates (both OS).** The app looks for a new version at start and again every 24 hours while it
+runs, in the background (it never blocks the window and never shows an error). A new version shows a
+non-modal notice *Update available - Install... / Later* above the table and in the status line;
+*Install...* opens Settings, where the existing flow downloads, verifies (signature, SHA-256, size)
+and installs it. Settings > Update > *Check for updates automatically* (default on) switches the
+automatic check off; *Check for update* there always works. Windows: `/S /UPDATE /R` keeps settings,
+cache and the pending queue; macOS: see the table above.
+
 ## 3. Install click-paths (to be completed from the pilot)
 
 | OS | Steps | Notes |
@@ -137,7 +183,9 @@ It is a documented limitation of the unsigned distribution, not a gateway criter
 | Property | Where |
 |---|---|
 | Per-user NSIS, no MSI, embedded WebView2 bootstrapper | `explorer/scripts/check_bundle_config.py` (CI gate + `sync/tests/test_bundle_config_gate.py`) |
-| Setup requests `asInvoker`; install/start/uninstall touch only the user profile and `HKCU` | CI job *installers* (`check_installer.ps1`) |
+| Setup requests `asInvoker`; install/update/uninstall touch only the user profile and `HKCU`; Program Files, HKLM, services and scheduled tasks unchanged; program folder untouched by the running app; unsent changes survive a silent uninstall and an update | CI job *installers* (`check_installer.ps1`, Windows runner). The same as a real standard user (`check_installer_standard_user.ps1`) is a non-gating step until it has been seen green |
+| No key material, no `references/hig` in the built frontend, the macOS `.app` and the installed Windows folder | CI job *installers* (`check_bundle_contents.py`, tested with throwaway keys in `sync/tests/test_bundle_contents_gate.py`) |
+| Installer languages EN/DE/FR/ES, Programs folder, uninstall hooks present and free of HKLM/service/task code | `check_bundle_config.py` |
 | Wrong signature on manifest / release list → refused; old cache kept | `explorer-core` unit tests |
 | Checksum / size mismatch → refused, partial file deleted, old cache kept | `explorer-core` unit tests |
 | Replayed older (validly signed) manifest → refused | `explorer-core` unit tests |
