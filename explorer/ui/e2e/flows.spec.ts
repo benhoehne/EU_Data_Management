@@ -158,7 +158,8 @@ test("the logo is the colour version in light mode and the negative version in d
     const page = await context.newPage();
     await ready(page);
     const logo = page.locator(".brand-logo img");
-    expect(await logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    // wait for the image itself, not just the element: decoding can finish after the app is ready
+    await expect.poll(() => logo.evaluate((img: HTMLImageElement) => (img.complete ? img.naturalWidth : 0))).toBeGreaterThan(0);
     expect(await logo.evaluate((img: HTMLImageElement) => img.currentSrc)).toContain(
       scheme === "dark" ? "logo-negative-120w" : "logo-color-120w",
     );
