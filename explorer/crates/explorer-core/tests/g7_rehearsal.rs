@@ -26,13 +26,11 @@ use explorer_core::editing_view::answer_query;
 use explorer_core::matches::{
     list_merges, list_open_candidates, open_candidate_count, resolve_record,
 };
-use explorer_core::pending::{ConflictOrigin, PendingQueue};
+use explorer_core::pending::PendingQueue;
 use explorer_core::query::detail::record_detail as project_detail;
 use explorer_core::query::view::QueryRequest;
 use explorer_core::query::{Cell, Context, Entity};
-use explorer_core::reconcile::{
-    conflict_views, reconcile, resolve_conflict, ConflictAction, Resolution,
-};
+use explorer_core::reconcile::{conflict_views, held_status, reconcile};
 use explorer_core::signing::parse_public_key;
 use explorer_core::snapshot::{Loader, Source};
 use rusqlite::Connection;
@@ -323,7 +321,7 @@ fn g7_loop_rehearsal() {
         assert!(file.starts_with("EU-Data-Explorer/inbox"), "{file:?}");
     }
 
-    // ---------------------------------------------------------------- 3. cycle: A applied, B conflict
+    // ---------------------------------------------------------------- 3. cycle: A applied, B held (D19)
     let report = rh.cycle("cycle");
     assert_eq!(report["published"], 2);
     let v2 = rh.load(&alice);
@@ -332,7 +330,7 @@ fn g7_loop_rehearsal() {
         applied_statuses(&v2.conn),
         vec![
             ("alice".into(), "applied".into()),
-            ("bob".into(), "conflict".into())
+            ("bob".into(), "partial".into())
         ]
     );
     let r = reconcile(&v2.conn, &mut alice.queue).unwrap();
@@ -347,35 +345,22 @@ fn g7_loop_rehearsal() {
         Some(("A: first remark".into(), 1))
     );
 
+    // B's edit clashes with A's value: held for the operator, not a conflict B must resolve
     let r = reconcile(&v2.conn, &mut bob.queue).unwrap();
-    assert_eq!((r.cleared, r.conflicts), (0, 1));
-    let views = conflict_views(&v2.conn, &bob.queue).unwrap();
-    assert_eq!(views.len(), 1);
-    let c = &views[0];
-    assert_eq!(c.origin, ConflictOrigin::Ingest);
-    assert!(c.reason.contains("base_value_version"), "{}", c.reason);
-    // base = what B saw (nothing was entered yet), yours, current = A's value
-    assert_eq!(c.base, None);
-    assert_eq!(c.yours.as_deref(), Some("B: second remark"));
-    let current = c.current.as_ref().unwrap();
-    assert_eq!(current.value.as_deref(), Some("A: first remark"));
-    assert_eq!(
-        (current.version, current.updated_by.as_deref()),
-        (1, Some("alice"))
+    assert_eq!((r.cleared, r.conflicts, r.held), (0, 0, 1));
+    assert!(conflict_views(&v2.conn, &bob.queue).unwrap().is_empty());
+    assert_eq!(bob.queue.len(), 1);
+    let held_id: String = q(
+        &v2.conn,
+        "SELECT changeset_id FROM held_operations WHERE author = 'bob' AND status = 'open'",
+        &[],
     );
-    let entry = c.entry_id.clone();
     assert_eq!(
-        resolve_conflict(
-            &v2.conn,
-            &mut bob.queue,
-            &entry,
-            ConflictAction::ReapplyOnCurrent,
-            v2.seq
-        )
-        .unwrap(),
-        Resolution::Requeued
+        held_status(&v2.conn, &held_id, 0).unwrap().unwrap().status,
+        "open"
     );
-    rh.flush(&mut bob);
+    // the operator decides (`portal-sync conflicts resolve <id> --keep held`); next cycle publishes
+    rh.helper("resolve_held").expect("helper available");
     rh.cycle("cycle");
     let v3 = rh.load(&bob);
     assert_eq!(v3.seq, 3);

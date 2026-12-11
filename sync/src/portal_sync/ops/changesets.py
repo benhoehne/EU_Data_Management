@@ -35,7 +35,7 @@ MERGE_CHAIN_LIMIT = 50
 
 @dataclass
 class OpResult:
-    status: str  # applied | noop | conflict
+    status: str  # applied | noop | conflict | held (contract v1.5)
     reason: str | None = None
 
 
@@ -47,7 +47,8 @@ class FileOutcome:
     # archive: recorded in the database, move to local archive; leave: try again next run;
     # reject: unusable, move to inbox-rejected/ (reason attached).
     disposition: str
-    status: str  # applied | partial | conflict | rejected | duplicate | pending | error
+    # applied | partial | conflict | rejected | duplicate | pending | error
+    status: str
     reason: str | None = None
 
 
@@ -204,9 +205,22 @@ def _op_set_value(session, cs, idx, op, aliases) -> OpResult:
     if (row is None and new is None) or (row is not None and row[0] == new):
         return OpResult("noop", "value already set")
     if op["base_value_version"] != current_version:
+        # contract v1.5: a value-vs-value clash is held for the operator, not the author's problem
+        session.execute(
+            text(
+                "INSERT INTO held_operations (changeset_id, op_index, author, entity_type, "
+                "entity_id, field_id, held_value, base_value_version, current_value, "
+                "current_version, created_at, status) VALUES "
+                "(:cs,:i,:a,:e,:t,:f,:hv,:b,:cv,:v,:at,'open')"
+            ),
+            {"cs": cs["changeset_id"], "i": idx, "a": cs["author"], "e": op["entity_type"],
+             "t": target, "f": definition["id"], "hv": new, "b": op["base_value_version"],
+             "cv": row[0] if row else None, "v": current_version, "at": now_iso()},
+        )
         return OpResult(
-            "conflict",
-            f"base_value_version {op['base_value_version']} != current {current_version}",
+            "held",
+            f"held for the operator: base_value_version {op['base_value_version']} != "
+            f"current {current_version} and the value differs",
         )
     params = {"e": op["entity_type"], "i": target, "f": definition["id"], "v": new,
               "by": cs["author"], "at": cs["created_at"]}
@@ -378,10 +392,19 @@ def apply_changeset(session: Session, cs: dict, hooks: MatchingHooks) -> tuple[s
         if res.reason:
             entry["reason"] = res.reason
         results.append(entry)
+    return changeset_status(results), results
+
+
+def changeset_status(results: list[dict]) -> str:
+    """Changeset-level status.  ``applied_changesets.status`` has a CHECK constraint (applied |
+    partial | conflict | rejected) that installed readers rely on, so contract v1.5 adds no new
+    value: a changeset with a held operation is ``partial`` (``conflict`` only if every operation
+    conflicted).  The per-operation ``held`` result in ``results_json`` is what tells them apart."""
     conflicts = sum(1 for r in results if r["status"] == "conflict")
-    if conflicts == 0:
-        return "applied", results
-    return ("conflict" if conflicts == len(results) else "partial"), results
+    held = sum(1 for r in results if r["status"] == "held")
+    if conflicts == 0 and held == 0:
+        return "applied"
+    return "conflict" if conflicts == len(results) else "partial"
 
 
 # ---------------------------------------------------------------- ingest -----------------------
@@ -495,7 +518,13 @@ def ingest_inbox(
             reason = None
             if status != "applied":
                 n = sum(1 for r in results if r["status"] == "conflict")
-                reason = f"{n} of {len(results)} operations conflicted"
+                h = sum(1 for r in results if r["status"] == "held")
+                parts = []
+                if n:
+                    parts.append(f"{n} of {len(results)} operations conflicted")
+                if h:
+                    parts.append(f"{h} held for the operator")
+                reason = "; ".join(parts)
             _record(session, cs_id, status, reason, cs["author"], results,
                     cs["app_version"], cs["base_snapshot_seq"])
             session.commit()

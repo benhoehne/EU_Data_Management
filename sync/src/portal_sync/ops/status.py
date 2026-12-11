@@ -94,6 +94,7 @@ def collect_status(session: Session, layout: SharedLayout | None) -> dict:
         "pending_publish": pending_publish,
         "inbox": inbox,
         "changeset_problems": conflicts,
+        "held_open": q(text("SELECT COUNT(*) FROM held_operations WHERE status='open'")).scalar(),
         "open_suggestions": suggestions,
         "pi_coverage": (with_pi_n, proposals),
         "app_versions": versions,
@@ -127,6 +128,9 @@ def format_status(data: dict) -> str:
         if inbox else "unavailable (shared folder not reachable / not configured)"))
     cp = data["changeset_problems"]
     lines.append("changeset problems: " + (", ".join(f"{k}={v}" for k, v in cp.items()) or "none"))
+    if data.get("held_open"):
+        lines.append(f"held for the operator: {data['held_open']} open "
+                     "(run `portal-sync conflicts list`)")
     lines.append("open match suggestions:")
     if data["open_suggestions"]:
         for s in data["open_suggestions"]:

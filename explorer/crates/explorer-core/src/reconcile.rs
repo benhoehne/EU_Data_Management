@@ -5,6 +5,11 @@
 //! * clears every entry whose operation the ingest applied (or found already in place),
 //! * turns entries that the ingest marked `conflict` (or whose whole changeset was `rejected`)
 //!   into conflict entries,
+//! * keeps entries whose operation the ingest **held** for the operator (contract v1.5, result
+//!   status `held`: a value-vs-value clash) as sent and counts them in `Reconciled::held`; they are
+//!   not conflicts and not the author's to resolve. They are cleared once the snapshot's
+//!   `held_operations` table says the operator resolved them (the outcome is in that table; see
+//!   `held_status`). An app that predates this rule treats `held` like `applied`,
 //! * checks entries that were not sent yet against the new snapshot and marks those that cannot
 //!   apply any more (value changed by someone else, candidate decided elsewhere, merge already
 //!   undone) as `Stale` conflicts instead of sending them into a certain conflict.
@@ -40,6 +45,8 @@ pub struct Reconciled {
     pub stale: usize,
     /// Sent entries whose changeset the operator has not ingested yet.
     pub waiting: usize,
+    /// Sent entries the operator holds for a decision ("waiting for the operator", contract v1.5).
+    pub held: usize,
 }
 
 #[derive(Deserialize)]
@@ -78,8 +85,49 @@ fn applied_row(conn: &Connection, changeset_id: &str) -> Result<Option<AppliedRo
     }))
 }
 
+/// What the snapshot's `held_operations` row (contract v1.5) says about one held operation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct HeldStatus {
+    /// `open` (waiting for the operator) or `resolved`.
+    pub status: String,
+    /// `keep_held` (the author's value was applied), `keep_current` or `value` once resolved.
+    pub decision: Option<String>,
+    /// The value in the cell after the decision (stored text).
+    pub resolved_value: Option<String>,
+    pub decided_by: Option<String>,
+}
+
+/// The hold of operation `op_index` of `changeset_id`; `None` if the table is missing (older
+/// snapshot) or has no such row.
+pub fn held_status(
+    conn: &Connection,
+    changeset_id: &str,
+    op_index: usize,
+) -> Result<Option<HeldStatus>> {
+    if !table_exists(conn, "held_operations")? {
+        return Ok(None);
+    }
+    Ok(conn
+        .query_row(
+            "SELECT status, decision, resolved_value, decided_by FROM held_operations \
+             WHERE changeset_id = ?1 AND op_index = ?2",
+            rusqlite::params![changeset_id, op_index as i64],
+            |r| {
+                Ok(HeldStatus {
+                    status: r.get(0)?,
+                    decision: r.get(1)?,
+                    resolved_value: r.get(2)?,
+                    decided_by: r.get(3)?,
+                })
+            },
+        )
+        .optional()?)
+}
+
 enum Verdict {
     Cleared,
+    /// Held for the operator (contract v1.5): not a conflict, not cleared until resolved.
+    Held,
     Conflict(String, ConflictOrigin),
 }
 
@@ -97,7 +145,8 @@ fn verdict_from_row(row: &AppliedRow, op_index: usize) -> Verdict {
                 r.reason.clone().unwrap_or_else(|| "conflict".into()),
                 ConflictOrigin::Ingest,
             ),
-            Some(_) => Verdict::Cleared, // applied / noop
+            Some(r) if r.status == "held" => Verdict::Held,
+            Some(_) => Verdict::Cleared, // applied / noop (and any status a later minor adds)
             None => Verdict::Conflict(
                 "the operator recorded no result for this operation".into(),
                 ConflictOrigin::Ingest,
@@ -178,6 +227,14 @@ fn reconcile_inner(conn: &Connection, queue: &mut PendingQueue) -> Result<Reconc
                         remove.push(entry.id.clone());
                         report.cleared += 1;
                     }
+                    Verdict::Held => match held_status(conn, &changeset_id, op_index)? {
+                        Some(h) if h.status == "resolved" => {
+                            remove.push(entry.id.clone());
+                            report.cleared += 1;
+                        }
+                        // open, or a snapshot without the table: keep waiting for the operator
+                        _ => report.held += 1,
+                    },
                     Verdict::Conflict(reason, origin) => {
                         entry.state = conflict_state(reason, origin, Some(&changeset_id));
                         report.conflicts += 1;

@@ -215,6 +215,32 @@ class AppliedChangeset(Base):
     base_snapshot_seq: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
+class HeldOperation(Base):
+    """A ``set_value`` held for the operator (contract v1.5, migration 0011): value-vs-value clash."""
+
+    __tablename__ = "held_operations"
+    __table_args__ = (UniqueConstraint("changeset_id", "op_index", name="uq_held_operations_op"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    changeset_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    op_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    author: Mapped[str] = mapped_column(String(100), nullable=False)
+    entity_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    entity_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    field_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    held_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    base_value_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    current_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    current_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="open",
+                                        server_default="open", index=True)
+    decision: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    resolved_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    decided_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    decided_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+
+
 class PublishLog(Base):
     """Operator-side record of every publication (never part of the published snapshot)."""
 

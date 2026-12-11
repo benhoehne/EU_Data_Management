@@ -221,6 +221,20 @@ def recover(env: Env) -> dict:
     return {"counts": result.counts, "notes": result.notes, "master": str(result.target)}
 
 
+def resolve_held(env: Env) -> dict:
+    """Operator decision on every open hold: `portal-sync conflicts resolve <id> --keep held`."""
+    from portal_sync.ops.held import list_held, resolve_held as resolve_one
+
+    engine = database.make_engine(env.master)
+    try:
+        with database.make_session_factory(engine)() as session:
+            lines = [resolve_one(session, h.id, keep="held") for h in list_held(session)]
+            session.commit()
+    finally:
+        engine.dispose()
+    return {"resolved": lines}
+
+
 def main(argv: list[str]) -> int:
     cmd, env = argv[1], Env(Path(argv[2]))
     if cmd == "init":
@@ -233,6 +247,8 @@ def main(argv: list[str]) -> int:
         out = dump(env)
     elif cmd == "recover":
         out = recover(env)
+    elif cmd == "resolve_held":
+        out = resolve_held(env)
     else:
         raise SystemExit(f"unknown command {cmd}")
     print(json.dumps(out))

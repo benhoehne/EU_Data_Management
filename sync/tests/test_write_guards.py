@@ -26,11 +26,13 @@ WRITE_COMMANDS = {
     "matches-generate": ["matches", "generate"],
     "export-excel": ["export", "excel", "OUT.xlsx"],
     "handover-export": ["handover", "export", "OUT.sqlite3"],
+    "conflicts-resolve": ["conflicts", "resolve", "1", "--keep", "current"],
 }
 READ_COMMANDS = {
     "matches-list": ["matches", "list"],
     "matches-show": ["matches", "show", "cand-1"],
     "matches-merges": ["matches", "merges"],
+    "conflicts-list": ["conflicts", "list"],
     "ui": ["ui", "--no-open"],
 }
 
@@ -39,6 +41,8 @@ READ_COMMANDS = {
 def local_runtime(env, monkeypatch):
     """Keep the cycle lock and every runtime/ path inside tmp."""
     monkeypatch.setattr(cli, "resolve_local_path", lambda p: env.tmp / str(p).replace("/", "_"))
+    monkeypatch.setattr("portal_sync.ops.fields_apply.resolve_local_path",
+                        lambda p: env.tmp / str(p).replace("/", "_"))
     monkeypatch.setattr("portal_sync.ops.handover.resolve_local_path",
                         lambda p: env.tmp / str(p).replace("/", "_"))
 

@@ -81,20 +81,25 @@ def test_duplicate_and_conflict_copy_are_noops(env):
     assert value(env, "p1", pi(env))[1] == 3
 
 
-def test_stale_base_conflicts_but_same_value_is_not_a_conflict(env):
+def test_stale_base_with_another_value_is_held_but_same_value_is_a_noop(env):
     env.write_changeset(103, [set_op(env, "p1", pi(env), 1, "Other")], author="dave")
     env.write_changeset(104, [set_op(env, "p1", pi(env), 1, "Mustermann, Erika")], author="erin",
                         created="2026-04-01T10:05:00Z")
     run_ingest(env)
     assert value(env, "p1", pi(env))[:2] == ("Mustermann, Erika", 2)  # untouched
     status, results = status_of(env, 103)
-    assert status == "conflict" and "base_value_version 1 != current 2" in results[0]["reason"]
+    assert status == "partial" and results[0]["status"] == "held"
+    assert "base_value_version 1 != current 2" in results[0]["reason"]
+    held = env.db().execute(
+        "SELECT author, held_value, base_value_version, current_value, current_version, status "
+        "FROM held_operations").fetchall()
+    assert held == [("dave", "Other", 1, "Mustermann, Erika", 2, "open")]
     assert status_of(env, 104)[0] == "applied"
     assert status_of(env, 104)[1][0]["status"] == "noop"
 
 
 def test_partial_status_when_only_some_operations_conflict(env):
-    env.write_changeset(105, [set_op(env, "p1", pi(env), 1, "Stale"),
+    env.write_changeset(105, [set_op(env, "p1", env.uid("f:priority"), 1, "urgent"),
                               set_op(env, "p4", env.uid("f:notes"), 0, "fresh note")])
     run_ingest(env)
     assert status_of(env, 105)[0] == "partial"

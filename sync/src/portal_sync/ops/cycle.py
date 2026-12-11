@@ -199,6 +199,11 @@ def _run(report, cfg, layout, pair, factory, work_db, workdir, wanted, fetch, dr
             report.add(1, "warning" if bad else "ok", ingest.summary())
             for f in bad:
                 report.detail(1, f"{f.status}: {f.path.name}: {f.reason}")
+            from .held import open_count
+
+            n_held = open_count(session)
+            if n_held:
+                report.detail(1, f"held: {n_held} open (run `portal-sync conflicts list`)")
         else:
             skip(1, "not requested")
         # ---- 2 fetch
