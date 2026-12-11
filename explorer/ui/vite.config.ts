@@ -6,11 +6,13 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [svelte(), svelteTesting()],
   clearScreen: false,
-  server: { port: 1420, strictPort: true },
-  build: { target: "es2022", outDir: "dist", emptyOutDir: true },
+  // the logo files live in explorer/design/brand (brief 10.2) and are imported from there
+  server: { port: 1420, strictPort: true, fs: { allow: [".", "../design/brand"] } },
+  build: { target: "es2022", outDir: "dist", emptyOutDir: true, assetsInlineLimit: 0 },
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.ts"],
+    exclude: ["e2e/**", "node_modules/**"],
   },
 });

@@ -158,6 +158,8 @@ pub async fn load_snapshot(app: tauri::AppHandle) -> CmdResult<LoadedSnapshot> {
             published_at: loaded.published_at.clone(),
             organisation_key,
         });
+        // the main window refreshes when the Settings window loaded the snapshot
+        let _ = app.emit("snapshot-loaded", loaded.seq);
         Ok(loaded)
     })
     .await

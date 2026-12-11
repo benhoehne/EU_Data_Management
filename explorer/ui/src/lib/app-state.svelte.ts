@@ -1,17 +1,37 @@
+import { listen } from "@tauri-apps/api/event";
 import { api, errorText } from "./api";
-import type { LoadedSnapshot, SettingsView, StatusMessage } from "./types";
+import { browse } from "./browse.svelte";
+import type {
+  Counts,
+  Entity,
+  LoadedSnapshot,
+  SettingsView,
+  StatusMessage,
+  UpdateOffer,
+} from "./types";
 
-export type View = "proposals" | "projects" | "matches" | "conflicts" | "setup";
+export type View = "proposals" | "projects" | "matches" | "conflicts";
+
+export const POLL_MS = 2 * 60 * 1000; // plan B2: re-check the manifest every 2 minutes and on focus
 
 /** Shared UI state (Svelte 5 runes). One instance per window. */
 class AppState {
-  view = $state<View>("setup");
+  view = $state<View>("proposals");
   settings = $state<SettingsView | null>(null);
   snapshot = $state<LoadedSnapshot | null>(null);
   snapshotStatus = $state<StatusMessage | null>(null);
-  search = $state("");
-  /** The update check runs once per start, not every time the Setup view opens. */
+  counts = $state<Counts | null>(null);
+  /** Newest `seq` seen in the shared folder's manifest (polling); > snapshot.seq offers "Reload". */
+  latestSeq = $state<number | null>(null);
+  updateOffer = $state<UpdateOffer | null>(null);
+  loadingSnapshot = $state(false);
+  /** The update check runs once per start. */
   startupChecked = false;
+  private pollTimer: ReturnType<typeof setInterval> | undefined;
+
+  newSnapshotAvailable = $derived(
+    this.latestSeq !== null && this.snapshot !== null && this.latestSeq > this.snapshot.seq,
+  );
 
   async init() {
     try {
@@ -21,21 +41,101 @@ class AppState {
     }
   }
 
-  async loadSnapshot() {
-    this.snapshot = null;
+  /** Main window start: settings, then snapshot and first view. */
+  async start() {
+    await this.init();
+    if (this.settings?.shared_root) await this.reload();
+    void this.checkUpdateQuietly();
+  }
+
+  /** Load the newest snapshot, then counts and the current view. */
+  async reload() {
+    this.loadingSnapshot = true;
     try {
       const snap = await api.loadSnapshot();
       this.snapshot = snap;
+      this.latestSeq = snap.seq;
       this.snapshotStatus =
         snap.source.kind === "cached"
-          ? {
-              kind: "warning",
-              text: `showing the last good local copy - ${snap.source.reason}`,
-            }
+          ? { kind: "warning", text: `showing the last good local copy - ${snap.source.reason}` }
+          : { kind: "ok", text: "signature and checksum verified; local copy opened read-only." };
+      this.counts = await api.collectionCounts();
+      if (this.view === "proposals" || this.view === "projects") await browse.open(this.view);
+    } catch (e) {
+      this.snapshotStatus = { kind: "error", text: errorText(e) };
+    } finally {
+      this.loadingSnapshot = false;
+    }
+  }
+
+  /** Settings window: load the snapshot (the main window picks the change up from the backend event). */
+  async loadSnapshotOnly() {
+    this.snapshot = null;
+    try {
+      this.snapshot = await api.loadSnapshot();
+      this.snapshotStatus =
+        this.snapshot.source.kind === "cached"
+          ? { kind: "warning", text: `showing the last good local copy - ${this.snapshot.source.reason}` }
           : { kind: "ok", text: "signature and checksum verified; local copy opened read-only." };
     } catch (e) {
       this.snapshotStatus = { kind: "error", text: errorText(e) };
     }
+  }
+
+  async show(view: View) {
+    this.view = view;
+    if (view === "proposals" || view === "projects") {
+      if (browse.meta === null || browse.entity !== view) await browse.open(view);
+    }
+  }
+
+  async openRecord(entity: Entity, id: string, acronym: string | null) {
+    this.view = entity;
+    await browse.openLinked(entity, id, acronym);
+  }
+
+  async checkManifest() {
+    if (!this.settings?.shared_root || !this.snapshot) return;
+    try {
+      this.latestSeq = (await api.peekSnapshot()).seq;
+    } catch {
+      /* offline or still syncing: keep what we know, the status line shows the loaded snapshot */
+    }
+  }
+
+  async checkUpdateQuietly() {
+    if (this.startupChecked) return;
+    this.startupChecked = true;
+    try {
+      this.updateOffer = (await api.checkUpdate()).offer;
+    } catch {
+      /* the Settings window shows update errors */
+    }
+  }
+
+  /** Poll on window focus and every two minutes; returns a stop function. */
+  startPolling(): () => void {
+    const check = () => void this.checkManifest();
+    window.addEventListener("focus", check);
+    this.pollTimer = setInterval(check, POLL_MS);
+    return () => {
+      window.removeEventListener("focus", check);
+      clearInterval(this.pollTimer);
+    };
+  }
+
+  /** Backend events: settings saved (maybe a new folder) and snapshot loaded from the Settings window. */
+  async listenBackend(): Promise<() => void> {
+    const offs = await Promise.all([
+      listen("settings-changed", async () => {
+        await this.init();
+        if (this.settings?.shared_root) await this.reload();
+      }),
+      listen("snapshot-loaded", async () => {
+        if (!this.loadingSnapshot) await this.reload();
+      }),
+    ]);
+    return () => offs.forEach((off) => typeof off === "function" && off());
   }
 }
 

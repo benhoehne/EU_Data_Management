@@ -1,34 +1,48 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+  import AboutWindow from "./components/AboutWindow.svelte";
   import CollectionView from "./components/CollectionView.svelte";
+  import ExportSheet from "./components/ExportSheet.svelte";
   import Inspector from "./components/Inspector.svelte";
-  import SetupView from "./components/SetupView.svelte";
+  import SettingsWindow from "./components/SettingsWindow.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import StatusLine from "./components/StatusLine.svelte";
   import Toolbar from "./components/Toolbar.svelte";
   import { app } from "./lib/app-state.svelte";
+  import { installCommands } from "./lib/commands";
+  import { ui } from "./lib/ui.svelte";
 
-  const TITLES = {
-    proposals: "Proposals",
-    projects: "Projects",
-    matches: "Match suggestions",
-    conflicts: "Conflicts",
-  } as const;
+  // One bundle, three windows: the Tauri backend opens Settings and About with `?window=...`.
+  const kind = new URLSearchParams(location.search).get("window") ?? "main";
 
-  void app.init();
+  onMount(() => {
+    if (kind !== "main") return;
+    void app.start();
+    const stopCommands = installCommands();
+    const stopPolling = app.startPolling();
+    let stopBackend: (() => void) | undefined;
+    app.listenBackend().then((off) => (stopBackend = off));
+    return () => {
+      stopCommands();
+      stopPolling();
+      stopBackend?.();
+    };
+  });
 </script>
 
-<div class="frame">
-  <Sidebar />
-  <div class="content">
-    <Toolbar />
-    <main>
-      {#if app.view === "setup"}
-        <SetupView />
-      {:else}
-        <CollectionView title={TITLES[app.view]} />
-      {/if}
-    </main>
-    <StatusLine />
+{#if kind === "settings"}
+  <SettingsWindow />
+{:else if kind === "about"}
+  <AboutWindow />
+{:else}
+  <div class="frame" class:inspector-open={ui.inspectorOpen}>
+    <Sidebar />
+    <div class="content">
+      <Toolbar />
+      <main><CollectionView /></main>
+      <StatusLine />
+    </div>
+    <Inspector />
   </div>
-  <Inspector />
-</div>
+  <ExportSheet />
+{/if}
