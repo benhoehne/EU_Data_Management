@@ -2,7 +2,7 @@
 
 Python query layer (`sync/src/portal_sync/services/explore.py`) and Rust query/export layer
 (`explorer/crates/explorer-core`) changed together; the shared golden file
-`contracts/fixtures/query_cases.json` now has 126 query cases (+30) and 11 export cases (+1).
+`contracts/fixtures/query_cases.json` now has 132 query cases (+36) and 11 export cases (+1).
 All pre-existing golden values are unchanged (the diff of the file is additions only).
 
 ## What was done
@@ -54,7 +54,7 @@ values on the five visible proposals (9, 10, 100.5, `12,5`, blank / dates incl. 
 `2026-02-30`), and `acronym_history` rows (incl. unicode, a merged record, another organisation, a
 project). Keys `budget`/`deadline` were avoided because `test_ops_changesets.py` defines them.
 Visible totals and facets did not change. Cases: unicode search (6), acronym history (7),
-typed number/date sort/filter (14), typed errors (10), one XLSX export case.
+typed number/date sort/filter (13), typed errors (10), one XLSX export case.
 Side effect: `sync/tests/test_ops_publish.py` expects `field_values` 21 (was 12).
 
 ## Tests (from the worktree)
