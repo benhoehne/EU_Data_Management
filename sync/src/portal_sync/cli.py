@@ -563,15 +563,50 @@ def handover_import(
 
 @app.command()
 def status(config: ConfigOpt = None) -> None:
-    """Last fetch/publish, inbox, conflicts, open match suggestions, PI coverage."""
+    """Operator role (hand-over), last fetch/publish, inbox, conflicts, suggestions, PI coverage."""
     from .ops.layout import SharedLayout
-    from .ops.status import collect_status, format_status
+    from .ops.status import collect_handover, collect_status, format_status
 
     cfg = _load_config(config)
     engine = database.make_readonly_engine(cfg.database_path())
     layout = SharedLayout(cfg.shared.root_path(), cfg.shared.subfolder) if cfg.shared else None
     with database.make_session_factory(engine)() as session:
-        typer.echo(format_status(collect_status(session, layout)))
+        data = collect_status(session, layout)
+    data["handover"] = collect_handover(cfg)
+    typer.echo(format_status(data))
+
+
+release_app = typer.Typer(help="Update channel: shared-folder fallback (D7)", no_args_is_help=True)
+app.add_typer(release_app, name="release")
+
+
+@release_app.command("mirror")
+def release_mirror(
+    version: Annotated[str, typer.Argument(help="Published GitHub release, e.g. 0.0.2")],
+    from_dir: Annotated[Path | None, typer.Option(
+        "--from", help="Use a local folder (e.g. the workflow artifact) instead of downloading")] = None,
+    repo: Annotated[str | None, typer.Option(
+        "--repo", help="owner/name; default [shared].releases_repo")] = None,
+    public_key: Annotated[Path | None, typer.Option(
+        "--public-key", help="default: the key embedded in the app")] = None,
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Verify, write nothing")] = False,
+    config: ConfigOpt = None,
+) -> None:
+    """Verify a GitHub release and copy it into the shared folder's releases/ (fallback channel)."""
+    from .ops.release_mirror import mirror_release
+
+    cfg = _load_config(config)
+    try:
+        key_text = public_key.read_text(encoding="utf-8") if public_key else None
+        result = mirror_release(cfg, version, source_dir=from_dir, repo=repo,
+                                public_key_text=key_text, dry_run=dry_run)
+    except (PortalSyncError, OSError) as exc:
+        code = exc.exit_code if isinstance(exc, PortalSyncError) else 2
+        typer.echo(f"error [{getattr(exc, 'code', 'IO')}]: {exc}", err=True)
+        raise typer.Exit(code=code) from exc
+    typer.echo(f"release mirror {result.version} ({'DRY RUN' if dry_run else 'live'})")
+    for line in result.lines:
+        typer.echo(f"  {line}")
 
 
 @sync_app.command()

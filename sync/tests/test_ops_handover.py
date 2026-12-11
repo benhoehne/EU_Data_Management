@@ -283,3 +283,30 @@ def test_round_trip_windows_mac_windows(env):
     assert cycle(a).exit_code == 0 and current(a).manifest["seq"] == 3
     assert [r[0] for r in a.db().execute("SELECT event FROM handover_log ORDER BY id")] == [
         "export", "import", "export", "import"]
+
+
+# ------------------------------------------------------------------ status / report -----------
+def test_status_shows_role_and_seq_comparison(env):
+    from portal_sync.ops.status import collect_handover, format_status
+
+    def render():
+        base = {"last_fetch": None, "last_publish": None, "pending_publish": 0, "inbox": None,
+                "changeset_problems": {}, "open_suggestions": [], "pi_coverage": (0, 0),
+                "app_versions": [], "handover": collect_handover(env.cfg)}
+        return format_status(base)
+
+    assert cycle(env).exit_code == 0
+    text = render()
+    assert "operator role: active" in text and "1 (this master)  |  1 (shared manifest)" in text
+    export(env)
+    text = render()
+    assert "HANDED OVER at" in text and "refuse" in text
+
+
+def test_report_puts_guard_details_under_phase_6(env):
+    cycle(env)
+    touch_master(env, "x")
+    text = cycle(env).render().splitlines()
+    i = next(n for n, ln in enumerate(text) if ln.startswith("  phase 6"))
+    assert text[i + 1].startswith("      guard ") and text[-1] == "exit code: 0"
+    assert next(n for n, ln in enumerate(text) if ln.startswith("  phase 7")) > i + 1
