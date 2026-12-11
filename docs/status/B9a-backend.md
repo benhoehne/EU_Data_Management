@@ -107,3 +107,9 @@ See the end of this file for the exact commands and counts.
 - "New field" sheet: a "Personal" choice next to the team picker -> `define_field({..., personal: true})`
   (exclusive with `team`); users in no team may use it.
 - Other users' personal fields: hidden by default, "show" = read-only (`editable_by_me: false`).
+
+## Final run (committed state, all green)
+`ruff check .` clean; `pytest` (from `sync/`) all passed (see count in the hand-off); `cargo fmt --check` ok;
+`cargo clippy --workspace --all-targets -- -D warnings` clean; `cargo test --workspace --no-fail-fast`
+with `REQUIRE_PYTHON_PUBLISHER=1`: exit 0, 21 result lines ok, 192 tests; `check_bundle_config.py` OK;
+`npm run check` 0 errors; `npm test` 146 passed (12 files). Playwright: see above (7 pre-existing failures).
