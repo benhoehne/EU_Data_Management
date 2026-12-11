@@ -34,7 +34,7 @@ Read-only derived columns and proposal->project carry-over of user fields, in Py
 (text; a number on proposals), one own project value (`j1` notes), 5 links in total
 (p2->j2 inherits, p4+p5->j3 two links, p3(merged)->j4, p5->j5 type mismatch), own partner rows on
 j2 and j5, call identifiers with years (ERC-2026-STG, SYN-CALL-2-2025-2026, LEGACY-CALL-2019,
-HORIZON-CL4-2024-DATA-01). `query_cases.json`: 132 -> 160 cases (+28) and 11 -> 13 exports.
+HORIZON-CL4-2024-DATA-01). `query_cases.json`: 132 -> 159 cases (+27) and 11 -> 13 exports.
 **Golden diff of the existing cases is NOT additions only** (reviewed cell by cell by script): the only
 changes are the new call identifier texts in rows, `partner_rows` 0->1 and own_role/own_*
 values for j2/j5, a changed total/ids in `partner_rows_zero` (3 -> 1) and `sort_partner_rows_desc`, a new
