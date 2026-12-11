@@ -456,7 +456,9 @@ Handover / next session: `docs/handover.md`.
 | Query backlog | ✅ 2026-12-11 (`docs/status/query-backlog.md`) | Python + Rust: umlaut-insensitive search (lower case, `ß`≠`ss`), acronym-history search (table now published, contract v1.1), number/date user fields sort and range-filter by value, CSV decimal comma by default, merged records 404 in the web UI; 132 parity cases. UI still needs range filters and a CSV-decimal setting |
 | End-to-end Python loop (QA) | ✅ 2026-12-11 (`docs/status/e2e.md`) | Python side of G7; fixed alias resolution after merges |
 | B1 Svelte shell | ✅ 2026-12-11 (`docs/status/B1.md`) | Svelte 5 + TS + Vite, Vitest; Node in CI; UI never opened in a real window yet; logo integration per brief §10.2 still to do |
-| Release automation | ⏳ 2026-12-11 | environment `release` + secret set; dry run 0.0.2 started |
+| Release automation | ✅ 2026-12-11 | environment `release` + secret; dry run 0.0.2 signed and verified independently (signature, version, sha256/size); tag `v0.0.2` follows on green CI (owner approved) |
+| Operator handover (`0008`) | ✅ 2026-12-11 (`docs/status/operator-handover.md`) | **owner decision: operator role on Mac or Windows, never in parallel** (D9); `portal-sync handover export/import`, stale-master guard (exit 35), handed-over machine refuses writes (36) |
+| Brand follow-up | ✅ 2026-12-11 (`docs/status/brand-followup.md`) | app icon = seal on sand squircle; negative logo derived per CD manual p. 6 |
 | B5–B8 (UI, packaging) | ⬜ | Mac |
 | Phase C (Microsoft Lists) | ⏸ deferred | decided last (C0), may be dropped |
 

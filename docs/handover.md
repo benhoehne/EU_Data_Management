@@ -25,11 +25,20 @@ Done on 2026-12-11 (Mac session; reports in `docs/status/`):
 | Identity backlog | deterministic survivor, PI dedupe on merge (undo-safe), absorbed records keep their own portal updates (owner decision) |
 | Query backlog | umlaut search, acronym history, typed number/date user fields, CSV decimal `,` default, merged records hidden in web UI (Python + Rust, 132 parity cases) |
 
+Later the same day: operator handover (`0008`, movable single writer, owner decision D9), brand
+follow-up (squircle icon, negative logo), flaky Windows ingest test fixed (negative file age).
+
 Fixes made by the coordinator: `.gitignore` `lib/` (Python) hid `explorer/ui/src/lib/` → negated;
 `acronym_history` was missing from the publisher whitelist → added (otherwise the new search is
 empty in the app).
 
 ## 2. Next steps
+
+0. **Operator on the Mac (owner, 2026-12-11):** the owner starts with an initial fetch on the Mac,
+   tests the Explorer with it, then moves the operator role to Windows with
+   `portal-sync handover export/import` (`docs/operator-runbook.md`). Open question to the owner:
+   does the old Windows master hold anything not from the portal (v1 annotations)? If yes, move it
+   to the Mac first instead of starting a fresh master. First live run of `fetch --auto` pending.
 
 1. **Release dry run 0.0.2**: owner approves the `sign-and-publish` job in Actions; then
    `gh run download 48779221917 -n signed-release-0.0.2` and verify `latest.json.minisig` against
