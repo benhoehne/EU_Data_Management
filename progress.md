@@ -711,7 +711,7 @@ Done today:
 - `CLAUDE.md` (rules for all agents), seven agents in `.claude/agents/` (model: sonnet), reports go to
   `docs/status/` (no parallel edits of this file), `dependabot.yml`.
 - Still manual by design: portal login (`cycle --fetch`), P0.3 device checks, owner gateways.
-- **Owner TODO to activate the release:** install `gh`, `gh auth login`, create environment `release`
+- **Owner TODO to activate the release:** see `docs/mac-todo.md` (`gh` cannot be installed on the Windows machine without admin; the Mac is the admin machine).
   with required reviewer, set secret `MINISIGN_KEY` (see `docs/windows-deployment.md` §2).
 
 ## Next steps
