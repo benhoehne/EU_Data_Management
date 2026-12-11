@@ -37,7 +37,7 @@ empty in the app).
    before `git tag v0.0.2 && git push origin v0.0.2`. The 0.0.1 test build trusts the old key →
    reinstall once from the new release.
 2. **B5** (rust-ui): screens per brief; integrate the logo (brief §10.2: sidebar header + About,
-   srcset, plate in dark mode); move "Setup" into a settings window (⌘,); range filter inputs for
+   srcset, **negative logo in dark mode**, no plate); move "Setup" into a settings window (⌘,); range filter inputs for
    `number`/`date` user fields (`Kind` gained `number`, `day`); CSV decimal separator setting passed
    to `CsvOptions`; Playwright + axe + screenshots; generated TS types instead of hand-copied.
 3. **B6 / B6a** after B5 (editing, PI entry, match review).
@@ -49,11 +49,11 @@ empty in the app).
 - **P0.3 / G-P0** – macOS checks **deferred by owner** (Mac app used only by the owner for now);
   Win 11 column partly done (`docs/windows-deployment.md` §4).
 - **G2** (later) – matching thresholds; `pi_email` key?
-- Design follow-ups: request the **negative logo** from Kommunikation und Marketing (dark mode
-  currently uses the colour logo on a sand plate); macOS icon: round seal without a squircle plate
-  may look small – owner's call; at 16/32 px the seal reads as a red disc.
-- Search: `ß`/`ss` do not match (lower case, not full casefold); text sort is not German-aware.
-  Fine unless users complain?
+- Design: done 2026-12-11 (`docs/status/brand-followup.md`): app icon = seal on a sand squircle
+  (owner OK); negative logo derived per manual p. 6 (owner: none exists, create one) – replace it if
+  Kommunikation und Marketing ever supplies an official one. At 16/32 px the seal reads as a red disc.
+- Search: owner 2026-12-11: `ß` and `ss` stay distinct and both searchable – that is the current
+  behaviour (lower case, no casefold). Text sort is not German-aware.
 
 ## 4. Technical backlog (no owner needed)
 

@@ -784,7 +784,7 @@ release published via `releases/`.
 |---|---|---|
 | 1 | Pilot devices available (confirmed): Win 11 and macOS; Win 10 no longer exists (out of scope, see P0.3). Prepare standard (non-admin) accounts | P0.3 |
 | 2 | ✅ Shared folder root known (D10). Open: record the macOS path pattern of the same library during P0.3 | P0.3 |
-| 3 | ✅ Heidelberg colours (D15). Colours confirmed (CD manual p. 10) and seal/logo approved by the owner 2026-12-11; open: negative logo for dark mode | G-D1 |
+| 3 | ✅ Heidelberg colours (D15). Colours confirmed (CD manual p. 10) and seal/logo approved by the owner 2026-12-11; negative logo derived per manual p. 6 (owner-approved 2026-12-11; replace if K&M supplies an official one); app icon = seal on a sand squircle | G-D1 |
 | 4 | ✅ Manual triggers only (D9) | – |
 | 5 | Microsoft Lists: decided last (C0); IT prerequisites only if C0 = yes | C0 |
 | 6 | ✅ Matching decided by users via PI (D11). Open: who reviews the G1 identity report and the G2 sample | G1 / G2 |
