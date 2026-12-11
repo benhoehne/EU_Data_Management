@@ -449,8 +449,9 @@ def ingest_inbox(
         try:
             doc = json.loads(raw.decode("utf-8-sig"))
         except (ValueError, UnicodeDecodeError) as exc:
-            age_h = (time.time() - os.path.getmtime(path)) / 3600
-            if age_h < quarantine_hours:
+            # clamp: on Windows a just-written file's mtime can be slightly ahead of time.time()
+            age_h = max(0.0, (time.time() - os.path.getmtime(path)) / 3600)
+            if quarantine_hours > 0 and age_h < quarantine_hours:
                 result.files.append(FileOutcome(
                     path, digest, None, "leave", "pending",
                     f"not parseable yet (partial or still syncing): {exc}"))
