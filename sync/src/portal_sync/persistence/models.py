@@ -253,9 +253,35 @@ class ProposalProjectLink(Base):
     )
     verified_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    link_source: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    candidate_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    created_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
     __table_args__ = (
         UniqueConstraint("proposal_id", "project_id", name="uq_proposal_project_link"),
+    )
+
+
+class ProposalLink(Base):
+    """Link between two proposals that stay separate records (e.g. a resubmission)."""
+
+    __tablename__ = "proposal_links"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    left_id: Mapped[str] = mapped_column(
+        ForeignKey("proposals.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    right_id: Mapped[str] = mapped_column(
+        ForeignKey("proposals.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    link_kind: Mapped[str] = mapped_column(String(30), nullable=False)
+    candidate_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(100), nullable=False)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("left_id", "right_id", "link_kind", name="uq_proposal_links_pair"),
     )
 
 

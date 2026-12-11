@@ -3,8 +3,8 @@
 Step A3 (parallel) provides the merge/match functions.  This module is the only place that knows
 about them, so A6 works before and after A3 lands:
 
-* ``load_hooks()`` looks for these callables in ``portal_sync.services.matching`` (then
-  ``portal_sync.services.merge``), by name:
+* ``load_hooks()`` adapts A3's functions (``services.match_decisions``, ``services.matching``)
+  to this interface:
 
   - ``apply_decide_match(session, *, candidate_id, decision, author, changeset_id, at)``
   - ``apply_create_match(session, *, kind, left_id, right_id, note, author, changeset_id, at)``
@@ -19,11 +19,8 @@ about them, so A6 works before and after A3 lands:
 """
 from __future__ import annotations
 
-import importlib
 from collections.abc import Callable
 from dataclasses import dataclass
-
-MODULES = ("portal_sync.services.matching", "portal_sync.services.merge")
 
 
 class MatchConflict(Exception):
@@ -48,25 +45,42 @@ class MatchingHooks:
         )
 
 
-_NAMES = {
-    "decide_match": "apply_decide_match",
-    "create_match": "apply_create_match",
-    "undo_merge": "apply_undo_merge",
-    "generate_candidates": "generate_candidates",
-}
+def _as_dict(result) -> dict:
+    return {"status": result.status, "reason": result.reason}
 
 
 def load_hooks() -> MatchingHooks:
-    found: dict[str, Callable] = {}
-    for module_name in MODULES:
-        try:
-            module = importlib.import_module(module_name)
-        except ImportError:
-            continue
-        for key, attr in _NAMES.items():
-            if key not in found and callable(getattr(module, attr, None)):
-                found[key] = getattr(module, attr)
-    return MatchingHooks(**found)
+    """Adapt step A3 (``services.match_decisions`` / ``services.matching``) to the hook interface.
+
+    A3's functions take ``base_status`` and do not know ``at``; ingest has already checked that
+    the candidate is still open, so the adapter passes ``base_status="open"``.
+    """
+    try:
+        from ..services import match_decisions as md
+        from ..services import matching
+    except ImportError:
+        return MatchingHooks()
+
+    def decide(session, *, author, changeset_id, at, candidate_id, decision):
+        return _as_dict(md.apply_decide_match(
+            session, candidate_id=candidate_id, decision=decision, base_status="open",
+            author=author, changeset_id=changeset_id))
+
+    def create(session, *, author, changeset_id, at, kind, left_id, right_id, note=None):
+        return _as_dict(md.apply_create_match(
+            session, kind=kind, left_id=left_id, right_id=right_id, author=author, note=note,
+            changeset_id=changeset_id))
+
+    def undo(session, *, author, changeset_id, at, merge_id):
+        return _as_dict(md.apply_undo_merge(
+            session, merge_id=merge_id, author=author, changeset_id=changeset_id))
+
+    def generate(session, *, at=None):
+        return matching.generate_candidates(session)
+
+    return MatchingHooks(
+        decide_match=decide, create_match=create, undo_merge=undo, generate_candidates=generate
+    )
 
 
 MATCH_OPS = ("decide_match", "create_match", "undo_merge")
