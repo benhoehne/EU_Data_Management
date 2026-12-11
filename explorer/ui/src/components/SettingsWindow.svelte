@@ -20,6 +20,7 @@
   let csvStatus = $state<StatusMessage | null>(null);
   let changesetStatus = $state<StatusMessage | null>(null);
   let updateStatus = $state<StatusMessage | null>(null);
+  let installing = $state(false);
   let offer = $state<UpdateOffer | null>(null);
   let info = $state<SnapshotInfo | null>(null);
   let separator = $state(";");
@@ -139,11 +140,15 @@
   }
 
   async function install() {
-    if (!offer) return;
+    if (!offer || installing) return;
+    installing = true;
+    updateStatus = { kind: "info", text: "Downloading and installing the update…" };
     try {
       updateStatus = { kind: "ok", text: (await api.installUpdate(offer)).message };
+      // On success the app restarts: keep the buttons disabled until it exits.
     } catch (e) {
       updateStatus = { kind: "error", text: errorText(e) };
+      installing = false;
     }
   }
 
@@ -221,8 +226,8 @@
     <h2 id="h-update">Update</h2>
     <p class="muted small">Version {app.settings?.app_version ?? ""}</p>
     <div class="row">
-      <button type="button" class="primary" onclick={checkForUpdate}>Check for update</button>
-      {#if offer}<button type="button" class="primary" onclick={install}>Install update</button>{/if}
+      <button type="button" class="primary" onclick={checkForUpdate} disabled={installing}>Check for update</button>
+      {#if offer}<button type="button" class="primary" onclick={install} disabled={installing}>Install update</button>{/if}
     </div>
     <Status status={updateStatus} />
   </section>
