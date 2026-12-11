@@ -335,7 +335,8 @@ def test_merge_moves_fields_links_sync_links_aliases(session):
         "SELECT entity_id FROM entity_field_values WHERE field_id=:f"), {"f": fid}).scalar() == "new"
     assert session.execute(text("SELECT proposal_id FROM proposal_project_links")).scalar() == "new"
     assert session.execute(text("SELECT entity_id FROM sync_links")).scalar() == "new"
-    assert session.execute(text("SELECT entity_id FROM entity_aliases")).scalar() == "new"
+    # aliases stay with the absorbed record: it keeps receiving its own portal updates
+    assert session.execute(text("SELECT entity_id FROM entity_aliases")).scalar() == "old"
 
 
 def test_field_value_collision_keeps_survivor_and_logs_conflict(session):
@@ -416,7 +417,11 @@ def test_undo_blocked_when_survivor_merged_later(session):
     res = apply_decide_match(session, candidate_id=cand.id, decision="accept",
                              base_status="open", author="u1")
     add_proposal(session, "z", number="9")
+    # z is the more recently seen record, so it survives and absorbs "new"
+    session.execute(text("UPDATE proposals SET first_imported_at='2026-06-01T00:00:00Z' "
+                         "WHERE id='z'"))
     apply_create_match(session, kind="duplicate", left_id="new", right_id="z", author="u2")
+    assert merged_into(session, "new") == "z"
     out = apply_undo_merge(session, merge_id=res.detail["merge_id"], author="op")
     assert out.status == "conflict"
 

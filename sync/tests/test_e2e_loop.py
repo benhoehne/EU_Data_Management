@@ -173,8 +173,9 @@ def test_g7_loop_merge_import_undo(tmp_path):
     assert merged[(survivor, F_ONLY_A)][0] == "only on A"
     assert merged[(survivor, F_ONLY_B)][0] == "only on B"
     assert merged[(survivor, ctx["pi"])][0] == "Beispiel, Eva"
-    # only the colliding / identical values stay behind on the absorbed record (nothing is lost)
-    assert {k[1] for k in merged if k[0] == absorbed} == {F_NOTES, ctx["pi"]}
+    # only the colliding value stays behind on the absorbed record; the identical PI row is
+    # removed (the survivor holds it; the merge log keeps the row for undo)
+    assert {k[1] for k in merged if k[0] == absorbed} == {F_NOTES}
     conflict = snap.execute("SELECT * FROM edit_log WHERE op='merge_field_conflict'").fetchall()
     assert len(conflict) == 1 and conflict[0]["field_id"] == F_NOTES
     assert conflict[0]["old_value"] == survivor_notes
