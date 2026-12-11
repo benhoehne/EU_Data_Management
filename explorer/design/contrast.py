@@ -74,6 +74,36 @@ PAIRS += [("--placeholder", "--bg", 4.5), ("--placeholder", "--bg-cell", 4.5)]
 PAIRS += [("--on-accent", "--accent-fill", 4.5), ("--on-accent", "--accent-pressed", 4.5)]
 PAIRS += [("--focus-ring", "--bg", 3.0)]  # non-text: 3:1
 
+# State and boundary pairs (G-D2): (foreground, [background layers bottom -> top], minimum, what).
+# Translucent fills (--fill, --fill-2) are composited over the surface they sit on, so selected rows,
+# hovered rows, the selected sidebar item and the search field are checked as drawn.
+STATES = [
+    ("--label", ["--bg-cell", "--fill"], 4.5, "text on a selected table row"),
+    ("--label", ["--bg-cell", "--fill-2"], 4.5, "text on a hovered / ticked table row"),
+    ("--label", ["--bg-grouped", "--fill"], 4.5, "text on the selected sidebar item"),
+    ("--label-2", ["--bg-grouped"], 4.5, "sidebar group heading"),
+    ("--label-2", ["--bg", "--fill-2"], 4.5, "search field icon"),
+    ("--placeholder", ["--bg", "--fill-2"], 4.5, "search field placeholder"),
+    ("--accent-text", ["--bg-grouped", "--fill"], 3.0, "icon of the selected sidebar item (non-text)"),
+    ("--accent-text", ["--bg-cell", "--fill-2"], 3.0, "tick mark on a ticked row (non-text)"),
+    ("--accent", ["--bg-cell", "--fill"], 3.0, "selection bar on a selected row (non-text)"),
+    ("--focus-ring", ["--bg-cell", "--fill"], 3.0, "focus ring on a selected row (non-text)"),
+    ("--focus-ring", ["--bg-inspector"], 3.0, "focus ring in the inspector (non-text)"),
+    ("--focus-ring", ["--bg-grouped"], 3.0, "focus ring on the sidebar / Settings (non-text)"),
+    ("--control-border", ["--bg-cell"], 3.0, "text field boundary on a card (non-text)"),
+    ("--control-border", ["--bg-inspector"], 3.0, "text field boundary in the inspector (non-text)"),
+    ("--control-border", ["--bg"], 3.0, "text field boundary on the window (non-text)"),
+    ("--control-border", ["--bg-grouped"], 3.0, "text field boundary on Settings sections (non-text)"),
+]
+
+
+def stack(vars_, layers):
+    c = (255, 255, 255, 1.0)
+    for token in layers:
+        c = over(parse(resolve(vars_, vars_[token])), c)
+    return c
+
+
 fails = 0
 for mode, vars_ in (("light", light), ("dark", dark)):
     print(f"\n{mode}")
@@ -83,5 +113,13 @@ for mode, vars_ in (("light", light), ("dark", dark)):
         ok = r >= minimum
         fails += not ok
         print(f"  {'pass' if ok else 'FAIL'}  {r:5.2f}:1 (min {minimum})  {fg} on {bg}")
+for mode, vars_ in (("light", light), ("dark", dark)):
+    print(f"\n{mode} (states and boundaries)")
+    for fg, layers, minimum, what in STATES:
+        b = stack(vars_, layers)
+        r = ratio(over(parse(resolve(vars_, vars_[fg])), b), b)
+        ok = r >= minimum
+        fails += not ok
+        print(f"  {'pass' if ok else 'FAIL'}  {r:5.2f}:1 (min {minimum})  {what}")
 print(f"\n{fails} failing pair(s)" if fails else "\nall pairs pass")
 sys.exit(1 if fails else 0)
