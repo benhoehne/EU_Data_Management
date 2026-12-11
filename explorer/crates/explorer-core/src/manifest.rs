@@ -1,5 +1,9 @@
-//! `manifest.json` (`contracts/manifest.schema.json`, contract draft until gateway G3). Strict:
-//! unknown keys are refused, every key is required (`previous_seq` may be `null`).
+//! `manifest.json` (`contracts/manifest.schema.json`, contract v1 frozen at gateway G3). Every
+//! key is required (`previous_seq` may be `null`). The reader is deliberately LENIENT about
+//! unknown keys (forward compatible): the publisher validates against the strict JSON schema, so
+//! a later minor contract version can add keys without locking out apps that are already
+//! installed. A breaking change bumps `format_version`, which is checked first so that an old
+//! app answers "update the app" instead of a parse error.
 //!
 //! The manifest is the signed pointer to the current immutable snapshot. It is written LAST by
 //! the publisher, so a reader sees either the old or the new state, never a mix.
@@ -13,7 +17,6 @@ use crate::fsutil::require_safe_file_name;
 pub const SUPPORTED_FORMAT_VERSION: u32 = 1;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Counts {
     /// Visible (not merged) proposals + projects.
     pub records: u64,
@@ -22,7 +25,6 @@ pub struct Counts {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Manifest {
     pub format_version: u32,
     pub seq: u64,
@@ -56,6 +58,17 @@ impl Manifest {
     /// Parse the (already signature-verified) manifest bytes and validate every field that is
     /// later used to build a path or to decide compatibility.
     pub fn parse(bytes: &[u8]) -> Result<Self> {
+        // Check the format version first: a newer format may have a different shape.
+        if let Ok(probe) = serde_json::from_slice::<serde_json::Value>(bytes) {
+            if let Some(found) = probe.get("format_version").and_then(|v| v.as_u64()) {
+                if found != u64::from(SUPPORTED_FORMAT_VERSION) {
+                    return Err(Error::UnsupportedFormat {
+                        what: "manifest.json".into(),
+                        found: u32::try_from(found).unwrap_or(u32::MAX),
+                    });
+                }
+            }
+        }
         let manifest: Manifest = serde_json::from_slice(bytes).map_err(|source| Error::Json {
             what: "manifest.json".into(),
             source,
@@ -138,8 +151,6 @@ mod tests {
             mutate(&mut value);
             Manifest::parse(value.to_string().as_bytes()).is_err()
         };
-        assert!(bad(&|v| v["extra"] = 1.into()));
-        assert!(bad(&|v| v["counts"]["extra"] = 1.into()));
         for key in ["previous_seq", "counts", "min_app_version", "published_at"] {
             assert!(
                 bad(&|v| {
@@ -158,6 +169,23 @@ mod tests {
         assert!(bad(&|v| v["snapshot"] = "explorer-8.db".into()));
         assert!(bad(&|v| v["published_at"] = "2026-03-15 10:00:00".into()));
         assert!(bad(&|v| v["sha256"] = "A".repeat(64).into()));
+    }
+
+    #[test]
+    fn unknown_keys_are_ignored_forward_compatible_reader() {
+        let mut value: serde_json::Value = serde_json::from_str(SAMPLE).unwrap();
+        value["extra"] = 1.into();
+        value["counts"]["extra"] = 1.into();
+        assert!(Manifest::parse(value.to_string().as_bytes()).is_ok());
+    }
+
+    #[test]
+    fn newer_format_with_a_different_shape_reports_unsupported_format() {
+        let doc = br#"{"format_version": 2, "pointer": "somewhere"}"#;
+        assert!(matches!(
+            Manifest::parse(doc),
+            Err(Error::UnsupportedFormat { found: 2, .. })
+        ));
     }
 
     #[test]

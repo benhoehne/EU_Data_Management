@@ -102,8 +102,10 @@ Files arrive in `inbox/<user>/`. Rules (details in `docs/entwicklungsplan_v2.md`
    verified when the manifest sits next to the snapshot; a loose copy is restored with a warning.
 3. `portal-sync cycle`: re-ingests the inbox (already applied changesets are no-ops) and
    publishes. Then `portal-sync cycle --fetch` restores the portal data.
-4. Expect one effect: the published snapshot has no raw payloads or hashes, so the first
-   fetch after a recovery sees every record as "changed" once (version +1, change events).
+4. The snapshot keeps `source_hash`, so the first fetch after a recovery sees unchanged records
+   as unchanged (no version bump). Raw payloads are not published and are refilled record by
+   record when the portal changes them. Only a snapshot published before G3 (no `source_hash`)
+   makes the first fetch bump every record once.
 5. Rehearse this once before relying on it (gateway G7).
 
 ## Release routine

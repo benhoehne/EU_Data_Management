@@ -65,9 +65,9 @@ def test_recover_restores_user_data_matches_merges_and_links(env):
     result = recover_from_snapshot(env.cfg, snapshot)
     assert result.verified_manifest["seq"] == 1
     assert dump(env.master, columns) == before
-    # the stripped raw columns exist again (empty) so the importer can refill them
+    # source_hash is published and restored (the raw payload column exists again, empty)
     con = env.db()
-    assert con.execute("SELECT COUNT(*) FROM proposals WHERE source_hash=''").fetchone()[0] == 7
+    assert con.execute("SELECT COUNT(*) FROM proposals WHERE source_hash=''").fetchone()[0] == 0
     # the new master continues the publication chain instead of tripping the preflight
     assert con.execute("SELECT seq, status FROM publish_log").fetchall() == [(1, "published")]
     con.close()
@@ -209,3 +209,42 @@ def test_pipeline_hooks_default_is_noop(env):
     report = cycle(env, hooks=MatchingHooks())
     assert "no-op" in next(p for p in report.phases if p.number == 3).detail
     assert json.loads(env.layout.manifest.read_text())["seq"] == 1
+
+
+def test_recover_then_reimport_of_the_same_portal_data_bumps_no_version(tmp_path, example_config):
+    """build master -> publish snapshot -> recover -> same portal fixture: nothing changed."""
+    from conftest import load_fixture
+    from sqlalchemy import text
+
+    from portal_sync.domain.entities import EntityType
+    from portal_sync.ops.build import build_snapshot
+    from portal_sync.services.ingest import ingest_payload
+
+    master = tmp_path / "master.sqlite3"
+    engine = database.make_engine(master)
+    database.upgrade_db(engine)
+    payloads = {EntityType.PROPOSALS: load_fixture("proposals.json")}
+    with database.make_session_factory(engine)() as session:
+        first = ingest_payload(session, EntityType.PROPOSALS, payloads[EntityType.PROPOSALS],
+                               example_config)
+        assert first.new > 0
+        versions = session.execute(text(
+            "SELECT id, record_version, source_hash FROM proposals ORDER BY id")).all()
+    engine.dispose()
+    assert all(row[2] for row in versions)
+
+    built = build_snapshot(master, tmp_path / "snap" / "explorer-1.sqlite3")
+    master.unlink()
+    example_config.database.path = str(master)
+    recover_from_snapshot(example_config, built.path)
+
+    engine = database.make_engine(master)
+    with database.make_session_factory(engine)() as session:
+        again = ingest_payload(session, EntityType.PROPOSALS, payloads[EntityType.PROPOSALS],
+                               example_config)
+        assert (again.new, again.changed, again.unchanged) == (0, 0, first.new)
+        assert session.execute(text(
+            "SELECT id, record_version, source_hash FROM proposals ORDER BY id")).all() == versions
+        assert session.execute(text("SELECT COUNT(*) FROM change_events WHERE change_type "
+                                    "NOT IN ('new')")).scalar() == 0
+    engine.dispose()

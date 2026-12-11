@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://eu-data-management.invalid/contracts/changeset.schema.json",
-  "title": "Changeset (contract format_version 1, DRAFT until gateway G3)",
+  "title": "Changeset (contract format_version 1, frozen G3 2026-12-11)",
   "description": "One file written by the Explorer app to inbox/<user>/ and applied idempotently by the operator ingest (portal-sync). Operations are applied in order. A changeset never contains portal data.",
   "type": "object",
   "additionalProperties": false,
@@ -109,7 +109,7 @@
       }
     },
     "decide_match": {
-      "description": "Accept or reject an open match candidate. Conflict if the candidate's current status differs from base_status (first ingested decision wins). Accepting same_proposal/duplicate merges; resubmission/proposal_project only links.",
+      "description": "Accept or reject an open match candidate. Conflict if the candidate is no longer open (first ingested decision wins). Accepting same_proposal/duplicate merges; resubmission/proposal_project only links.",
       "type": "object",
       "additionalProperties": false,
       "required": ["op", "candidate_id", "decision", "base_status"],
@@ -117,11 +117,11 @@
         "op": { "const": "decide_match" },
         "candidate_id": { "$ref": "#/$defs/uuid" },
         "decision": { "enum": ["accept", "reject"] },
-        "base_status": { "enum": ["open", "accepted", "rejected", "superseded"] }
+        "base_status": { "const": "open", "description": "Only open candidates can be decided; ingest treats any other candidate status as a conflict (first ingested decision wins)." }
       }
     },
     "create_match": {
-      "description": "A user found a pair the matcher missed. Creates a candidate and (as the decision of the author) accepts it on ingest.",
+      "description": "A user found a pair the matcher missed. Creates a candidate and, as the author's own accepted decision (no second user needed), accepts it on ingest.",
       "type": "object",
       "additionalProperties": false,
       "required": ["op", "kind", "left_id", "right_id"],

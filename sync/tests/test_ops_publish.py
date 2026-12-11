@@ -60,7 +60,8 @@ def test_first_cycle_publishes_a_verified_whitelisted_snapshot(env):
         assert "publish_log" not in tables and "sync_outbox" not in tables
         for table in ("proposals", "projects"):
             cols = {r[1] for r in db.execute(f"PRAGMA table_info({table})")}
-            assert not cols & {"source_payload_json", "source_hash"}
+            assert "source_payload_json" not in cols
+            assert {"source_hash", "source_key"} <= cols  # kept on purpose (contract G3)
         for table in ("proposal_partners", "project_partners"):
             assert "data_json" not in {r[1] for r in db.execute(f"PRAGMA table_info({table})")}
         assert db.execute("PRAGMA user_version").fetchone()[0] == 1
