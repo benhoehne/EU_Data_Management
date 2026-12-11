@@ -139,6 +139,7 @@ export const es: Messages = {
   "table.selectedForBulk": "Seleccionada para una acción en bloque.",
   "table.emptyFiltered": "Ninguna fila coincide con el filtro. {total, plural, one {# fila} other {# filas}} en esta colección.",
   "table.empty": "Ninguna fila. {total, plural, one {# fila} other {# filas}} en esta colección.",
+  "table.clearFilters": "Quitar los filtros",
   "cell.queued": "Cambio sin enviar",
   "cell.sent": "Enviado, a la espera del operador",
   "cell.conflict": "No aplicado (véase Conflictos)",

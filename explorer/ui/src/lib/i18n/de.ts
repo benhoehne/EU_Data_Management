@@ -138,6 +138,7 @@ export const de: Messages = {
   "table.selectedForBulk": "Für Sammelaktion ausgewählt.",
   "table.emptyFiltered": "Keine Zeilen entsprechen dem Filter. {total, plural, one {# Zeile} other {# Zeilen}} in dieser Sammlung.",
   "table.empty": "Keine Zeilen vorhanden. {total, plural, one {# Zeile} other {# Zeilen}} in dieser Sammlung.",
+  "table.clearFilters": "Filter zurücksetzen",
   "cell.queued": "Nicht gesendete Änderung",
   "cell.sent": "Gesendet, wartet auf den Operator",
   "cell.conflict": "Nicht übernommen (siehe Konflikte)",

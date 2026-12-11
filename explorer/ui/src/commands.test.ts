@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "./lib/api";
 import { app, POLL_MS } from "./lib/app-state.svelte";
+import { browse } from "./lib/browse.svelte";
 import { runCommand, shortcutFor } from "./lib/commands";
 import { ui } from "./lib/ui.svelte";
 import { resetState, useMock } from "./test/util";
@@ -55,6 +56,33 @@ describe("runCommand", () => {
     expect(ui.columnsOpen).toBe(true);
     runCommand("toggle-inspector", 5000);
     expect(ui.inspectorOpen).toBe(true);
+  });
+});
+
+describe("select-all (the native Edit item forwards here)", () => {
+  it("selects the text of a focused field and ticks every row when the table has focus", () => {
+    useMock();
+    app.view = "proposals";
+    const input = document.createElement("input");
+    input.value = "hello";
+    document.body.append(input);
+    input.focus();
+    const markAll = vi.spyOn(browse, "markAll").mockResolvedValue();
+    runCommand("select-all", 9000);
+    expect(input.selectionStart).toBe(0);
+    expect(input.selectionEnd).toBe(5);
+    expect(markAll).not.toHaveBeenCalled();
+    input.remove();
+
+    const grid = document.createElement("div");
+    grid.className = "grid-scroll";
+    grid.tabIndex = 0;
+    document.body.append(grid);
+    grid.focus();
+    runCommand("select-all", 9500);
+    expect(markAll).toHaveBeenCalledTimes(1);
+    grid.remove();
+    markAll.mockRestore();
   });
 });
 

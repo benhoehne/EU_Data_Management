@@ -88,7 +88,6 @@
 </script>
 
 <div class="view wide-view">
-  <h2>{t("matches.title")}</h2>
   <p class="muted">
     {total === 0 ? t("matches.noneOpen") : t("matches.open", { n: total })}
     {t("matches.hint")}
@@ -106,17 +105,17 @@
   {/if}
 
   {#each groups as group (group.kind)}
-    <h3 class="kind-title">{kindLabel(group.kind)} ({group.candidates.length})</h3>
+    <h2 class="kind-title">{kindLabel(group.kind)} ({group.candidates.length})</h2>
     {#each group.candidates as c (c.id)}
       <article class="candidate" aria-labelledby="cand-{c.id}">
         <div class="candidate-head">
-          <h4 id="cand-{c.id}">{t("matches.pair", { left: briefName(c.left), right: briefName(c.right) })}</h4>
+          <h3 id="cand-{c.id}">{t("matches.pair", { left: briefName(c.left), right: briefName(c.right) })}</h3>
           <span class="muted small">{t("matches.score", { score: new Intl.NumberFormat(intlTag(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(c.score) })}{c.created_by_user ? ` · ${t("matches.byHand")}` : ""}</span>
         </div>
         <div class="pair">
           {#each [c.left, c.right] as rec, side (side)}
             <div>
-              <h5 class="visually-hidden">{side === 0 ? t("matches.first") : t("matches.second")}</h5>
+              <h4 class="visually-hidden">{side === 0 ? t("matches.first") : t("matches.second")}</h4>
               <dl>
                 {#each FIELDS as [key, label, get] (key)}
                   <dt>{columnLabel(key, label)}</dt>
@@ -162,7 +161,7 @@
     {/each}
   {/each}
 
-  <h3 class="kind-title">{t("matches.history")}</h3>
+  <h2 class="kind-title">{t("matches.history")}</h2>
   <p class="muted small">
     <label class="check"><input type="checkbox" bind:checked={showUndone} /> {t("matches.showUndone")}</label>
   </p>

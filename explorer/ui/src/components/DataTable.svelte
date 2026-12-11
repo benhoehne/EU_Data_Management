@@ -82,6 +82,8 @@
     reveal(index);
   }
 
+  const isEmpty = $derived(browse.total === 0 && !browse.loading && browse.columnKeys.length > 0);
+  const filtered = $derived(browse.chips.length > 0 || !!browse.search || browse.piMissing);
   const pageStep = $derived(Math.max(1, Math.floor(bodyViewport / rowH) - 1));
 
   function onKey(e: KeyboardEvent) {
@@ -157,6 +159,7 @@
 
 <div
   class="grid-scroll"
+  class:is-empty={isEmpty}
   role="grid"
   tabindex="0"
   aria-multiselectable="true"
@@ -246,8 +249,11 @@
     </div>
   </div>
 </div>
-{#if browse.total === 0 && !browse.loading && browse.columnKeys.length}
-  <p class="empty" role="status">
-    {t(browse.chips.length ? "table.emptyFiltered" : "table.empty", { total: browse.unfilteredTotal })}
-  </p>
+{#if isEmpty}
+  <div class="empty" role="status">
+    <p class="empty-text">{t(filtered ? "table.emptyFiltered" : "table.empty", { total: browse.unfilteredTotal })}</p>
+    {#if filtered}
+      <button type="button" onclick={() => void browse.clearFilters()}>{t("table.clearFilters")}</button>
+    {/if}
+  </div>
 {/if}

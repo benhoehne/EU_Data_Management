@@ -27,7 +27,8 @@ fn open(
     .inner_size(size.0, size.1)
     .min_inner_size(size.0.min(420.0), 320.0)
     .resizable(label == "settings")
-    .minimizable(label == "settings")
+    // HIG settings.md: Settings dims minimize and maximize; About is fixed anyway
+    .minimizable(false)
     .maximizable(false)
     .build()
     .map(|_| ())

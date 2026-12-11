@@ -14,7 +14,7 @@ build with the mock backend (Chromium), the code, and arithmetic. Items that nee
 
 ## Summary
 
-**G-D2 is NOT passed.** Seven accessibility/convention findings remain open (A1-A4, C1-C3 below; A1 is a
+**First review: G-D2 was NOT passed** (superseded: see "Re-review" at the end, which passes). Seven accessibility/convention findings remain open (A1-A4, C1-C3 below; A1 is a
 blocker, the others "should"). Eight smaller accessibility defects were fixed on this branch (section "Fixed here").
 All open findings are in or depend on files that B9-ui is changing (Inspector, Settings, toolbar/layout) or in the
 Rust menu, so they are listed with a concrete fix instead of being patched here. After they are fixed and the screenshots
@@ -219,3 +219,49 @@ Plus `ui/e2e/gd2-review.spec.ts` (opt-in with `G_D2_SHOTS=1`, skipped in the nor
 `table-selected-hover-{light,dark}`, `table-marked-{light,dark}`, `inspector-pending-{light,dark}`, `filters-{light,dark}`,
 `conflicts-empty-*`, `matches-*`, `empty-filtered-*`, `settings-*`, `scale200-{table,narrow,export}`, `forced-colors-table`,
 `focus-{3,9}`, `{de,fr,es}-{1280-inspector,700}`, `default-920-inspector`.
+
+
+---
+
+## Re-review (2026-12-11, branch `agent/G-D2-fixes`)
+
+**G-D2 passes.** All blockers and all "should" findings (A1-A4, C1-C3, K1, K2) are closed in the code and covered by
+tests; the remaining items below are "could"/polish or can only be checked on a device. Method: the same one as above
+(browser build with the mock backend, Chromium, fresh screenshots in `after/`, axe, measured layout), plus the new
+regression spec `ui/e2e/gd2-fixes.spec.ts` (runs in the normal suite). The first review's screenshots stay in this
+folder for comparison; the new ones are in `after/` (same names, written by `G_D2_SHOTS=1 npx playwright test
+e2e/gd2-review.spec.ts`).
+
+| # | Result | What changed | Evidence |
+|---|---|---|---|
+| A1 | closed | Docked inspector only above 68.75 rem (1100 px at 16 px): `@container app` in `app.css` and `ui.sheetMode` (`ui.svelte.ts`, `SHEET_REM`) that `Inspector.svelte` uses instead of `matchMedia`. At the default 920 px window a selected row opens a sheet and the toolbar keeps its full width, Send and Export stay in view. | `after/default-920-inspector.png`; e2e "A1 default window", "A1 docked at 1280 px, sheet below 1100 px" (1100 = sheet, 1101 = docked) |
+| A2 | closed | All breakpoints and container queries are in `rem` (`#app` is the container, so they follow the root font size, also for `html{font-size:32px}`); `.toolbar` and `.actions` wrap instead of pushing Send/Export out of the window; at 200 % the inspector is a sheet and the sidebar icon-only. | `after/scale200-table.png`, `scale200-narrow.png`; e2e "A2 text at 200 %" (Send and Export inside the viewport at 1280 and 700 px, content column > 80 % of the window) |
+| A3 | closed | Sheet mode is modal: `role="dialog" aria-modal`, `inert` on sidebar and content, dimmed scrim that closes on click, Tab wraps inside, Esc and the close button close it, focus returns to the table (the selected row is its active descendant). | e2e "A3 modal inspector sheet" (60 Tab presses stay inside, Esc, focus on the grid, scrim click) |
+| A4 | closed | The container ring is off while the grid has an active row; the ring is drawn on that row (3 px, `--focus-ring`, inset). Selected = fill + accent bar, ticked = tick + light fill, focus = ring. Unticked rows no longer get an edge bar. Ticked+selected rows keep the selected fill. Forced colours: selected = 2 px Highlight, focused = 4 px double CanvasText. | `after/table-marked-{light,dark}.png`, `forced-colors-table.png`; e2e "A4" asserts outline of grid (none) / selected row (3 px solid) / plain row (none) in both schemes |
+| C1 | closed in code, verify on device | Own Edit > Select All item (`select-all`, `CmdOrCtrl+A`) replaces the predefined one. Dispatcher: text field selects its text, table ticks all rows of the filter, else `execCommand("selectAll")`. In Settings/About (which do not run the dispatcher) Rust evals `selectAll` in the focused window. | `commands.test.ts` "select-all"; e2e "C1" (Ctrl/Cmd+A ticks rows); Rust test for the text |
+| C2 | closed | Search, Filters, Columns, PI missing and Export are rendered for list views only; Send stays everywhere. | `after/matches-*.png`, `conflicts-empty-*.png`; e2e "C2" (one toolbar button on Matches/Conflicts) |
+| C3 | closed | Only "Install" (when an update is offered) is `primary`; the other five Settings buttons are bordered. The in-page `h1` is visually hidden (window title carries it). | `after/settings-*.png`; e2e "C3" (no `button.primary` without an offer) |
+| K1 | closed | The table shrinks to header height when empty, the message sits right under it, centred in the content area, with a "Clear filters" button (new string `table.clearFilters`, en/de/fr/es). | `after/empty-filtered-{light,dark}.png`; e2e "K1" (< 40 px under the header, centred within 4 px) |
+| K2 | closed | The duplicate `h2` is gone from Matches and Conflicts; the toolbar `h1` is the page title; kind groups are `h2`, candidates `h3`, sides `h4`; conflicts `h2`. | e2e "C2" (exactly one heading with the title); `i18n.spec.ts` now expects the `h1` ("Vorschläge", not the old long `h2` text) |
+| brief 7 | closed | Glass/blur dropped by owner decision 2026-12-11; brief section 7 says solid surfaces on both platforms; section 4 now says the inspector is a modal sheet below 1100 px and the sidebar collapses below 760 px, in rem. | `design/brief.md` |
+
+### Could / polish
+Done: C4 (Settings window no longer minimizable, `windows.rs`), C7 (see brief 7), K3 (role value wraps at word
+boundaries, label column `minmax(5rem, 38%)`), K6 (version hidden below 47.5 rem), K8 (legend 600 weight at subhead size), P1 (zero-state
+status link reads as plain text, underline on hover; it stays a button so the sheet is still reachable), P2 (icons
+in link buttons are not underlined), A6 in part (24 px minimum for inspector disclosure rows and link buttons).
+Left: A5 (header roving tabindex, F6 cycle), C5 (View/Window/Help menu items, Windows mnemonics), C6 (undo notice for
+Discard), K4, K5, K7, P3, P4, P5, and the native 17 px checkboxes in the filter panel (below 24 px but with the
+spacing exception of WCAG 2.5.8; listed by the hit-target test).
+
+### axe (WCAG 2.0/2.1 A + AA, serious and critical impact)
+`gd2-fixes.spec.ts` scans: en and de, light and dark, at 1280, 920 and 700 px and at 200 % text (1280 and 700 px), each with the
+inspector closed and open; plus Matches, Conflicts and the empty result at 920 and 700 px in light and dark. All clean (0 findings).
+The existing scans (`screens`, `editing`, `teams`, `i18n`) are clean too.
+
+### Verify on device (does not block G-D2)
+- macOS: Cmd+A in the table with the native Edit menu (C1 depends on the custom item replacing `selectAll:`); Cmd+A in a Settings field.
+- VoiceOver and NVDA: grid navigation, live regions, the modal sheet (`aria-modal` dialog, inert background), and the Settings window without a visible `h1`.
+- Windows: WebView2 text size "Make text bigger" at 150-200 % (the rem container queries follow the WebView root font size; here tested with `html{font-size:32px}`),
+  forced colours (double outline on the focused row).
+- The native menu itself (Select All label and accelerator in all four languages).

@@ -40,7 +40,7 @@
   {#if edits.summary?.queue_error}
     <span class="item status-error" role="alert"><TriangleAlert size={14} aria-hidden="true" /> {edits.summary.queue_error}</span>
   {:else}
-    <button type="button" class="link item pending-link" onclick={() => (ui.pendingOpen = true)}>
+    <button type="button" class="link item pending-link" class:quiet={edits.unsent + edits.sent + edits.conflictCount === 0} onclick={() => (ui.pendingOpen = true)}>
       <Pencil size={14} aria-hidden="true" />
       {#if edits.unsent + edits.sent + edits.conflictCount === 0}
         {t("statusline.noUnsent")}
@@ -61,5 +61,5 @@
     </span>
   {/if}
   <span class="spacer"></span>
-  {#if app.settings}<span>{t("common.version", { version: app.settings.app_version })}</span>{/if}
+  {#if app.settings}<span class="version">{t("common.version", { version: app.settings.app_version })}</span>{/if}
 </footer>

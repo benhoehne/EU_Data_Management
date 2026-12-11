@@ -86,7 +86,7 @@ test("the table is virtualised and fully keyboard operable", async ({ page }) =>
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
   await expect(page.locator('[role="row"][aria-selected="true"]')).toHaveAttribute("aria-rowindex", "3");
-  await expect(page.getByRole("complementary", { name: "Inspector" })).toBeVisible();
+  await expect(page.locator("aside.inspector")).toBeVisible();
   await expect(page.getByRole("heading", { level: 2 }).filter({ hasText: /-\d+$/ }).first()).toBeVisible();
 
   await page.keyboard.press("End");

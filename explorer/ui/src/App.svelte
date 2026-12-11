@@ -16,7 +16,7 @@
   import Toolbar from "./components/Toolbar.svelte";
   import { app } from "./lib/app-state.svelte";
   import { installCommands } from "./lib/commands";
-  import { ui } from "./lib/ui.svelte";
+  import { ui, watchLayout } from "./lib/ui.svelte";
 
   // One bundle, three windows: the Tauri backend opens Settings and About with `?window=...`.
   const kind = new URLSearchParams(location.search).get("window") ?? "main";
@@ -24,11 +24,13 @@
   onMount(() => {
     if (kind !== "main") return;
     void app.start();
+    const stopLayout = watchLayout();
     const stopCommands = installCommands();
     const stopPolling = app.startPolling();
     let stopBackend: (() => void) | undefined;
     app.listenBackend().then((off) => (stopBackend = off));
     return () => {
+      stopLayout();
       stopCommands();
       stopPolling();
       stopBackend?.();

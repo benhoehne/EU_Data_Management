@@ -29,7 +29,7 @@ test("edit -> pending -> send, with the unsent count, the pending marker and the
   // send with the shortcut
   const mod = await modifier(page);
   await page.keyboard.press("Escape"); // leaves the field... closes nothing else
-  await page.getByRole("complementary", { name: "Inspector" }).click({ position: { x: 5, y: 5 } });
+  await page.locator("aside.inspector").click({ position: { x: 5, y: 5 } });
   await page.keyboard.press(`${mod}+s`);
   await expect(page.getByText(/Sent 1 change to the shared folder/)).toBeVisible();
   await expect(page.getByRole("button", { name: /1 sent, waiting for the operator/ })).toBeVisible();
@@ -177,7 +177,7 @@ test("keyboard only: Enter in the table edits the PI, Escape cancels, Tab commit
   await expect(pi).toBeFocused();
   await page.keyboard.type("Temp Name");
   await page.keyboard.press("Escape"); // cancels the edit, the pane stays
-  await expect(page.getByRole("complementary", { name: "Inspector" })).toBeVisible();
+  await expect(page.locator("aside.inspector")).toBeVisible();
   expect((await calls(page, "set_field_value")).length).toBe(0);
   await page.keyboard.type("Real Name");
   await page.keyboard.press("Tab"); // leaving the field commits

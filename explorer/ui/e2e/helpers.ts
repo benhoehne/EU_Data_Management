@@ -69,7 +69,7 @@ export async function entries(page: Page): Promise<any[]> {
 /** Select the second row and wait for the editing form of the inspector. */
 export async function openInspector(page: Page, row = 3) {
   await page.getByRole("row").nth(row).click();
-  await expect(page.getByRole("complementary", { name: "Inspector" })).toBeVisible();
+  await expect(page.locator("aside.inspector")).toBeVisible();
   await expect(page.getByLabel("PI", { exact: true })).toBeVisible();
   await page.waitForTimeout(350); // slide-in
 }
