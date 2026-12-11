@@ -3,4 +3,18 @@ import "./styles/tokens.css";
 import "./styles/app.css";
 import App from "./App.svelte";
 
-mount(App, { target: document.getElementById("app")! });
+async function boot() {
+  // Dev/Playwright only: no Tauri runtime in a plain browser, so install the synthetic mock backend.
+  // `import.meta.env.DEV` is false in the production build, so the mock (and its data) is not bundled.
+  if (import.meta.env.DEV && !("__TAURI_INTERNALS__" in window)) {
+    const { installMockBackend } = await import("./mock/backend");
+    const p = new URLSearchParams(location.search);
+    installMockBackend({
+      peekSeq: p.has("mockPeek") ? Number(p.get("mockPeek")) : undefined,
+      proposals: p.has("mockRows") ? Number(p.get("mockRows")) : undefined,
+      settings: p.get("mockRoot") === "none" ? { shared_root: null } : undefined,
+    });
+  }
+  mount(App, { target: document.getElementById("app")! });
+}
+void boot();

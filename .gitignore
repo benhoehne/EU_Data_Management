@@ -263,3 +263,7 @@ explorer/ui/dist/
 
 # the Python lib/ pattern above must not hide the Svelte UI sources
 !explorer/ui/src/lib/
+
+# Playwright (explorer/ui)
+explorer/ui/test-results/
+explorer/ui/playwright-report/

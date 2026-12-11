@@ -958,12 +958,14 @@ version = "0.0.1"
 dependencies = [
  "explorer-core",
  "minisign-verify",
+ "rusqlite",
  "semver",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
+ "tempfile",
 ]
 
 [[package]]

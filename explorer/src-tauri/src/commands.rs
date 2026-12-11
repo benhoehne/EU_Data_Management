@@ -7,10 +7,11 @@ use explorer_core::changeset::{write_to_inbox, Changeset, EntityType, Operation}
 use explorer_core::settings::{self, FolderCheck, Settings};
 use explorer_core::snapshot::{LoadedSnapshot, Loader};
 use serde::Serialize;
-use tauri::State;
+use tauri::{Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
-use crate::state::AppState;
+use crate::prefs::Prefs;
+use crate::state::{AppState, CurrentSnapshot};
 
 type CmdResult<T> = Result<T, String>;
 
@@ -25,10 +26,13 @@ pub struct SettingsView {
     pub app_version: String,
     pub config_dir: String,
     pub cache_dir: String,
+    pub csv_separator: String,
+    pub csv_decimal: String,
 }
 
 fn view(state: &AppState) -> SettingsView {
     let settings = state.settings.lock().expect("settings lock");
+    let prefs = state.prefs.lock().expect("prefs lock");
     SettingsView {
         shared_root: settings
             .shared_root
@@ -38,12 +42,15 @@ fn view(state: &AppState) -> SettingsView {
         app_version: state.version.to_string(),
         config_dir: state.config_dir.to_string_lossy().into_owned(),
         cache_dir: state.cache_dir.to_string_lossy().into_owned(),
+        csv_separator: prefs.csv_separator.clone(),
+        csv_decimal: prefs.csv_decimal.clone(),
     }
 }
 
+// async: all commands stay off the main thread (a sync command would run there)
 #[tauri::command]
-pub fn get_settings(state: State<'_, AppState>) -> SettingsView {
-    view(&state)
+pub async fn get_settings(state: State<'_, AppState>) -> CmdResult<SettingsView> {
+    Ok(view(&state))
 }
 
 /// Native folder dialog. Must be an `async` command: Tauri 2 runs synchronous commands on the
@@ -71,7 +78,8 @@ pub async fn create_subfolder(path: String) -> CmdResult<String> {
 }
 
 #[tauri::command]
-pub fn save_settings(
+pub async fn save_settings(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     shared_root: Option<String>,
     user_name: Option<String>,
@@ -86,7 +94,37 @@ pub fn save_settings(
         };
         current.save(&state.config_dir).map_err(err)?;
     }
+    notify_settings_changed(&app);
     Ok(view(&state))
+}
+
+/// CSV separator and decimal separator (validated through `CsvOptions`; a decimal comma next
+/// to a comma separator is refused).
+#[tauri::command]
+pub async fn save_csv_options(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    separator: String,
+    decimal: String,
+) -> CmdResult<SettingsView> {
+    {
+        let mut prefs = state.prefs.lock().expect("prefs lock");
+        let candidate = Prefs {
+            csv_separator: separator,
+            csv_decimal: decimal,
+            ..prefs.clone()
+        };
+        candidate.csv_options().map_err(err)?;
+        candidate.save(&state.config_dir).map_err(err)?;
+        *prefs = candidate;
+    }
+    notify_settings_changed(&app);
+    Ok(view(&state))
+}
+
+/// Tells every window (the main window reloads its snapshot) that the settings changed.
+fn notify_settings_changed(app: &tauri::AppHandle) {
+    let _ = app.emit("settings-changed", ());
 }
 
 fn shared_root(state: &AppState) -> CmdResult<PathBuf> {
@@ -99,17 +137,100 @@ fn shared_root(state: &AppState) -> CmdResult<PathBuf> {
         .ok_or_else(|| explorer_core::Error::NotConfigured.to_string())
 }
 
-// async: copies the snapshot out of the synced folder
+// async + worker thread: copies the snapshot out of the synced folder and hashes it
 #[tauri::command]
-pub async fn load_snapshot(state: State<'_, AppState>) -> CmdResult<LoadedSnapshot> {
-    let root = shared_root(&state)?;
-    Loader {
-        public_key: &state.public_key,
-        cache_dir: state.cache_dir.clone(),
-        app_version: state.version.clone(),
+pub async fn load_snapshot(app: tauri::AppHandle) -> CmdResult<LoadedSnapshot> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let root = shared_root(&state)?;
+        let loaded = Loader {
+            public_key: &state.public_key,
+            cache_dir: state.cache_dir.clone(),
+            app_version: state.version.clone(),
+        }
+        .load(&root)
+        .map_err(err)?;
+        let organisation_key = organisation_for(&state, &loaded.path)?;
+        *state.current.lock().expect("current lock") = Some(CurrentSnapshot {
+            path: loaded.path.clone(),
+            snapshot: loaded.snapshot.clone(),
+            seq: loaded.seq,
+            published_at: loaded.published_at.clone(),
+            organisation_key,
+        });
+        // the main window refreshes when the Settings window loaded the snapshot
+        let _ = app.emit("snapshot-loaded", loaded.seq);
+        Ok(loaded)
+    })
+    .await
+    .map_err(|e| format!("loading the snapshot failed to run: {e}"))?
+}
+
+fn organisation_for(state: &AppState, path: &std::path::Path) -> CmdResult<String> {
+    if let Some(key) = state
+        .prefs
+        .lock()
+        .expect("prefs lock")
+        .organisation_key
+        .clone()
+        .filter(|k| !k.trim().is_empty())
+    {
+        return Ok(key);
     }
-    .load(&root)
-    .map_err(err)
+    let conn = explorer_core::db::open_readonly(path).map_err(err)?;
+    Ok(explorer_core::query::view::guess_organisation_key(&conn)
+        .map_err(err)?
+        .unwrap_or_default())
+}
+
+/// What the Settings window shows about the snapshot the app is reading right now.
+#[derive(Serialize)]
+pub struct SnapshotInfo {
+    pub seq: u64,
+    pub snapshot: String,
+    pub published_at: String,
+    pub path: String,
+}
+
+#[tauri::command]
+pub async fn snapshot_info(state: State<'_, AppState>) -> CmdResult<Option<SnapshotInfo>> {
+    Ok(state
+        .current
+        .lock()
+        .expect("current lock")
+        .as_ref()
+        .map(|c| SnapshotInfo {
+            seq: c.seq,
+            snapshot: c.snapshot.clone(),
+            published_at: c.published_at.clone(),
+            path: c.path.to_string_lossy().into_owned(),
+        }))
+}
+
+/// Cheap poll (plan B2): verify and parse `manifest.json` only; never copies or prunes anything.
+#[derive(Serialize)]
+pub struct ManifestPeek {
+    pub seq: u64,
+    pub published_at: String,
+}
+
+#[tauri::command]
+pub async fn peek_snapshot(app: tauri::AppHandle) -> CmdResult<ManifestPeek> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let root = shared_root(&state)?;
+        let path = explorer_core::snapshot::data_root(&root).join("manifest.json");
+        let bytes =
+            explorer_core::signing::read_verified(&state.public_key, &path, "manifest.json")
+                .map_err(err)?;
+        let manifest = explorer_core::manifest::Manifest::parse(&bytes).map_err(err)?;
+        Ok(ManifestPeek {
+            seq: manifest.seq,
+            published_at: manifest.published_at,
+        })
+    })
+    .await
+    .map_err(|e| format!("manifest check failed to run: {e}"))?
 }
 
 #[derive(Serialize)]

@@ -72,6 +72,12 @@ jobs:
           npm ci
           npm run check
           npm test
+      - name: UI end-to-end tests (Playwright: axe scan, screenshots, keyboard flows)
+        # Vite dev build with the synthetic mock backend; Chromium only (no Tauri runtime needed)
+        working-directory: explorer/ui
+        run: |
+          npx playwright install chromium
+          npm run test:e2e
       - name: Format
         run: cargo fmt --all -- --check
       - name: Clippy

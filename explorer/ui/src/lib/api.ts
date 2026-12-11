@@ -2,12 +2,21 @@
 // layer (`mockIPC` from @tauri-apps/api/mocks) and never touch a real backend.
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  Counts,
+  Entity,
+  ExportOutcome,
   FolderCheck,
   InstallStarted,
   LoadedSnapshot,
+  ManifestPeek,
+  QueryRequest,
+  RecordDetail,
   SettingsView,
+  SnapshotInfo,
   UpdateCheck,
   UpdateOffer,
+  ViewMeta,
+  ViewResult,
   WrittenChangeset,
 } from "./types";
 
@@ -18,7 +27,20 @@ export const api = {
   createSubfolder: (path: string) => invoke<string>("create_subfolder", { path }),
   saveSettings: (sharedRoot: string | null, userName: string | null) =>
     invoke<SettingsView>("save_settings", { sharedRoot, userName }),
+  saveCsvOptions: (separator: string, decimal: string) =>
+    invoke<SettingsView>("save_csv_options", { separator, decimal }),
   loadSnapshot: () => invoke<LoadedSnapshot>("load_snapshot"),
+  snapshotInfo: () => invoke<SnapshotInfo | null>("snapshot_info"),
+  peekSnapshot: () => invoke<ManifestPeek>("peek_snapshot"),
+  collectionCounts: () => invoke<Counts>("collection_counts"),
+  viewColumns: (entity: Entity) => invoke<ViewMeta>("view_columns", { entity }),
+  runQuery: (request: QueryRequest, withFacets: boolean) =>
+    invoke<ViewResult>("run_query", { request, withFacets }),
+  getRecord: (entity: Entity, id: string) => invoke<RecordDetail>("get_record", { entity, id }),
+  exportRows: (request: QueryRequest, format: "xlsx" | "csv") =>
+    invoke<ExportOutcome>("export_rows", { request, format }),
+  openSettings: () => invoke<void>("open_settings"),
+  openAbout: () => invoke<void>("open_about"),
   writeTestChangeset: (baseSnapshotSeq: number) =>
     invoke<WrittenChangeset>("write_test_changeset", { baseSnapshotSeq }),
   checkUpdate: () => invoke<UpdateCheck>("check_update"),

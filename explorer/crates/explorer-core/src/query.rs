@@ -27,6 +27,10 @@ use serde::Serialize;
 use crate::db::{fold_text, parse_day_text, parse_number, register_functions};
 use crate::error::{Error, Result};
 
+// B5 (additive): record detail for the inspector and the request/response layer of the UI.
+pub mod detail;
+pub mod view;
+
 pub const BLANK: &str = "(blank)";
 pub const MAX_PAGE_SIZE: u32 = 500;
 pub const MAX_EXPORT_ROWS: u64 = 100_000;
