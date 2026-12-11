@@ -57,10 +57,20 @@ empty in the app).
    to `CsvOptions`; Playwright + axe + screenshots; generated TS types instead of hand-copied.
 3. **B6 / B6a UI** after B5: core is merged; build the screens on its API. Warn about overlapping
    candidates before a merge decision (B6-core open point 1).
-4. **Fields from the owner's list**: once `tmp/field-decisions.md` is filled in, build an operator
-   command that defines fields from a local file (no names in the repo) and, if approved, an additive
-   `add_choices` operation (contract v1.2). Later: import of the 554 list rows with a review list
-   (counts: 343 unique acronym match, 77 ambiguous, 134 none).
+4. **Fields from the owner's list** (owner decided 2026-12-11; decisions in git-ignored
+   `tmp/field-decisions.md`, real definitions in git-ignored `sync/runtime/fields.toml`: Status (14),
+   Fachgebiet (5), Berater (5), Institut (71) as dropdowns; Kontaktdaten Projektleiter, Bemerkung Status,
+   Interne Bemerkung, Anschubfinanzierung as text; Overhead as number; on proposals **and** projects;
+   all visible to all app users; **no import of the old list rows – fields start empty**).
+   - Package a (agent `fields-v1.2`, running): `add_choices` (contract v1.2) + `portal-sync fields apply`.
+   - Package b (after B5 merges): portal-derived columns in Python explore + Rust query with parity:
+     own organisation's role, own requested EU contribution ("Antragssumme"), call year
+     ("Ausschreibungsjahr"), own EU contribution of the linked project ("Bewilligungssumme"); acronym
+     and title as separate columns. Own row = partner `source_key` == `organisation_key` (no PIC in the
+     repo). Plus carry-over: a project shows its linked proposal's user values when it has none of its
+     own (rules for edits/multiple links to be fixed in the brief). Checked against the owner's list
+     (counts only): role 318/323, call year 304/312, requested sum = own share 98/165 (+56 within 5 %).
+   - Fixed on the way: `cycle` phase 3 now creates the A4 number links (fresh master had 0; 341 on a copy).
 
 ## 3. Open owner decisions / questions
 
