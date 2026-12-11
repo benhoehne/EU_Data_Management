@@ -14,7 +14,8 @@ green after every merge (commands in §5 and `CLAUDE.md`). Per-step reports: `do
 macOS in-place update). **v0.0.5** released and verified (tag on `b7373c8`: personal fields, G-D2
 polish, resizable columns, copy / Filter by this value). The automatic in-place update 0.0.4 → 0.0.5
 worked on the Mac (replaced + restarted, no *Open Anyway*); Windows in-place update still to test.
-Next release: propose, do not tag without the owner.
+**v0.0.6** released and verified 2026-12-12 (tag on `2033835`): the version for the tester pilot
+(B8) the following week; one-page `docs/tester-sheet.md`. Next release: propose, do not tag without the owner.
 
 **Done on 2026-12-11** (all in `progress.md`): Mac setup, Dependabot, release environment, G3 contract
 freeze (v1 → v1.3 additive since), G-D1 design approval, B1 Svelte shell, identity/query/ops/sync
