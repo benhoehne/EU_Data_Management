@@ -12,6 +12,7 @@ param(
   [Parameter(Mandatory = $true)][string]$Scripts
 )
 $ErrorActionPreference = 'Stop'
+if ($env:CI -ne 'true') { throw 'refusing to run outside CI (creates and deletes a local user account)' }
 $name = 'eude_ci_user'
 $work = 'C:\Users\Public\eude-ci'
 # a throw-away password that satisfies the complexity policy; the account lives for minutes
@@ -36,7 +37,7 @@ try {
   $p = Start-Process -FilePath $pwsh -Credential $credential -LoadUserProfile -WorkingDirectory $work -PassThru -Wait `
     -RedirectStandardOutput $out -RedirectStandardError $err `
     -ArgumentList @('-NoProfile', '-File', (Join-Path $work 'check_installer.ps1'), '-Setup', (Join-Path $work 'setup.exe'),
-                    '-ContentCheck', (Join-Path $work 'check_bundle_contents.py'), '-Python', $python, '-RequireStandardUser')
+                    '-ContentCheck', (Join-Path $work 'check_bundle_contents.py'), '-Python', $python, '-RequireStandardUser', '-AllowDestructive')
   Get-Content $out -ErrorAction SilentlyContinue
   Get-Content $err -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "stderr: $_" }
   if ($p.ExitCode -ne 0) { throw "the standard-user run failed (exit code $($p.ExitCode))" }

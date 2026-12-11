@@ -14,7 +14,8 @@ user and proves:
     without entries is not.
 
 Usage:  pwsh -File explorer/scripts/check_installer.ps1 -Setup path\to\setup.exe
-        [-ContentCheck explorer/scripts/check_bundle_contents.py] [-Python <python.exe>] [-RequireStandardUser]
+        [-ContentCheck explorer/scripts/check_bundle_contents.py] [-Python <python.exe>] [-RequireStandardUser] [-AllowDestructive]
+Only runs when CI=true or with -AllowDestructive (it deletes the app's settings, cache and queue).
 
 -RequireStandardUser fails when the process is elevated or in the Administrators group (used by
 check_installer_standard_user.ps1). Without it the CI runner user (an administrator who is NOT
@@ -26,14 +27,21 @@ param(
   [string]$BundleId = 'de.eudatamanagement.explorer',
   [string]$ContentCheck = '',
   [string]$Python = 'python',
-  [switch]$RequireStandardUser
+  [switch]$RequireStandardUser,
+  [switch]$AllowDestructive
 )
 $ErrorActionPreference = 'Stop'
+# This script deletes the app's settings and cache folders (and installs/uninstalls the app) to
+# test the uninstaller: on a real machine that would wipe a real pending queue.
+if ($env:CI -ne 'true' -and -not $AllowDestructive) {
+  throw 'refusing to run outside CI: it deletes the settings, cache and pending queue of EU Data Explorer. Pass -AllowDestructive on a throw-away machine.'
+}
 
+# Program Files: only the top level is compared (a program would appear as a new folder there);
+# walking the whole tree several times takes minutes on a runner.
 function Snapshot-Tree($path) {
   if (-not (Test-Path $path)) { return @() }
-  Get-ChildItem $path -Recurse -Force -ErrorAction SilentlyContinue |
-    ForEach-Object { "$($_.FullName)|$($_.Length)" } | Sort-Object
+  @(Get-ChildItem $path -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.Name } | Sort-Object)
 }
 
 function Snapshot-Hashes($path) {
@@ -81,7 +89,7 @@ foreach ($p in @($localData, $roamingData)) { if (Test-Path $p) { Remove-Item $p
 
 $programFiles = @($env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ }
 $beforePF = @{}
-foreach ($p in $programFiles) { $beforePF[$p] = (Snapshot-Tree $p | Measure-Object).Count }
+foreach ($p in $programFiles) { $beforePF[$p] = @(Snapshot-Tree $p) }
 $beforeHKLM = @(Snapshot-HKLM)
 $beforeServices = Snapshot-Services
 $beforeTasks = Snapshot-Tasks
@@ -89,8 +97,7 @@ $beforeTasks = Snapshot-Tasks
 function Assert-NothingSystemWide {
   Assert-Same $beforeHKLM @(Snapshot-HKLM) 'HKLM uninstall keys'
   foreach ($p in $programFiles) {
-    $now = (Snapshot-Tree $p | Measure-Object).Count
-    if ($now -ne $beforePF[$p]) { throw "$p changed ($($beforePF[$p]) -> $now entries)" }
+    Assert-Same $beforePF[$p] @(Snapshot-Tree $p) "the top level of $p"
   }
   Assert-Same $beforeServices (Snapshot-Services) 'the list of services'
   Assert-Same $beforeTasks (Snapshot-Tasks) 'the list of scheduled tasks'

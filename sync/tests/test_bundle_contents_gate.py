@@ -51,3 +51,17 @@ def test_main_exit_codes(tmp_path, capsys):
     assert gate.main(["x", str(tmp_path)]) == 1
     assert gate.main(["x", str(tmp_path / "missing")]) == 1
     assert "ERROR" in capsys.readouterr().out
+
+
+def test_markers_across_a_chunk_boundary_and_compiled_programs(tmp_path, monkeypatch):
+    monkeypatch.setattr(gate, "CHUNK", 4096)
+    secret = generate_keypair().secret_key_file().encode()
+    blob = b"\x00" * (4096 - 20) + secret + b"\x00" * 5000
+    (tmp_path / "big.bin").write_bytes(blob)
+    assert any("secret" in p for p in gate.file_problems(tmp_path / "big.bin"))
+    # a compiled program may quote the HIG url in a string; the public key line is never a finding
+    pair = generate_keypair()
+    program = b"MZ" + b"\x00" * 8 + gate.HIG_MARKER + b"untrusted comment: minisign public key: ABCD secret key" + b"\x00" * 8
+    (tmp_path / "noext").write_bytes(program)
+    assert gate.file_problems(tmp_path / "noext") == []
+    assert pair.public_key_file()

@@ -15,7 +15,7 @@
   }
 </script>
 
-<div class="update-notice" role="status">
+<div class="update-notice" class:shown={app.updateOffer && !app.updateNoticeDismissed} role="status">
   {#if app.updateOffer && !app.updateNoticeDismissed}
     <CircleArrowUp size={16} aria-hidden="true" />
     <span>Update available: version {app.updateOffer.version} of EU Data Explorer.</span>
@@ -25,8 +25,9 @@
 </div>
 
 <style>
-  .update-notice:empty { display: none; }
-  .update-notice {
+  /* The live region is always in the DOM (so the text is announced when it appears) but has no
+     box of its own while empty: padding, border and background belong to `.shown`. */
+  .update-notice.shown {
     display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3);
     padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--separator);
     background: var(--fill-2); font-size: var(--text-footnote);

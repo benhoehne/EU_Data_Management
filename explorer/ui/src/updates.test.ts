@@ -35,6 +35,16 @@ describe("automatic update check (B7)", () => {
     expect(screen.queryByText(/Update available: version/)).not.toBeInTheDocument();
   });
 
+  it("an empty live region takes no space when there is no update", async () => {
+    useMock({ proposals: 30, projects: 5 });
+    const { container } = render(App);
+    await waitFor(() => expect(app.startupChecked).toBe(true));
+    const region = container.querySelector(".update-notice")!;
+    expect(region.getAttribute("role")).toBe("status");
+    expect(region.classList.contains("shown")).toBe(false);
+    expect((region.textContent ?? "").trim()).toBe("");
+  });
+
   it("does nothing when the setting is off", async () => {
     const backend = useMock({ proposals: 30, projects: 5, updateOffer: "0.0.9", settings: { auto_update_check: false } });
     render(App);

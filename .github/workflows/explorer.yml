@@ -137,7 +137,10 @@ jobs:
         with:
           workspaces: explorer
       - name: Install the Tauri CLI
-        run: cargo install tauri-cli --version "^2" --locked
+        # Pinned: explorer/src-tauri/nsis/installer.nsi is a copy of the NSIS template of
+        # tauri-bundler 2.11.0, which is what tauri-cli 2.13.0 ships (its Cargo.lock). Moving the
+        # pin means re-copying the template (see docs/windows-deployment.md).
+        run: cargo install tauri-cli --version "=2.13.0" --locked
       - name: Build installers (version ${{ inputs.version || '0.0.1' }})
         working-directory: explorer/src-tauri
         shell: bash
@@ -172,6 +175,7 @@ jobs:
           Write-Host "OK: $($setup.Name) requests asInvoker"
       - name: "Silent per-user install, update and uninstall (B7: Programs folder, HKCU only, pending changes kept)"
         if: runner.os == 'Windows'
+        timeout-minutes: 20
         shell: pwsh
         run: |
           $setup = Get-ChildItem explorer/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
@@ -182,6 +186,7 @@ jobs:
         # The runner account is an administrator, so a local standard user can be created. This
         # step has not been proven on the runner yet: a failure is reported, not blocking.
         continue-on-error: true
+        timeout-minutes: 20
         shell: pwsh
         run: |
           $setup = Get-ChildItem explorer/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
