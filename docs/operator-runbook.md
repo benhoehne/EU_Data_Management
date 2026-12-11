@@ -4,6 +4,9 @@ For the person who runs `portal-sync`. Everything is started by hand (D9); nothi
 Commands run from `sync/` (or anywhere, if `portal-sync` is on the path). Local data lives in the
 git-ignored `sync/runtime/`. No real path, key or record ever goes into Git.
 
+For the end users of the app (install, first start, editing, PIs, matches), point them to
+[`docs/user-guide.md`](user-guide.md). Edits they send reach everyone only after your next run.
+
 ## One-time setup (per machine)
 
 1. `sync/runtime/config.toml`: add the shared folder (see `sync/config.example.toml`):

@@ -41,6 +41,7 @@ pub fn run() {
             commands::save_csv_options,
             commands::save_language,
             commands::set_ui_language,
+            commands::save_auto_update_check,
             commands::load_snapshot,
             commands::snapshot_info,
             commands::peek_snapshot,

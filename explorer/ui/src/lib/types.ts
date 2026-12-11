@@ -11,6 +11,8 @@ export interface SettingsView {
   csv_decimal: string;
   /** `system`, `en`, `de`, `fr` or `es`. */
   language: string;
+  /** B7: check for a new app version at start and daily (default true). */
+  auto_update_check: boolean;
 }
 
 export interface FolderCheck {

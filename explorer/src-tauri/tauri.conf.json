@@ -39,7 +39,10 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "languages": ["English", "German"]
+        "languages": ["English", "German", "French", "Spanish"],
+        "displayLanguageSelector": false,
+        "template": "nsis/installer.nsi",
+        "installerHooks": "nsis/hooks.nsh"
       },
       "webviewInstallMode": {
         "type": "embedBootstrapper",

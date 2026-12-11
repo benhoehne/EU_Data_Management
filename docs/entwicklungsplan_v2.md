@@ -163,6 +163,7 @@ progress.md   stays at the root
 | D12 | CSV dialect | proposed | UTF-8 with BOM, separator configurable, default `;`; decimal separator default `,` (owner 2026-12-11) |
 | D13 | Who may create new fields | **decided 2026-12-11 (owner)** | Everyone may create; field definitions become active on ingest; operator can archive. The operator predefines fields from a local, git-ignored file (`portal-sync fields apply`); dropdown values can be added later (`add_choices`, contract v1.2), never removed or renamed. Optional admin list in the manifest. Field type `match_key` reserved for fields used by matching (PI is the first, predefined by the operator) |
 | D14 | Notification on failed cycle | proposed | Console report only (runs are manual and attended) |
+| D18 | Teams (groups) and shared field sets | **decided 2026-12-11 (owner)** | **Option B** (step B9): teams organise fields and views; editing a team's fields limited to its members, checked by the app and at ingest; no real access control. Membership maintained by the operator in a local file (`portal-sync teams apply`). The owner's list fields (Status, Fachgebiet, Berater, Institut, …) become the owner's team fields |
 
 ---
 
@@ -688,6 +689,50 @@ all text pairs in light and dark mode (incl. the derived dark-mode accent).
   record hidden and resolvable; conflict view for a candidate decided elsewhere; parity with
   the Python ingest on the fixture (accept/reject produce the same final state).
 
+### ◆ D18 / Step B9 – Teams and shared field sets (raised by the owner 2026-12-11)
+**Need:** several teams use the Explorer. Each team (e.g. the owner and two colleagues) works with
+its own set of fields and wants to maintain those fields together; other teams have their own
+shared fields. Today every user field is global: visible and editable for everyone (D13), and the
+app knows only a self-declared user name (Settings), no logins.
+
+**Constraint (any option):** the snapshot is one file in the shared folder that every app user
+can read, and changesets carry a self-declared author. Without authentication, teams can
+**organise and guard against mistakes**, but cannot hide data from or stop a determined
+colleague. Real access control would need separate shared folders per team with OneDrive
+permissions (option C).
+
+**Options:**
+- **A – Teams as organisation only.** Teams and their members are published; a field can belong
+  to a team; the app shows "My team's fields" first (inspector section, default columns, a
+  "Team" filter in the column chooser) and hides other teams' fields by default (one click to
+  show). Everyone can still edit everything.
+- **B – A + edit guard (recommended).** Fields of a team are editable in the app only by its
+  members; ingest rejects a `set_value`/`add_choices` on a team field whose author is not a
+  member (conflict with reason, like other conflicts). Global fields (no team, e.g. PI) stay
+  editable by everyone. Honest wording in the UI: "Only members of <team> can change this field."
+- **C – Real separation.** Per-team shared folders/snapshots with OneDrive permissions; the
+  operator publishes several snapshots. Large change to A6/B2/B7; only if team data must be
+  confidential.
+
+**Sketch for A/B (contract v1.3, additive):**
+- New published tables `teams` (`key`, `label`) and `team_members` (`team_key`, `user`);
+  `field_definitions.team_key` (nullable, NULL = global). Alembic revision for the master.
+- Operator maintains teams like fields: `portal-sync teams apply <local file>` (git-ignored,
+  contains names), idempotent, never deletes silently; moving a field to another team is an
+  operator action.
+- Users pick their identity from the published member list in Settings (instead of free text),
+  so author names match team membership; a user may be in several teams.
+- `define_field` gets an optional `team` (only a team the author belongs to; default: the
+  author's team if exactly one, else global – decided in the sheet).
+- Saved column sets per team ("team view"); export follows the visible columns.
+- Ingest (B): membership check for team fields; tests for member/non-member/global.
+- **Tests:** contract fixtures with two teams; parity cases for team filtering/visibility in
+  Python and Rust; ingest guard; UI: team section, hidden-by-default, read-only for non-members.
+
+**Decided 2026-12-11 (owner):** option **B**; other teams can see a team's fields (hidden by
+default, one click); membership maintained by the **operator** via a local file; the owner's
+existing list fields become the owner's team fields.
+
 ### ⛩ G6 – Core parity
 All parity tests (query, export) green on Windows and macOS.
 
@@ -763,6 +808,7 @@ release published via `releases/`.
                                                ├─ A6 cycle/publish/recover/release → A8
                                                └─ B0 → 🛑 G-D1 → B1 → B2 → B3 → B4 → G6
                                                      → B5 → B6 → B6a → G-D2
+                                                               D18 ✅ → B9 teams (backend now, UI after i18n)
                                                                          ↓
                           G7 (needs A2, A3, A6, B6a) → 🛑 G2 → B7 → 🛑 G8 → B8 → G9
                                                                                    ↓
@@ -789,6 +835,7 @@ release published via `releases/`.
 | 5 | Microsoft Lists: decided last (C0); IT prerequisites only if C0 = yes | C0 |
 | 6 | ✅ Matching decided by users via PI (D11). Open: who reviews the G1 identity report and the G2 sample | G1 / G2 |
 | 7 | Should a second match key besides PI be predefined (e.g. PI e-mail, faculty)? | G2 |
+| 8 | ✅ D18 teams decided 2026-12-11: option B, operator-maintained membership, owner's list fields → owner's team | B9 |
 
 ---
 

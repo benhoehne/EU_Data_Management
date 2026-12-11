@@ -46,6 +46,7 @@ export const api = {
     invoke<SettingsView>("save_csv_options", { separator, decimal }),
   saveLanguage: (language: string) => invoke<SettingsView>("save_language", { language }),
   setUiLanguage: (language: string) => invoke<void>("set_ui_language", { language }),
+  saveAutoUpdateCheck: (enabled: boolean) => invoke<SettingsView>("save_auto_update_check", { enabled }),
   loadSnapshot: () => invoke<LoadedSnapshot>("load_snapshot"),
   snapshotInfo: () => invoke<SnapshotInfo | null>("snapshot_info"),
   peekSnapshot: () => invoke<ManifestPeek>("peek_snapshot"),

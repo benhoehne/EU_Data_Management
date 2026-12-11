@@ -25,6 +25,8 @@ export function safeOff(off: unknown) {
 export type View = "proposals" | "projects" | "matches" | "conflicts";
 
 export const POLL_MS = 2 * 60 * 1000; // plan B2: re-check the manifest every 2 minutes and on focus
+export const UPDATE_CHECK_MS = 24 * 60 * 60 * 1000; // B7: look for a new app version at start and daily
+const UPDATE_RETRY_MS = 60 * 60 * 1000; // after a failed check (offline, proxy): try again in an hour
 
 /** Shared UI state (Svelte 5 runes). One instance per window. */
 class AppState {
@@ -37,8 +39,12 @@ class AppState {
   latestSeq = $state<number | null>(null);
   updateOffer = $state<UpdateOffer | null>(null);
   loadingSnapshot = $state(false);
-  /** The update check runs once per start. */
+  /** True once the first update check of this start ran (kept for tests). */
   startupChecked = false;
+  /** B7: when the last automatic update check started (ms); 0 = not yet. */
+  lastUpdateCheck = 0;
+  /** B7: "Later" hides the notice for this version until the next start. */
+  updateNoticeDismissed = $state(false);
   private pollTimer: ReturnType<typeof setInterval> | undefined;
 
   newSnapshotAvailable = $derived(
@@ -133,19 +139,31 @@ class AppState {
     }
   }
 
+  /** Automatic update check (B7): at start, then every 24 hours while running (the 2-minute poll
+   *  and the window focus call this; it does nothing until 24 hours have passed). Never blocks
+   *  (async IPC), never shows an error, and does nothing when the user switched it off. */
   async checkUpdateQuietly() {
-    if (this.startupChecked) return;
+    if (this.settings?.auto_update_check === false) return;
+    const now = Date.now();
+    if (this.lastUpdateCheck && now - this.lastUpdateCheck < UPDATE_CHECK_MS) return;
+    this.lastUpdateCheck = now;
     this.startupChecked = true;
     try {
-      this.updateOffer = (await api.checkUpdate()).offer;
+      const offer = (await api.checkUpdate()).offer;
+      if (offer?.version !== this.updateOffer?.version) this.updateNoticeDismissed = false;
+      this.updateOffer = offer;
     } catch {
+      this.lastUpdateCheck = now - UPDATE_CHECK_MS + UPDATE_RETRY_MS;
       /* the Settings window shows update errors */
     }
   }
 
   /** Poll on window focus and every two minutes; returns a stop function. */
   startPolling(): () => void {
-    const check = () => void this.checkManifest();
+    const check = () => {
+      void this.checkManifest();
+      void this.checkUpdateQuietly();
+    };
     window.addEventListener("focus", check);
     this.pollTimer = setInterval(check, POLL_MS);
     return () => {
@@ -166,6 +184,7 @@ class AppState {
       listen("settings-changed", async () => {
         const before = this.settings?.shared_root;
         await this.init();
+        void this.checkUpdateQuietly(); // the automatic check may just have been switched on
         // only a different folder needs a new snapshot; a name or CSV change must not reset the view
         if (this.settings?.shared_root && this.settings.shared_root !== before) await this.reload();
       }),

@@ -156,6 +156,15 @@
     }
   }
 
+  async function saveAutoUpdate(event: Event) {
+    const enabled = (event.currentTarget as HTMLInputElement).checked;
+    try {
+      app.settings = await api.saveAutoUpdateCheck(enabled);
+    } catch (e) {
+      updateStatus = { kind: "error", text: errorText(e) };
+    }
+  }
+
   async function install() {
     if (!offer || installing) return;
     installing = true;
@@ -264,6 +273,10 @@
       <button type="button" class="primary" onclick={checkForUpdate} disabled={installing}>{t("settings.check")}</button>
       {#if offer}<button type="button" class="primary" onclick={install} disabled={installing}>{t("settings.install")}</button>{/if}
     </div>
+    <label class="check">
+      <input type="checkbox" checked={app.settings?.auto_update_check ?? true} onchange={saveAutoUpdate} />
+      {t("settings.autoUpdate")}
+    </label>
     <Status status={updateStatus} />
   </section>
 

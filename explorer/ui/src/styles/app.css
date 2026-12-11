@@ -91,6 +91,8 @@ main { flex: 1; display: flex; flex-direction: column; min-height: 0; background
 .nav-item[aria-current="page"] svg { color: var(--accent-text); }
 .nav-label { flex: 1; }
 .nav-count { color: var(--label-2); font-size: var(--text-footnote); font-variant-numeric: tabular-nums; }
+/* on the selected item's fill, secondary grey drops below 4.5:1 in dark mode (CI axe, Windows) */
+.nav-item[aria-current="page"] .nav-count { color: var(--label); }
 
 /* ---- Toolbar ---- */
 .toolbar {
