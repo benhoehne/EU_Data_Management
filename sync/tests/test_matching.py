@@ -531,6 +531,21 @@ def test_links_by_number_idempotent_unmatched_stay_unlinked(session):
     assert session.execute(text("SELECT COUNT(*) FROM proposal_project_links")).scalar() == 1
 
 
+def test_cycle_matching_hook_creates_number_links(session):
+    """Phase 3 of `cycle` must create the A4 links, not only `portal-sync matches generate`."""
+    from portal_sync.ops.matching_hooks import load_hooks
+
+    add_proposal(session, "p1", number="111")
+    add_project(session, "j1", number="111")
+    summary = load_hooks().generate_candidates(session, at="2026-01-01T00:00:00Z")
+    assert "links by number: created=1" in summary
+    rows = session.execute(text(
+        "SELECT proposal_id, project_id, link_source FROM proposal_project_links")).all()
+    assert [tuple(r) for r in rows] == [("p1", "j1", "number")]
+    again = load_hooks().generate_candidates(session, at="2026-01-01T00:00:00Z")
+    assert "created=0 already=1" in again
+
+
 def test_links_by_number_skips_ambiguous_and_other_org(session):
     add_proposal(session, "p1", number="111")
     add_proposal(session, "p1b", number="111", key="other-key")

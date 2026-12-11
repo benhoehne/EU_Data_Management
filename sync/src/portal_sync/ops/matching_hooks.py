@@ -76,7 +76,14 @@ def load_hooks() -> MatchingHooks:
             session, merge_id=merge_id, author=author, changeset_id=changeset_id))
 
     def generate(session, *, at=None):
-        return matching.generate_candidates(session)
+        # Exact-number proposal -> project links (A4) belong to the same phase as in
+        # `portal-sync matches generate`; they are idempotent and never guess.
+        from ..services.links import link_by_number
+
+        links = link_by_number(session)
+        report = matching.generate_candidates(session)
+        return (f"links by number: created={links.created} already={links.already_linked} "
+                f"ambiguous={links.ambiguous}; {report}")
 
     return MatchingHooks(
         decide_match=decide, create_match=create, undo_merge=undo, generate_candidates=generate
