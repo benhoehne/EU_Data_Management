@@ -7,7 +7,7 @@ from portal_sync.persistence.models import Proposal
 NEWER_TABLES = {
     "export_runs", "excel_export_states", "field_definitions", "entity_field_values",
     "edit_log", "applied_changesets", "match_candidates", "merge_log", "publish_log",
-    "entity_aliases", "acronym_history", "handover_log",
+    "entity_aliases", "acronym_history", "handover_log", "teams", "team_members",
 }
 
 
@@ -28,7 +28,7 @@ def test_new_database_uses_versioned_migrations(tmp_path):
     database.upgrade_db(engine)
     assert inspect(engine).has_table("excel_export_states")
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0008"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0009"
         assert connection.scalar(text("PRAGMA user_version")) == 1
 
 
@@ -71,7 +71,7 @@ def test_legacy_create_all_database_is_stamped_and_upgraded(tmp_path):
     database.upgrade_db(engine)
     assert inspect(engine).has_table("export_runs")
     with engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0008"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0009"
         assert connection.scalar(text("SELECT COUNT(*) FROM proposals")) == 1
         # annotation carried over into a user field
         assert connection.scalar(text(

@@ -65,6 +65,13 @@ def test_recover_restores_user_data_matches_merges_and_links(env):
     result = recover_from_snapshot(env.cfg, snapshot)
     assert result.verified_manifest["seq"] == 1
     assert dump(env.master, columns) == before
+    # teams (contract v1.3) are published and restored too, with the field assignment
+    con = env.db()
+    assert con.execute("SELECT key FROM teams ORDER BY key").fetchall() == [("team_a",), ("team_b",)]
+    assert con.execute("SELECT COUNT(*) FROM team_members").fetchone() == (3,)
+    assert con.execute("SELECT key FROM field_definitions WHERE team_key='team_a'").fetchall() == [
+        ("review_state",)]
+    con.close()
     # source_hash is published and restored (the raw payload column exists again, empty)
     con = env.db()
     assert con.execute("SELECT COUNT(*) FROM proposals WHERE source_hash=''").fetchone()[0] == 0

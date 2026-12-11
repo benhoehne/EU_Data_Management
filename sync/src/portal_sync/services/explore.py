@@ -161,6 +161,7 @@ class Column:
     attr: str | None = None  # model attribute; None = derived
     filter: str | None = None  # None | multi | contains | range
     default: bool = True
+    team_key: str | None = None  # user-field columns of a team field (contract v1.3); else None
 
 
 def _c(key, label, kind, attr="same", filter=None, default=True):
@@ -238,11 +239,13 @@ class UserField:
     key: str
     label: str
     type: str
+    team_key: str | None = None  # contract v1.3: NULL = global field
 
 
 def load_user_fields(session: Session, entity: EntityType) -> tuple[UserField, ...]:
     rows = session.execute(
-        select(FieldDefinition.id, FieldDefinition.key, FieldDefinition.label, FieldDefinition.type)
+        select(FieldDefinition.id, FieldDefinition.key, FieldDefinition.label,
+               FieldDefinition.type, FieldDefinition.team_key)
         .where(FieldDefinition.entity_type == SINGULAR[entity], FieldDefinition.archived_at.is_(None))
         .order_by(FieldDefinition.key)
     )
@@ -259,7 +262,8 @@ def user_field_column(field_: UserField) -> Column:
         kind, filter_ = "enum", "multi"
     else:
         kind, filter_ = "text", "contains"
-    return Column(USER_FIELD_PREFIX + field_.key, field_.label, kind, field_.id, filter_, False)
+    return Column(USER_FIELD_PREFIX + field_.key, field_.label, kind, field_.id, filter_, False,
+                  field_.team_key)
 
 
 def columns_for(entity: EntityType, user_fields: tuple[UserField, ...] = ()) -> tuple[Column, ...]:

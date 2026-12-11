@@ -147,6 +147,52 @@ portal-sync fields apply runtime/fields.toml             # apply to the master
 - Dropdown values can also be added by every user in the app (`add_choices`); this command is for the
   values you want in place from the start. Removing or renaming a value is not supported.
 
+## Teams: `portal-sync teams apply` (contract v1.3)
+
+Teams organise fields (plan D18/B9): a field can belong to a team, and only the members of that
+team can change it. Fields without a team (for example `pi`) stay open to everybody. **This is a
+guard against mistakes, not security**: there are no logins, the app only knows the self-declared
+user name, and everybody can read the whole snapshot. Keep a local file at `sync/runtime/teams.toml`
+(git-ignored, it holds names; start from `sync/teams.example.toml`):
+
+```toml
+[[team]]
+key = "team_a"                       # ^[a-z][a-z0-9_]{0,63}$
+label = "Team A"
+members = ["Person 1", "Person 2"]   # the names as users enter them in Settings
+fields = ["status", "notes"]         # existing field keys (both entity types) of this team
+```
+
+```
+portal-sync teams apply runtime/teams.toml --dry-run   # print the plan, write nothing
+portal-sync teams apply runtime/teams.toml             # apply to the master
+portal-sync teams apply runtime/teams.toml --remove-missing   # also drop members the file lacks
+portal-sync teams apply runtime/teams.toml --move-fields      # allow moving a field between teams
+```
+
+- The fields must exist already (`fields apply`, or created in the app); a missing key is an error.
+- Idempotent. A team is created (or its label updated), members of the file are added, listed fields
+  get `team_key`. One output line per change; `unchanged` lines for what was already as in the file.
+- **Nothing is removed silently.** Members that the database has but the file lacks are only
+  *reported*; `--remove-missing` removes them. A field of another team is refused unless you pass
+  `--move-fields`. A field that is in the team but missing from the file is reported and stays. No
+  team, field or value is ever deleted.
+- Refused: portal fields, archived fields, match keys (`pi` stays global). Any error stops the whole
+  run before anything is written (exit code 2, one line). Takes the cycle lock; refused on a
+  handed-over master (exit 36); `--dry-run` works on a throw-away copy.
+- **Names:** the app writes the user name from Settings reduced to ASCII (`Person 1` becomes the
+  author `Person_1`, `Jürgen` becomes `J_rgen`). Membership therefore compares names that way
+  (case-insensitive, every character outside `A-Z a-z 0-9 _ -` counts as `_`), so `Person 1` in the
+  file matches a user who typed `Person 1` or `person_1`. Two different names that reduce to the
+  same string cannot be told apart.
+- At ingest, a `set_value`, `add_choices` or `archive_field` on a team field by a non-member is a
+  **conflict** ("only members of Team A can change this field"), and so is a `define_field` that
+  names a team the author is not in. The author sees it in the app's Conflicts view. An app that
+  predates teams (0.0.3/0.0.4) shows the field as editable; its edits come back as such conflicts.
+- Run `portal-sync cycle` afterwards to publish; users see teams and assignments with the next
+  snapshot. The real file is machine-local (`docs/local-files.md`); it is not needed to recover
+  (teams and members are published in the snapshot and restored by `recover`).
+
 ## Moving the operator role to the other machine
 
 The operator role (master database, `cycle [--fetch]`, publish) may run on the owner's Mac **or**

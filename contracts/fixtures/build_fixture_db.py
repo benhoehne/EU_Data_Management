@@ -10,7 +10,8 @@ files (verified by ``sync/tests/test_contract.py``).  Needs ``portal_sync`` impo
 Content (enough for Python and Rust tests of every contract feature):
   * 4 proposals, 3 projects (+ partners, one proposal->project link)
   * user fields: ``pi`` (match key, predefined), ``notes`` (text), ``priority`` (choice),
-    one archived field
+    one archived field; teams ``team_a`` (alice, bob) and ``team_b`` (carol) with the team
+    field ``review_state`` (team_a); all other fields are global (contract v1.3)
   * entity_field_values with versions > 1, edit_log, applied_changesets (one per status)
   * match_candidates in every status/kind, one merge (``merged_into`` set) and one undone merge
 """
@@ -322,6 +323,25 @@ def populate(con: sqlite3.Connection) -> None:
         if amount is not None:
             value("proposal", eid, f_amount, amount, 1, "alice", T1)
         value("proposal", eid, f_due, due, 1, "alice", T1)
+
+    # teams (contract v1.3): two synthetic teams, one team field (``review_state``, team_a) next
+    # to the global fields ``pi`` / ``notes`` / ``priority``; alice and bob are in team_a, carol
+    # in team_b, dave in no team.
+    for tkey, tlabel, members in (
+        ("team_a", "Team A", ("alice", "bob")), ("team_b", "Team B", ("carol",)),
+    ):
+        insert(con, "teams", {"key": tkey, "label": tlabel})
+        for member in members:
+            insert(con, "team_members", {"team_key": tkey, "user": member})
+    f_review = uid("f:review_state")
+    insert(con, "field_definitions", {
+        "id": f_review, "entity_type": "proposal", "key": "review_state",
+        "label": "Review state", "type": "choice",
+        "is_match_key": 0, "choices_json": json.dumps(["open", "in review", "done"]),
+        "owner": "user", "created_by": "alice", "created_at": T1, "archived_at": None,
+        "team_key": "team_a",
+    })
+    value("proposal", "p1", f_review, "in review", 1, "alice", T1)
 
     # earlier acronyms (``acronym_history``; entity_type is the plural name)
     for etype, eid, acronym in (

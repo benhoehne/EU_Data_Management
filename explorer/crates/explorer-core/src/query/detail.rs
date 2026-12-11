@@ -16,6 +16,7 @@ use super::{
     Context, Entity, USER_FIELD_PREFIX,
 };
 use crate::error::{Error, Result};
+use crate::teams::field_team_info;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct DetailField {
@@ -82,6 +83,15 @@ pub struct UserFieldValue {
     /// non-merged) proposal. `value` is then the inherited value; `value_version`, `updated_*`
     /// stay those of the project's own (empty) cell, and an edit writes the project's own field.
     pub inherited_from: Option<String>,
+    /// Team fields only (contract v1.3; all three are left out of the JSON for a global field):
+    /// the owning team, its label and whether the current user may change the field. The last
+    /// one is only known when the caller passes the user (`record_detail_as`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub team_key: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub team_label: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub editable_by_me: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -104,6 +114,16 @@ fn text(value: &Value) -> Option<String> {
 
 /// Detail of one record of the context's organisation.
 pub fn record_detail(conn: &Connection, ctx: &Context, id: &str) -> Result<RecordDetail> {
+    record_detail_as(conn, ctx, id, None)
+}
+
+/// [`record_detail`] for a known user: team fields also say whether `user` may change them.
+pub fn record_detail_as(
+    conn: &Connection,
+    ctx: &Context,
+    id: &str,
+    user: Option<&str>,
+) -> Result<RecordDetail> {
     let entity = ctx.entity;
     let table = entity.as_str();
     let columns: Vec<_> = columns_for(entity, &ctx.user_fields)
@@ -147,7 +167,7 @@ pub fn record_detail(conn: &Connection, ctx: &Context, id: &str) -> Result<Recor
         history: history(conn, ctx, id)?,
         links: links(conn, ctx, id)?,
         acronyms: acronyms(conn, ctx, id)?,
-        user_fields: user_fields(conn, ctx, id)?,
+        user_fields: user_fields(conn, ctx, id, user)?,
     })
 }
 
@@ -394,10 +414,20 @@ fn acronyms(conn: &Connection, ctx: &Context, id: &str) -> Result<Vec<AcronymEnt
     Ok(out)
 }
 
-fn user_fields(conn: &Connection, ctx: &Context, record_id: &str) -> Result<Vec<UserFieldValue>> {
+fn user_fields(
+    conn: &Connection,
+    ctx: &Context,
+    record_id: &str,
+    user: Option<&str>,
+) -> Result<Vec<UserFieldValue>> {
     if !table_exists(conn, "field_definitions")? || !table_exists(conn, "entity_field_values")? {
         return Ok(Vec::new());
     }
+    let teams = ctx
+        .user_fields
+        .iter()
+        .map(|f| (f.id.as_str(), f.team_key.as_deref()))
+        .collect::<std::collections::HashMap<_, _>>();
     // Every non-archived field of the entity, also those without a value yet (needed by B6).
     let mut statement = conn.prepare(
         "SELECT d.id, d.key, d.label, d.type, v.value, v.value_version, v.updated_by, v.updated_at \
@@ -428,7 +458,19 @@ fn user_fields(conn: &Connection, ctx: &Context, record_id: &str) -> Result<Vec<
                 inherited_from = Some(from);
             }
         }
+        let team_key = teams
+            .get(id.as_str())
+            .copied()
+            .flatten()
+            .map(str::to_string);
+        let (team_label, editable_by_me) = match field_team_info(conn, team_key.as_deref(), user)? {
+            Some((label, editable)) => (Some(label), editable),
+            None => (None, None),
+        };
         out.push(UserFieldValue {
+            team_key,
+            team_label,
+            editable_by_me,
             id,
             key: row.get(1)?,
             label: row.get(2)?,

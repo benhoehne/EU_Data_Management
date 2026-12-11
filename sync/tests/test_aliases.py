@@ -257,7 +257,7 @@ def test_migration_backfills_aliases_on_a_copy_of_a_populated_db(tmp_path):
         ("a", "AAA"), ("b", "BBB")}
     assert con.execute("SELECT COUNT(*) FROM proposals").fetchone()[0] == 3  # nothing deleted
     assert con.execute("PRAGMA integrity_check").fetchone() == ("ok",)
-    assert con.execute("SELECT version_num FROM alembic_version").fetchone() == ("0008",)
+    assert con.execute("SELECT version_num FROM alembic_version").fetchone() == ("0009",)
     con.close()
 
     # the migrated copy is immediately usable by the importer: identical data = no changes

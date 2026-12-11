@@ -32,6 +32,8 @@ PUBLISHED_TABLES = (
 # ``acronym_history`` (0004) feeds the acronym-history search of the app (contract v1.1, additive).
 OPTIONAL_PUBLISHED_TABLES = (
     "proposal_aliases", "project_aliases", "entity_aliases", "acronym_history",
+    # contract v1.3 (migration 0009): teams and their members; apps without them ignore them
+    "teams", "team_members",
 )
 # Columns that must never reach the shared folder.  ``source_hash`` and ``source_key`` are
 # deliberately KEPT: the hash contains no business data and lets ``recover`` restore the change

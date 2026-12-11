@@ -1,4 +1,4 @@
-# Contract schema (version 1, minor 1.2) - FROZEN v1 (G3, 2026-12-11)
+# Contract schema (version 1, minor 1.3) - FROZEN v1 (G3, 2026-12-11)
 
 **Status: frozen v1 (G3, 2026-12-11).** This file, `changeset.schema.json`, `manifest.schema.json`
 and `field_ownership.md` form contract v1. Change policy:
@@ -23,7 +23,8 @@ else does.
 Source of truth for the DDL: the Alembic migrations (`sync/src/portal_sync/persistence/
 migrations/versions/`): `0005` (user fields, edit log, applied changesets, match candidates,
 merge log), `0006` (`applied_changesets.app_version`/`base_snapshot_seq`; `publish_log` is master
-only), `0007` (link provenance, `proposal_links`) on top of `0001`-`0004`. The deterministic
+only), `0007` (link provenance, `proposal_links`), `0009` (teams, v1.3; `0008` is operator-only
+bookkeeping) on top of `0001`-`0004`. The deterministic
 test database is built by `contracts/fixtures/build_fixture_db.py`.
 
 Conventions: ids are TEXT UUIDs; timestamps are ISO-8601 UTC strings; money is decimal TEXT;
@@ -84,6 +85,7 @@ Resubmission links between two proposals that stay separate records: `id` PK, `l
 | `owner` | `user` (editable in the app) \| `portal` (reserved, read-only) |
 | `created_by`, `created_at` | author and time (`system` for seeded rows) |
 | `archived_at` | non-NULL = archived: hidden by default, values kept |
+| `team_key` | v1.3, nullable: key of the owning team (`teams.key`); NULL = global field (editable by everyone, e.g. `pi`). Readers that do not know the column ignore it |
 
 ### `entity_field_values`
 PK `(entity_type, entity_id, field_id)`; `value` (TEXT, NULL = cleared), `value_version`
@@ -149,6 +151,54 @@ or renames a value. `format_version` stays 1 and there is no migration: only the
   operation (schema `oneOf`) with a reason shown to the author.
 - The operator may also predefine fields and choices without a changeset:
   `portal-sync fields apply <file.toml>` (same service functions, `created_by` = `operator`).
+
+## Contract v1.3 (additive, 2026-12-11): teams (plan D18, step B9)
+Teams organise fields and limit who may change a team's fields. **It is a guard against mistakes,
+not security**: there are no logins, a changeset's `author` is a self-declared name, and the whole
+snapshot (all teams' fields and values) stays readable by every user. `format_version` and
+`user_version` stay 1; migration `0009` adds the tables and the column, existing fields stay
+global (`team_key` NULL), no value is touched.
+
+**Published tables** (listed with the other optional tables; absent in older snapshots, which
+means "no teams, every field global"):
+- `teams`: `key` PK (`^[a-z][a-z0-9_]{0,63}$`), `label` (display name, 1-100 characters).
+- `team_members`: `(team_key, user)` PK; `team_key` refers to `teams.key`; `user` is a name under
+  the changeset-author rules (1-40 characters, none of `\ / : * ? " < > |` or control characters).
+  A user may be in several teams.
+- `field_definitions.team_key` (see above).
+
+The operator maintains them with `portal-sync teams apply <file>` (adds teams and members, assigns
+fields; nothing is removed unless asked; each assignment writes an `edit_log` row with `op`
+`set_team`, `author` `operator`, `detail_json` `{"team", "old_team"}`). Readers ignore `op` values they
+do not know.
+
+**Membership test.** The app writes the *sanitised* settings name as `author` (every character
+outside `[A-Za-z0-9_-]` becomes `_`, 40 characters at most, surrounding `_` removed, empty gives
+`user`). Both the ingest (`user_fields.user_key`) and the app (`teams::user_key`) therefore compare
+`user_key(name)` = that reduction in ASCII lower case. The member `Person 1` matches the author
+`Person_1`; names that reduce to the same string are the same member.
+
+**Changeset rules** (`changeset.schema.json`):
+- `define_field` takes an optional `team` (key, same pattern as `key`). The team must exist and the
+  author must be a member, otherwise the operation is a **conflict** (`unknown team 'x'` /
+  `only members of <team label> can define fields for it`). A definition that finds an existing
+  field of the same key but another team (or none) does not merge: conflict, the operator decides.
+- `set_value`, `add_choices` and `archive_field` on a field with `team_key` by an author who is
+  not a member of that team are a **conflict** with the reason `only members of <team label> can
+  change this field`. Global fields are unchanged. The check runs before the value check; the app checks the same rule locally and
+  refuses to queue such an edit.
+- Operator commands (`fields apply`, `teams apply`) are not guarded; their author is `operator`.
+
+**Compatibility.** An app or operator that predates v1.3 ignores the new tables and column (the
+Rust reader selects explicit columns). It shows team fields as editable; its edits are conflicts at
+ingest, with the reason above, visible to the author in the Conflicts view. An ingest that predates
+v1.3 rejects a `define_field` with `team` (schema `additionalProperties`), shown to the author.
+The manifest needs no change (no new key; `schema_version` stays 1).
+
+**Column attribute.** User-field columns of the query layer carry `team_key` (Python
+`explore.Column.team_key`, Rust `query::Column::team_key`; absent for all other columns) so the UI
+can group or hide a team's columns. Golden values: `column_team_keys` in
+`contracts/fixtures/query_cases.json`, checked by both sides.
 
 ## Aliases (published when present, not relied on by the app)
 `entity_aliases` (migration `0004`: older portal keys of a record) is copied into the snapshot so

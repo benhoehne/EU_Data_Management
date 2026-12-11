@@ -22,5 +22,10 @@ Rules
 4. Merging records (accepted `same_proposal`/`duplicate`): user values move to the survivor;
    if both have a value for the same field the survivor's is kept, the other goes to
    `edit_log` and is surfaced as a conflict. Portal values stay on their own records.
-5. The app writes nothing except changesets to `inbox/<user>/`; it never modifies the snapshot.
-6. Computed fields must never be written back as user values by the app or by exports re-import.
+5. **Team fields (v1.3, plan D18):** a user field with `team_key` set belongs to a team; only the
+   members of that team (`team_members`) can change its values (`set_value`), dropdown values
+   (`add_choices`) or archive it, and define a field for the team; ingest answers anything else
+   with a conflict. Fields without `team_key` (global, e.g. `pi`) stay open to everyone. Teams
+   are visible to everybody and **not access control**: the author is a self-declared name.
+6. The app writes nothing except changesets to `inbox/<user>/`; it never modifies the snapshot.
+7. Computed fields must never be written back as user values by the app or by exports re-import.

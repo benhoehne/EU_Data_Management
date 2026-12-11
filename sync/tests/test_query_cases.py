@@ -86,6 +86,32 @@ def _labels(fixture_db: Path, ids: list[str]) -> list[str]:
     return [lookup[i] for i in ids]
 
 
+def user_column_attrs(session) -> dict:
+    """Column-chooser attribute ``team_key`` of the user-field columns (contract v1.3)."""
+    out = {}
+    for entity in (EntityType.PROPOSALS, EntityType.PROJECTS):
+        fields = explore.load_user_fields(session, entity)
+        out[entity.value] = {
+            c.key: c.team_key for c in explore.columns_for(entity, fields)
+            if c.key.startswith(explore.USER_FIELD_PREFIX)
+        }
+    return out
+
+
+def test_user_field_columns_carry_the_team_key(session):
+    """Golden attribute shared with Rust (``query_parity.rs``): global fields have no team."""
+    spec = _load()
+    actual = user_column_attrs(session)
+    if os.environ.get("UPDATE_QUERY_CASES"):
+        spec["column_team_keys"] = actual
+        CASES_FILE.write_text(
+            json.dumps(spec, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        return
+    assert actual == spec["column_team_keys"]
+    assert actual["proposals"]["field:review_state"] == "team_a"
+    assert actual["proposals"]["field:notes"] is None
+
+
 def test_query_cases_match_the_golden_file(session, fixture_db):
     spec = _load()
     updating = bool(os.environ.get("UPDATE_QUERY_CASES"))

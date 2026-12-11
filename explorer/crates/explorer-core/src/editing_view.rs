@@ -31,6 +31,7 @@ use crate::overlay::{overlay_page, record_detail, FieldValue, MarkState};
 use crate::pending::{EntryState, PendingEntry, PendingQueue};
 use crate::query::view::{run_view, QueryRequest, ViewResult, DISPLAY_TIMEZONE};
 use crate::query::{inherited_source, Context, Page, Query};
+use crate::teams::field_team_info;
 
 fn fail<T>(message: impl Into<String>) -> Result<T> {
     Err(Error::Edit(message.into()))
@@ -273,6 +274,12 @@ pub struct EditField {
     pub inherited_value: Option<String>,
     /// `user` fields: the names already used in this field, most frequent first.
     pub suggestions: Vec<String>,
+    /// Team fields only (contract v1.3; left out for a global field): the team's label and
+    /// whether the current user is a member, i.e. may change the field.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub team_label: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub editable_by_me: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -347,11 +354,18 @@ pub fn edit_record(
             Some((v, f)) => (Some(v), Some(f)),
             None => (None, None),
         };
+        let (team_label, editable_by_me) =
+            match field_team_info(conn, value.field.team_key.as_deref(), Some(queue.user()))? {
+                Some((label, editable)) => (Some(label), editable),
+                None => (None, None),
+            };
         fields.push(EditField {
             value,
             inherited_from,
             inherited_value,
             suggestions,
+            team_label,
+            editable_by_me,
         });
     }
     Ok(Some(EditState {
@@ -389,6 +403,20 @@ pub fn create_fields(
     field_type: FieldType,
     choices: Option<Vec<String>>,
 ) -> Result<Vec<String>> {
+    create_fields_for_team(editor, entities, key, label, field_type, choices, None)
+}
+
+/// Like [`create_fields`], for a team field (contract v1.3): the user must be a member of
+/// `team` (checked here and again by the ingest).
+pub fn create_fields_for_team(
+    editor: &mut Editor<'_>,
+    entities: &[EntityType],
+    key: &str,
+    label: &str,
+    field_type: FieldType,
+    choices: Option<Vec<String>>,
+    team: Option<&str>,
+) -> Result<Vec<String>> {
     if entities.is_empty() {
         return fail("choose proposals, projects or both");
     }
@@ -415,6 +443,7 @@ pub fn create_fields(
             field_type,
             is_match_key: false,
             choices: choices.clone(),
+            team: team.map(str::to_string),
         });
         match result {
             Ok(id) => made.push(id),

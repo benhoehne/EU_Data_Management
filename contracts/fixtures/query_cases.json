@@ -237,6 +237,16 @@
        "value": "(blank)",
        "count": 2
       }
+     ],
+     "field:review_state": [
+      {
+       "value": "in review",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 4
+      }
      ]
     }
    }
@@ -1051,6 +1061,16 @@
        "value": "high",
        "count": 2
       }
+     ],
+     "field:review_state": [
+      {
+       "value": "in review",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
      ]
     }
    }
@@ -1163,6 +1183,12 @@
       }
      ],
      "field:priority": [
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "field:review_state": [
       {
        "value": "(blank)",
        "count": 1
@@ -1574,6 +1600,16 @@
       {
        "value": "(blank)",
        "count": 1
+      }
+     ],
+     "field:review_state": [
+      {
+       "value": "in review",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 2
       }
      ]
     }
@@ -4496,6 +4532,16 @@
        "value": "(blank)",
        "count": 1
       }
+     ],
+     "field:review_state": [
+      {
+       "value": "in review",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
      ]
     }
    }
@@ -4952,6 +4998,16 @@
       {
        "value": "medium",
        "count": 1
+      }
+     ],
+     "field:review_state": [
+      {
+       "value": "in review",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 2
       }
      ]
     }
@@ -6611,6 +6667,16 @@
        "value": "(blank)",
        "count": 2
       }
+     ],
+     "field:review_state": [
+      {
+       "value": "in review",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 4
+      }
      ]
     }
    }
@@ -6714,6 +6780,16 @@
       {
        "value": "(blank)",
        "count": 2
+      }
+     ],
+     "field:review_state": [
+      {
+       "value": "in review",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
       }
      ]
     }
@@ -6945,6 +7021,12 @@
      "field:priority": [
       {
        "value": "high",
+       "count": 1
+      }
+     ],
+     "field:review_state": [
+      {
+       "value": "in review",
        "count": 1
       }
      ]
@@ -8852,6 +8934,16 @@
        "value": "(blank)",
        "count": 2
       }
+     ],
+     "field:review_state": [
+      {
+       "value": "in review",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 4
+      }
      ]
     }
    }
@@ -9165,6 +9257,16 @@
       {
        "value": "(blank)",
        "count": 1
+      }
+     ],
+     "field:review_state": [
+      {
+       "value": "in review",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 2
       }
      ]
     }
@@ -11985,5 +12087,21 @@
     ]
    }
   }
- ]
+ ],
+ "column_team_keys": {
+  "proposals": {
+   "field:amount": null,
+   "field:due_date": null,
+   "field:notes": null,
+   "field:pi": null,
+   "field:priority": null,
+   "field:review_state": "team_a"
+  },
+  "projects": {
+   "field:amount": null,
+   "field:notes": null,
+   "field:pi": null,
+   "field:priority": null
+  }
+ }
 }

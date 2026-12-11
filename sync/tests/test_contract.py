@@ -173,6 +173,9 @@ def _mutations():
         "add_choices too long item": mutate(lambda d: ops(d)[7].update(choices=["x" * 101])),
         "add_choices missing field": mutate(lambda d: ops(d)[7].pop("field_id")),
         "add_choices extra key": mutate(lambda d: ops(d)[7].update(label="x")),
+        "define_field team not a key": mutate(lambda d: ops(d)[0].update(team="Team A")),
+        "define_field team empty": mutate(lambda d: ops(d)[0].update(team="")),
+        "define_field team not a string": mutate(lambda d: ops(d)[0].update(team=["team_a"])),
         "naive timestamp": mutate(lambda d: d.update(created_at="2026-03-15T09:30:00")),
     }
 

@@ -23,6 +23,7 @@ use crate::error::{Error, Result};
 use crate::fields::{encode_value, stored_text, stored_value, table_exists, FieldDef, StoredValue};
 use crate::matches::{candidate, record_brief, resolve_record, CandidateView, RecordBrief};
 use crate::pending::{now, ConflictInfo, ConflictOrigin, EntryState, PendingEntry, PendingQueue};
+use crate::teams::edit_refusal;
 
 fn edit<T>(message: impl Into<String>) -> Result<T> {
     Err(Error::Edit(message.into()))
@@ -420,7 +421,13 @@ pub fn conflict_views(conn: &Connection, queue: &PendingQueue) -> Result<Vec<Con
                 view.base = entry.base_value.clone();
                 view.yours = stored_text(value);
                 view.current = Some(stored_value(conn, *entity_type, &resolved, field_id)?.into());
-                if view.field.as_ref().is_some_and(|f| f.is_editable()) {
+                // not offered for a field of a team the user is not in (contract v1.3): the
+                // re-applied edit would only conflict again
+                let may_edit = match view.field.as_ref() {
+                    Some(f) if f.is_editable() => edit_refusal(conn, f, queue.user())?.is_none(),
+                    _ => false,
+                };
+                if may_edit {
                     view.actions.insert(0, ConflictAction::ReapplyOnCurrent);
                 }
             }
@@ -493,6 +500,9 @@ pub fn resolve_conflict(
     };
     if !def.is_editable() {
         return edit("the field is archived; discard this change");
+    }
+    if let Some(reason) = edit_refusal(conn, &def, queue.user())? {
+        return edit(reason);
     }
     let Some(resolved) = resolve_record(conn, *entity_type, entity_id)? else {
         return edit("the record does not exist any more");

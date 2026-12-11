@@ -19,6 +19,7 @@ from .persistence import database
 from .services.ingest import ingest_payload
 from .services.parser import describe_shape
 from .services.report import format_changes, format_outcome
+from .teams_cli import teams_app
 
 app = typer.Typer(
     name="portal-sync",
@@ -36,6 +37,7 @@ app.add_typer(auth_app, name="auth")
 app.add_typer(sync_app, name="sync")
 app.add_typer(matches_app, name="matches")
 app.add_typer(fields_app, name="fields")
+app.add_typer(teams_app, name="teams")
 
 ConfigOpt = Annotated[str | None, typer.Option("--config", "-c", help="Path to TOML config file")]
 
