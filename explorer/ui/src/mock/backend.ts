@@ -235,8 +235,14 @@ export function createBackend(options: MockOptions = {}) {
     const cols = req.columns.length ? req.columns : COLUMNS.filter((c) => c.default).map((c) => c.key);
     const slice = rows.slice(start, start + req.page_size);
     const pending = editing.pendingMarks(req.entity, slice, cols);
+    const peer = editing.peerMarks(req.entity, slice, cols, pending);
     const shown = (r: Rec, k: string): Cell => {
       const m = pending.find((p) => p.row === r.id && p.column === k);
+      const pm = peer.find((p) => p.row === r.id && p.column === k);
+      if ((!m || m.state === "conflict") && pm?.applied) {
+        const kind = COLUMNS.find((c) => c.key === k)?.kind;
+        return pm.applied.value === null ? null : kind === "number" ? Number(pm.applied.value) : pm.applied.value;
+      }
       if (m && m.state !== "conflict") {
         const kind = COLUMNS.find((c) => c.key === k)?.kind;
         return m.value === null ? null : kind === "number" ? Number(m.value) : m.value;
@@ -266,6 +272,7 @@ export function createBackend(options: MockOptions = {}) {
       chips: cs,
       summary: cs.map((c) => `${c.label}: ${c.text}`).join(" · "),
       pending,
+      peer,
     };
   }
 

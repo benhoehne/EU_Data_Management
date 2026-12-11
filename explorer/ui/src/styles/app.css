@@ -294,6 +294,10 @@ dd { margin: 0; }
 .column-others { margin: var(--space-2) 0 0; }
 .uf-hint svg { vertical-align: -2px; }
 .uf-state { color: var(--info); }
+.uf-peer { color: var(--info); display: block; }
+.uf-peer-conflict { color: var(--danger); }
+.uf-peer-held { display: block; }
+.uf-peer-wrap input, .uf-peer-wrap select { border-style: dotted; }
 .uf-conflict, .uf-problem { color: var(--danger); }
 input[aria-invalid="true"] { border-color: var(--danger); }
 
@@ -309,6 +313,9 @@ button.small { min-height: 1.5rem; padding: 0 var(--space-2); font-size: var(--t
 .mark-tick { display: inline-flex; vertical-align: -2px; margin-right: var(--space-1); color: var(--accent-text); }
 .cell-pending { font-style: italic; }
 .cell-pending svg { vertical-align: -2px; margin-right: 2px; }
+/* D19: a value others sent that is not published yet: icon + dotted underline, never colour alone */
+.cell-peer { font-style: italic; text-decoration: underline dotted; text-underline-offset: 3px; }
+.cell-peer svg { vertical-align: -2px; margin-right: 2px; }
 .notice.warn { border-color: var(--warning); margin: var(--space-3) 0; }
 .notice.warn svg { color: var(--warning); }
 .notice p { margin: 0 0 var(--space-1); }

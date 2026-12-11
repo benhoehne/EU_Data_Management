@@ -194,10 +194,60 @@ pub async fn edit_state(
     id: String,
 ) -> CmdResult<Option<EditState>> {
     let entity = entity_type(&entity)?;
-    with_queue(app, false, move |conn, _, _, queue| {
-        editing_view::edit_record(conn, entity, &id, queue).map_err(err)
+    with_queue(app, false, move |conn, snap, state, queue| {
+        let mut edit = editing_view::edit_record(conn, entity, &id, queue).map_err(err)?;
+        if let Some(edit) = edit.as_mut() {
+            let scanner = state.peer.lock().expect("peer lock");
+            if let Some(peer) = scanner.overlay.for_snapshot(&snap.snapshot) {
+                editing_view::attach_peers(edit, peer);
+            }
+        }
+        Ok(edit)
     })
     .await
+}
+
+/// D19: what the peer scan found, for the status bar.
+#[derive(Serialize)]
+pub struct PeerStatus {
+    /// The overlay differs from the last scan: the UI reloads the list and the inspector.
+    pub changed: bool,
+    #[serde(flatten)]
+    pub summary: explorer_core::peer::PeerSummary,
+}
+
+/// Rescan `inbox/*/` (read only) on a worker thread. Cheap when nothing changed (one directory
+/// listing, one `stat` per file). `force` recomputes even if nothing looks different. Without a
+/// snapshot or shared folder the overlay is empty; a folder that cannot be read is not an error.
+#[tauri::command]
+pub async fn refresh_peers(app: AppHandle, force: Option<bool>) -> CmdResult<PeerStatus> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let snapshot = state.current.lock().expect("current lock").clone();
+        let root = state.shared_root();
+        let user = state.user();
+        let (Some(snapshot), Some(root)) = (snapshot, root) else {
+            return Ok(PeerStatus {
+                changed: false,
+                summary: Default::default(),
+            });
+        };
+        // scan on a copy: the file reads (possibly of online-only files) must not block the
+        // list and the inspector, which read the last result under the same lock
+        let mut scanner = state.peer.lock().expect("peer lock").clone();
+        if force == Some(true) {
+            scanner.invalidate();
+        }
+        let conn = open_readonly(&snapshot.path).map_err(err)?;
+        let changed = scanner
+            .refresh(&conn, &root, &snapshot.snapshot, &user)
+            .map_err(err)?;
+        let summary = scanner.overlay.summary.clone();
+        *state.peer.lock().expect("peer lock") = scanner;
+        Ok(PeerStatus { changed, summary })
+    })
+    .await
+    .map_err(|e| format!("the scan failed to run: {e}"))?
 }
 
 /// One value from the text of an input box (blank clears). The UI sends numbers as plain
@@ -548,9 +598,18 @@ mod tests {
                 state: explorer_core::overlay::MarkState::Queued,
                 value: None,
             }],
+            peer: Vec::new(),
         };
         let value = serde_json::to_value(&answer).unwrap();
         check("QueryAnswer", value.clone());
         check("PendingCellMark", value["pending"][0].clone());
+        check(
+            "PeerStatus",
+            serde_json::to_value(PeerStatus {
+                changed: false,
+                summary: Default::default(),
+            })
+            .unwrap(),
+        );
     }
 }

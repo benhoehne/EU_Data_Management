@@ -18,6 +18,10 @@ import type {
   MatchKind,
   MergeView,
   Overlap,
+  PeerListMark,
+  PeerMark,
+  PeerStatus,
+  PeerValue,
   PendingCellMark,
   PendingItem,
   PendingSummary,
@@ -118,6 +122,50 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
   let nextId = 1;
   const id = () => `e-${nextId++}`;
   const sim = { offline: false, applyNext: "applied" as "applied" | "conflict", userFolderError: null as string | null, pickConflict: 0 };
+
+  /** D19: what other users sent (synthetic). `peerVersion` moves with every change so `refresh_peers` can say "changed". */
+  interface PeerSeed { entity: Entity; rid: string; key: string; applied: PeerValue | null; held: PeerValue[] }
+  const peers: PeerSeed[] = [];
+  let peerVersion = 0;
+  let peerSeen = -1;
+  const peerSim = {
+    add(seed: PeerSeed) {
+      peers.push(seed);
+      peerVersion++;
+    },
+    clear() {
+      peers.length = 0;
+      peerVersion++;
+    },
+  };
+  const peerOf = (entity: Entity, rid: string, key: string): PeerMark | undefined => {
+    const p = peers.find((x) => x.entity === entity && x.rid === rid && x.key === key);
+    return p ? { applied: p.applied, held: p.held } : undefined;
+  };
+  function peerMarks(entity: Entity, rows: { id: string }[], columns: string[], own: PendingCellMark[]): PeerListMark[] {
+    const out: PeerListMark[] = [];
+    for (const row of rows) {
+      for (const col of columns) {
+        if (!col.startsWith("field:")) continue;
+        const m = peerOf(entity, row.id, col.slice(6));
+        if (m) out.push({ row: row.id, column: col, ...m });
+      }
+    }
+    void own;
+    return out;
+  }
+  function peerStatus(): PeerStatus {
+    const changed = peerSeen !== peerVersion;
+    peerSeen = peerVersion;
+    return {
+      changed,
+      changes: peers.length,
+      conflicts: peers.filter((p) => p.held.length).length,
+      authors: [...new Set(peers.flatMap((p) => [p.applied?.author, ...p.held.map((h) => h.author)].filter((a): a is string => !!a)))].sort(),
+      files: peers.length,
+      skipped: 0,
+    };
+  }
 
   /** The name in Settings (can change while the mock runs). */
   const user = () => opts.user?.() ?? opts.me;
@@ -256,6 +304,7 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
           suggestions,
           ...(d.team_key ? { team_label: teamLabel(d.team_key) } : {}),
           ...(d.team_key || d.owner_user ? { editable_by_me: mayChange(d), scope: scopeOf(d) } : {}),
+          ...(!(pending && pending.state !== "conflict") && !d.pending && peerOf(entity, rid, d.key) ? { peer: peerOf(entity, rid, d.key) } : {}),
         };
       });
     return { id: rid, entity_type: et, redirected_from: null, fields: list };
@@ -539,6 +588,9 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
     switch (cmd) {
       case "pending_summary":
         return summary();
+      case "refresh_peers":
+        if (args.force) peerSeen = -1;
+        return peerStatus();
       case "discard_pending": {
         for (const eid of args.ids as string[]) {
           const e = entries.find((x) => x.id === eid);
@@ -676,7 +728,7 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
     }
   }
 
-  return { handle, sim, entries, ingest, pendingMarks, effectivePi, summary, candidateDefs, openCandidates: () => candidateDefs.filter((c) => c.status === "open").length };
+  return { handle, sim, peerSim, peerMarks, entries, ingest, pendingMarks, effectivePi, summary, candidateDefs, openCandidates: () => candidateDefs.filter((c) => c.status === "open").length };
 }
 
 export type MockEditing = ReturnType<typeof createEditing>;

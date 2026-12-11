@@ -28,9 +28,12 @@ use crate::matches::{
     RecordBrief,
 };
 use crate::overlay::{overlay_page, record_detail, FieldValue, MarkState};
+use crate::peer::{PeerCell, PeerOverlay, PeerValue};
 use crate::pending::{EntryState, PendingEntry, PendingQueue};
 use crate::query::view::{run_view, QueryRequest, ViewResult, DISPLAY_TIMEZONE};
-use crate::query::{inherited_source, Context, Page, Query};
+use crate::query::{
+    display_value, inherited_source, Context, Entity, Page, Query, USER_FIELD_PREFIX,
+};
 use crate::teams::{field_access, FieldScope};
 
 fn fail<T>(message: impl Into<String>) -> Result<T> {
@@ -285,6 +288,10 @@ pub struct EditField {
     /// `field.owner_user`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scope: Option<FieldScope>,
+    /// D19: what other users sent that is not published yet (left out when there is none and
+    /// when the user's own pending change on the field wins).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub peer: Option<PeerMark>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -373,6 +380,7 @@ pub fn edit_record(
             team_label: access.team_label,
             editable_by_me: access.editable_by_me,
             scope: access.scope,
+            peer: None,
         });
     }
     Ok(Some(EditState {
@@ -800,6 +808,109 @@ pub struct QueryAnswer {
     #[serde(flatten)]
     pub view: ViewResult,
     pub pending: Vec<PendingCellMark>,
+    /// D19: cells that carry (or wait for the operator with) other users' unpublished changes.
+    #[serde(default)]
+    pub peer: Vec<PeerListMark>,
+}
+
+/// What peers did to a value, for the UI (`applied` is shown on top of the published value).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PeerMark {
+    pub applied: Option<PeerValue>,
+    pub held: Vec<PeerValue>,
+}
+
+impl From<&PeerCell> for PeerMark {
+    fn from(cell: &PeerCell) -> Self {
+        Self {
+            applied: cell.applied.clone(),
+            held: cell.held.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PeerListMark {
+    pub row: String,
+    pub column: String,
+    #[serde(flatten)]
+    pub mark: PeerMark,
+}
+
+/// Lay the peer overlay over a list: cells with an applied peer value show it (unless the user's
+/// own pending change is on the cell), and every touched cell gets a mark. Only the cells of the
+/// rows on the page are looked at.
+pub fn overlay_peers(
+    conn: &Connection,
+    organisation_key: &str,
+    entity: Entity,
+    answer: &mut QueryAnswer,
+    peer: &PeerOverlay,
+) -> Result<()> {
+    if peer.is_empty() {
+        return Ok(());
+    }
+    let ctx = Context::load(conn, entity, organisation_key, DISPLAY_TIMEZONE)?;
+    let columns = ctx.columns();
+    let entity_type = crate::fields::entity_type_of(entity);
+    let own: std::collections::HashSet<(String, String)> = answer
+        .pending
+        .iter()
+        .filter(|m| m.state != MarkState::Conflict)
+        .map(|m| (m.row.clone(), m.column.clone()))
+        .collect();
+    for (index, key) in answer.view.columns.clone().iter().enumerate() {
+        let Some(name) = key.strip_prefix(USER_FIELD_PREFIX) else {
+            continue;
+        };
+        let Some(field) = ctx.user_fields.iter().find(|f| f.key == name) else {
+            continue;
+        };
+        let Some(column) = columns.iter().find(|c| &c.key == key) else {
+            continue;
+        };
+        for row in &mut answer.view.rows {
+            let Some(cell) = peer.get(entity_type, &row.id, &field.id) else {
+                continue;
+            };
+            if !own.contains(&(row.id.clone(), key.clone())) {
+                if let Some(applied) = &cell.applied {
+                    row.cells[index] = match &applied.value {
+                        Some(text) => display_value(
+                            column,
+                            &rusqlite::types::Value::Text(text.clone()),
+                            &ctx.tz,
+                        ),
+                        None => crate::query::Cell::Null,
+                    };
+                }
+            }
+            answer.peer.push(PeerListMark {
+                row: row.id.clone(),
+                column: key.clone(),
+                mark: PeerMark::from(cell),
+            });
+        }
+    }
+    Ok(())
+}
+
+/// Add the peer marks to the fields of the inspector. A field whose own pending change is live
+/// keeps showing that; the peer mark is left off there.
+pub fn attach_peers(state: &mut EditState, peer: &PeerOverlay) {
+    for field in &mut state.fields {
+        let live_own = field
+            .value
+            .pending
+            .as_ref()
+            .is_some_and(|m| m.state != MarkState::Conflict);
+        if live_own || field.value.field.pending {
+            continue;
+        }
+        if let Some(cell) = peer.get(state.entity_type, &state.id, &field.value.field.id) {
+            field.peer = Some(PeerMark::from(cell));
+        }
+    }
 }
 
 /// One page of a list. With `pi_missing`, only records without a PI (pending PI edits counted,
@@ -847,5 +958,9 @@ pub fn answer_query(
             });
         }
     }
-    Ok(QueryAnswer { view, pending })
+    Ok(QueryAnswer {
+        view,
+        pending,
+        peer: Vec::new(),
+    })
 }

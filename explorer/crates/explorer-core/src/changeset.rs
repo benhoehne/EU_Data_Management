@@ -22,7 +22,7 @@ pub const MAX_OPERATIONS: usize = 5000;
 /// Longest accepted author name (path-length budget, plan D16).
 pub const MAX_AUTHOR_LEN: usize = 40;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EntityType {
     Proposal,

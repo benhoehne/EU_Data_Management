@@ -17,6 +17,7 @@ pub mod http;
 pub mod manifest;
 pub mod matches;
 pub mod overlay;
+pub mod peer;
 pub mod pending;
 pub mod pi;
 pub mod query;

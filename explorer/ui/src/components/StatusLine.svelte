@@ -4,6 +4,7 @@
   import CircleCheck from "@lucide/svelte/icons/circle-check";
   import Info from "@lucide/svelte/icons/info";
   import Pencil from "@lucide/svelte/icons/pencil";
+  import Users from "@lucide/svelte/icons/users";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { ago, brussels } from "../lib/format";
@@ -52,6 +53,12 @@
         ].filter(Boolean).join(", ")}
       {/if}
     </button>
+  {/if}
+  {#if app.peers && app.peers.changes > 0}
+    <span class="item peers-note" role="status" title={t("statusline.peersTip", { authors: app.peers.authors.join(", ") })}>
+      <Users size={14} aria-hidden="true" />
+      {t("statusline.peers", { n: app.peers.changes })}{#if app.peers.conflicts > 0}, {t("statusline.peersConflicts", { n: app.peers.conflicts })}{/if}
+    </span>
   {/if}
   {#if edits.notice}
     <span class="item status-{edits.notice.kind}" role="status">

@@ -6,6 +6,7 @@ use std::sync::Mutex;
 use crate::prefs::Prefs;
 use explorer_core::github::GithubChannel;
 use explorer_core::http::HttpClient;
+use explorer_core::peer::PeerScanner;
 use explorer_core::pending::PendingQueue;
 use explorer_core::settings::Settings;
 use explorer_core::signing::parse_public_key;
@@ -38,6 +39,8 @@ pub struct AppState {
     pub current: Mutex<Option<CurrentSnapshot>>,
     /// The signed-in user's unsent changes (re-opened when the user name changes).
     pub queue: Mutex<Option<PendingQueue>>,
+    /// D19: other users' unpublished changes (read-only overlay, rescanned by `refresh_peers`).
+    pub peer: Mutex<PeerScanner>,
     /// Why the last `reconcile` against a new snapshot failed (shown in the status line).
     pub reconcile_error: Mutex<Option<String>>,
     /// Resolved interface language (`en`, `de`, `fr`, `es`) of the native menu and the window titles.
@@ -68,6 +71,7 @@ impl AppState {
             prefs: Mutex::new(prefs),
             current: Mutex::new(None),
             queue: Mutex::new(None),
+            peer: Mutex::new(PeerScanner::default()),
             reconcile_error: Mutex::new(None),
             ui_language: Mutex::new(initial_language),
             http,

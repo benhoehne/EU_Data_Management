@@ -5,7 +5,9 @@
 use std::path::PathBuf;
 
 use explorer_core::db::open_readonly;
-use explorer_core::editing_view::{answer_query, build_export_pi_missing, QueryAnswer};
+use explorer_core::editing_view::{
+    answer_query, build_export_pi_missing, overlay_peers, QueryAnswer,
+};
 use explorer_core::export::{ExportMeta, Headers};
 use explorer_core::query::detail::{record_detail_as, RecordDetail};
 use explorer_core::query::view::{
@@ -81,7 +83,7 @@ pub async fn run_query(
         // a queue that cannot be read must not hide the list; the status line reports it
         let mut slot = state.queue.lock().expect("queue lock");
         let _ = state.ensure_queue(&mut slot);
-        answer_query(
+        let mut answer = answer_query(
             conn,
             &request,
             &snap.organisation_key,
@@ -89,7 +91,15 @@ pub async fn run_query(
             pi_missing == Some(true),
             slot.as_ref(),
         )
-        .map_err(err)
+        .map_err(err)?;
+        // D19: other users' unpublished values (display only; sort, filter and export stay on
+        // the published values). A failure here must not hide the list.
+        let scanner = state.peer.lock().expect("peer lock");
+        if let Some(peer) = scanner.overlay.for_snapshot(&snap.snapshot) {
+            let entity: Entity = request.entity().map_err(err)?;
+            let _ = overlay_peers(conn, &snap.organisation_key, entity, &mut answer, peer);
+        }
+        Ok(answer)
     })
     .await
 }

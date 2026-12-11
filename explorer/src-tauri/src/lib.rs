@@ -54,6 +54,7 @@ pub fn run() {
             edits::discard_pending,
             edits::send_changes,
             edits::edit_state,
+            edits::refresh_peers,
             edits::set_field_value,
             edits::set_field_values,
             edits::set_pi,

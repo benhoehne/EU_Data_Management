@@ -7,6 +7,7 @@
   import Clock from "@lucide/svelte/icons/clock";
   import Plus from "@lucide/svelte/icons/plus";
   import Send from "@lucide/svelte/icons/send";
+  import Users from "@lucide/svelte/icons/users";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { api } from "../lib/api";
   import { app } from "../lib/app-state.svelte";
@@ -25,7 +26,10 @@
   const def = $derived(field.field);
   const type = $derived(def.field_type);
   const live = $derived(field.pending && field.pending.state !== "conflict" ? field.pending : null);
-  const own = $derived(live ? live.value : field.value);
+  // D19: what others sent and the operator has not published yet is shown on top of the published value
+  const peerApplied = $derived(!live && field.peer?.applied ? field.peer.applied : null);
+  const peerHeld = $derived(!live && field.peer ? field.peer.held : []);
+  const own = $derived(live ? live.value : peerApplied ? peerApplied.value : field.value);
   const inherited = $derived(own === null && !field.pending && field.inherited_value !== null);
   /** What the field shows when nothing is being typed. */
   const source = $derived<string | null>(inherited ? field.inherited_value : own);
@@ -124,14 +128,27 @@
   );
 </script>
 
+{#snippet peerNote()}
+  {#if peerApplied}
+    <span class="uf-peer"><Users size={14} aria-hidden="true" /> {t("field.peerSent", { author: peerApplied.author, when: brussels(peerApplied.at) })} · {t("field.peerPublished", { value: field.value ?? t("common.blank") })}</span>
+  {/if}
+  {#if peerHeld.length}
+    <span class="uf-peer uf-peer-conflict"><TriangleAlert size={14} aria-hidden="true" /> {t("field.peerConflict")}</span>
+    {#each peerHeld as h (h.author + h.at)}
+      <span class="uf-peer-held muted">{t("field.peerHeld", { value: h.value ?? t("common.blank"), author: h.author, when: brussels(h.at) })}</span>
+    {/each}
+  {/if}
+{/snippet}
+
 {#if readOnly}
   <div class="uf uf-readonly" data-key={def.key} role="group" aria-labelledby="{inputId}-label">
     <div class="uf-head"><div class="uf-label" id="{inputId}-label">{def.label}</div><CopyButton field={def.label} text={readText ?? ""} /></div>
     <div class="uf-value" aria-describedby={hintId}>{#if readText === null}<span class="muted">{t("common.blank")}</span>{:else}{readText}{/if}</div>
     <div id={hintId} class="uf-hint small muted"><Lock size={14} aria-hidden="true" /> {def.owner_user ? t("teams.readonlyPersonal", { name: ownerName(def.owner_user) }) : t("teams.readonly", { team: teamName })}</div>
+    {#if peerApplied || peerHeld.length}<div class="uf-hint small">{@render peerNote()}</div>{/if}
   </div>
 {:else}
-<div class="uf" class:uf-pending={live} class:uf-inherited={inherited} data-key={def.key}>
+<div class="uf" class:uf-pending={live} class:uf-peer-wrap={peerApplied} class:uf-inherited={inherited} data-key={def.key}>
   <div class="uf-head"><label for={inputId} class="uf-label">{def.label}</label><CopyButton field={def.label} text={readText ?? ""} /></div>
 
   {#if type === "choice"}
@@ -213,6 +230,8 @@
         {#if field.pending?.state === "sent"}<Send size={14} aria-hidden="true" />{:else if field.pending?.state === "conflict"}<TriangleAlert size={14} aria-hidden="true" />{:else}<Clock size={14} aria-hidden="true" />{/if}
         {stateLabel}{#if live}{" "}· {t("field.savedValue", { value: field.value ?? t("common.blank") })}{/if}
       </span>
+    {:else if peerApplied || peerHeld.length}
+      {@render peerNote()}
     {:else if inherited}
       <span class="muted">{t(browse.entity === "projects" ? "field.inheritedProject" : "field.inheritedRecord")}</span>
     {:else if def.pending}

@@ -257,6 +257,36 @@ export interface PendingMark {
   value: string | null;
 }
 
+/** D19: a value another user sent that the operator has not published yet. */
+export interface PeerValue {
+  /** `null` = the peer cleared the value. */
+  value: string | null;
+  author: string;
+  /** ISO timestamp of the changeset. */
+  at: string;
+}
+
+/** D19: what peers did to one value: `applied` is shown on top of the published value; `held` values wait for the operator (clash). */
+export interface PeerMark {
+  applied: PeerValue | null;
+  held: PeerValue[];
+}
+
+export interface PeerListMark extends PeerMark {
+  row: string;
+  column: string;
+}
+
+/** D19: result of `refresh_peers`; `changed` = the overlay differs from the last scan. */
+export interface PeerStatus {
+  changed: boolean;
+  changes: number;
+  conflicts: number;
+  authors: string[];
+  files: number;
+  skipped: number;
+}
+
 export interface EditField {
   field: FieldDef;
   value: string | null;
@@ -275,6 +305,8 @@ export interface EditField {
   editable_by_me?: boolean;
   /** B9a: team and personal fields: whose field it is for the current user (the creator is `field.owner_user`). */
   scope?: FieldScope;
+  /** D19: other users' unpublished change on this field (absent when none, or when your own pending change is on it). */
+  peer?: PeerMark;
 }
 
 export interface EditState {
@@ -308,6 +340,8 @@ export interface PendingCellMark {
 /** `ViewResult` plus the marks of the pending values the rows already carry. */
 export interface QueryAnswer extends ViewResult {
   pending: PendingCellMark[];
+  /** D19: cells with other users' unpublished values (the rows already carry the applied ones). */
+  peer: PeerListMark[];
 }
 
 export interface RecordBrief {
