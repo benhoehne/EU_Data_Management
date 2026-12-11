@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 from ..config import AppConfig
 from ..errors import ConfigurationError
 from ..publishing.files import now_iso
+from ..services.user_fields import user_key
 from .fields_apply import KEY_RE, _log, run_on_master
 
 ALLOWED_KEYS = {"key", "label", "members", "fields"}
@@ -80,8 +81,9 @@ def parse_teams(raw: str) -> list[TeamSpec]:
             members = [m.strip() for m in members]
             if any(not USER_RE.fullmatch(m) for m in members):
                 problems.append("each member needs 1-40 characters without \\ / : * ? \" < > |")
-            elif len(set(members)) != len(members):
-                problems.append("members must be unique")
+            elif len({user_key(m) for m in members}) != len(members):
+                problems.append("members must be unique (names are compared as the app writes "
+                                "them: 'Person 1' and 'Person_1' are the same member)")
         fields = entry.get("fields", [])
         if not isinstance(fields, list) or not all(
                 isinstance(f, str) and KEY_RE.fullmatch(f) for f in fields):

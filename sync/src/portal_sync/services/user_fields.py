@@ -133,6 +133,14 @@ def define_field(
         if all(by_key[k] == v for k, v in wanted.items()):
             return DefineOutcome(
                 "applied", f"merged into existing definition {by_key['id']}", by_key["id"])
+        if by_key["team_key"] != team:
+            return DefineOutcome(
+                "conflict",
+                f"key '{key}' already exists "
+                + (f"in team '{by_key['team_key']}'" if by_key["team_key"] else "as a global field")
+                + f" (this definition is {'for team ' + repr(team) if team else 'global'}); "
+                "operator decides",
+            )
         return DefineOutcome(
             "conflict",
             f"key '{key}' already exists with a different type/choices; operator decides",

@@ -46,7 +46,7 @@ Teams are a guard against mistakes, not security (no logins, self-declared autho
   `test_query_cases.py` and `query_parity.rs`.
 
 ## Tests
-- `sync/tests/test_teams.py` (35 cases): migration on a copy of a populated 0008 database (nothing lost,
+- `sync/tests/test_teams.py` (36 cases): migration on a copy of a populated 0008 database (nothing lost,
   all fields global, downgrade ok), snapshot publishes the tables, ingest member/non-member/global,
   `add_choices`, `archive_field`, `define_field` (team, unknown team, no merge across teams), name
   matching (`Person 1` vs `Person_1`), `teams apply` (create, idempotent, members reported/removed,
@@ -55,7 +55,9 @@ Teams are a guard against mistakes, not security (no logins, self-declared autho
   (schema mutations for `team`), version bumps in three tests (0009; one snapshot count 22 -> 23).
 - `explorer-core/tests/teams.rs` (6): members/`teams_of`; **Editor vs real Python ingest** for four
   users (member applied, non-member refused locally *and* conflict at ingest with the same reason,
-  queued through an unguarded queue as an older app would); `add_choices`/`define_field`; defined team
+  queued through an unguarded queue as an older app would, plus a global-field edit in the same
+  changeset that is applied for all four; then `reconcile` / `conflict_views` / `resolve_conflict`
+  for the non-members: reason shown, only "Discard" offered, "Re-apply" refused); `add_choices`/`define_field`; defined team
   field ingested; views expose `team_key`/`editable_by_me`; pre-v1.3 snapshot. Unit tests in
   `changeset.rs`, `teams.rs`; `query_parity.rs` column test.
 - Results: `pytest` all green, `ruff check .` clean; `cargo fmt --check`, `cargo clippy --workspace
@@ -63,6 +65,10 @@ Teams are a guard against mistakes, not security (no logins, self-declared autho
   `g7_rehearsal`) green; `npm run check` 0 errors, `npm test` 89 passed.
 
 ## Compatibility of installed apps (checked against the tags and `main`)
+- Evidence: `git grep "SELECT \*" v0.0.3 -- explorer/crates explorer/src-tauri` finds nothing outside
+  tests; the same on `af8584e` (main before this branch) finds only `overlay.rs:187`
+  (`SELECT * FROM proposals|projects`, unchanged tables). `field_definitions` is read with explicit
+  columns in `query.rs`, `fields.rs` (`FIELD_SQL`), `detail.rs`, `edit.rs`.
 - Tags `v0.0.2`, `v0.0.3`: read-only apps; the only readers of `field_definitions` select explicit
   columns (`SELECT id, key, label, type ...`, `EXISTS (... JOIN field_definitions ...)`), and the
   new tables are never touched. A snapshot with the new tables/column is read as before.
@@ -77,6 +83,18 @@ Teams are a guard against mistakes, not security (no logins, self-declared autho
   coordinator decides. An *operator* older than this branch rejects `define_field` with `team`.
 
 ## Decisions I took / open points for the owner
+0. **`archive_field` on a team field is guarded too.** The task and D18 named only
+   `set_value` / `add_choices` (and `define_field`); I extended it because otherwise a non-member
+   could hide a team's field. One `if` in `_op_archive_field` (Python) and `Editor::archive_field`
+   (Rust) plus the schema/doc sentences to drop it if the owner disagrees.
+0b. **IPC shapes.** The new keys (`team_key`, `team_label`, `editable_by_me`) are *omitted* for global
+   fields, so `ipc-shapes.json`, the mock and both shape tests are unchanged. The shape tests pass
+   only while the first checked element is global (`pi`/`amount` today); once a team field is the
+   first element they need the optional keys listed. Alternative: always emit (null/true) and
+   update `ipc-shapes.json`, `types.ts` and the mock together in the UI step.
+0c. **Re-applying a conflict** (`reconcile::resolve_conflict`, `ReapplyOnCurrent`) also goes through
+   the team check, and `conflict_views` no longer offers that action for a team field of a team the
+   user is not in (only "Discard"). Found in review; tested end to end.
 1. **Names.** The app writes the *sanitised* user name as author (`Person 1` becomes `Person_1`,
    umlauts become `_`). Membership therefore compares `user_key(name)` (the same reduction,
    ASCII lower case) on both sides; documented. Consequence: two different names with the same

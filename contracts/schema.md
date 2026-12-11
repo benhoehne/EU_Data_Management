@@ -185,9 +185,7 @@ outside `[A-Za-z0-9_-]` becomes `_`, 40 characters at most, surrounding `_` remo
   field of the same key but another team (or none) does not merge: conflict, the operator decides.
 - `set_value`, `add_choices` and `archive_field` on a field with `team_key` by an author who is
   not a member of that team are a **conflict** with the reason `only members of <team label> can
-  change this field`. (The decision to guard `archive_field` as well is the contract agent's
-  reading of "limited to its members"; remove it if the owner disagrees.) Global fields are
-  unchanged. The check runs before the value check; the app checks the same rule locally and
+  change this field`. Global fields are unchanged. The check runs before the value check; the app checks the same rule locally and
   refuses to queue such an edit.
 - Operator commands (`fields apply`, `teams apply`) are not guarded; their author is `operator`.
 

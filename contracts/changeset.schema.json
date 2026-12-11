@@ -105,7 +105,7 @@
       "else": { "not": { "required": ["choices"] } }
     },
     "archive_field": {
-      "description": "Archive a user field (hidden, values kept). The predefined match key pi cannot be archived.",
+      "description": "Archive a user field (hidden, values kept). The predefined match key pi cannot be archived. Contract v1.3: conflict if the field is a team field and the author is not a member of its team.",
       "type": "object",
       "additionalProperties": false,
       "required": ["op", "field_id"],
@@ -115,7 +115,7 @@
       }
     },
     "add_choices": {
-      "description": "Append values to an existing choice field (contract v1.2, additive; plan D13). Never removes or renames a value. Values already present are ignored (idempotent; if all are present the result is applied with no change). Conflict if the field is unknown, archived or not of type choice. The field may be defined by an earlier operation of the same changeset.",
+      "description": "Append values to an existing choice field (contract v1.2, additive; plan D13). Never removes or renames a value. Values already present are ignored (idempotent; if all are present the result is applied with no change). Conflict if the field is unknown, archived or not of type choice. The field may be defined by an earlier operation of the same changeset. Contract v1.3: also a conflict if the field is a team field and the author is not a member of its team.",
       "type": "object",
       "additionalProperties": false,
       "required": ["op", "field_id", "choices"],

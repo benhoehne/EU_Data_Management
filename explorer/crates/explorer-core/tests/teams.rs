@@ -15,10 +15,11 @@ use explorer_core::changeset::{EntityType, FieldType, Operation};
 use explorer_core::db::open_readonly;
 use explorer_core::edit::{Editor, NewField};
 use explorer_core::editing_view::edit_record;
-use explorer_core::fields::{load_field_defs, FieldDef};
+use explorer_core::fields::{load_field_defs, stored_value, FieldDef};
 use explorer_core::pending::PendingQueue;
 use explorer_core::query::detail::{record_detail, record_detail_as};
 use explorer_core::query::{Context, Entity};
+use explorer_core::reconcile::{conflict_views, reconcile, resolve_conflict, ConflictAction};
 use explorer_core::teams::{members_of, teams_of};
 use rusqlite::Connection;
 use serde_json::{json, Value};
@@ -143,7 +144,8 @@ fn the_editor_and_the_ingest_agree_on_who_may_change_a_team_field() {
     let Some(fx) = setup() else { return };
     let review = field(&fx.conn, "review_state");
     let notes = field(&fx.conn, "notes");
-    let records = ["p1", "p2", "p3", "p4"];
+    // visible, unmerged records (the fixture merges p3 into p1)
+    let records = ["p1", "p2", "p4", "p5"];
 
     // 1. the editor: members queue the edit, the others are refused with the reason
     for (user, record) in USERS.iter().zip(records) {
@@ -170,29 +172,40 @@ fn the_editor_and_the_ingest_agree_on_who_may_change_a_team_field() {
         assert!(global.is_ok(), "{user}: {global:?}");
     }
 
-    // 2. an app that does not know teams queues the same edits for everybody; the ingest decides
+    // 2. an app that does not know teams queues the same edits for everybody, plus an edit of
+    // a global field; the ingest decides
+    let mut old_queues = Vec::new();
     for (user, record) in USERS.iter().zip(records) {
         let mut old = PendingQueue::open(&fx.dir.join("appdata-old"), user).unwrap();
         let id = id_of(&fx.conn, record);
-        let base = if record == "p1" { 1 } else { 0 };
-        old.add(
-            Operation::SetValue {
-                entity_type: EntityType::Proposal,
-                entity_id: id,
-                field_id: review.id.clone(),
-                base_value_version: base,
-                value: json!("done"),
-            },
-            1,
-            None,
-        )
-        .unwrap();
+        for field in [&review, &notes] {
+            let base = stored_value(&fx.conn, EntityType::Proposal, &id, &field.id)
+                .unwrap()
+                .version;
+            old.add(
+                Operation::SetValue {
+                    entity_type: EntityType::Proposal,
+                    entity_id: id.clone(),
+                    field_id: field.id.clone(),
+                    base_value_version: base,
+                    value: json!("done"),
+                },
+                1,
+                None,
+            )
+            .unwrap();
+        }
         old.flush(&fx.shared, "0.0.3").unwrap();
+        old_queues.push(old);
         std::thread::sleep(Duration::from_millis(1100)); // created_at has 1 s resolution
     }
     fx.ingest();
     for user in USERS {
         let results = fx.results_of(user);
+        assert_eq!(
+            results[1]["status"], "applied",
+            "{user}: a global field is open to all"
+        );
         match user {
             "alice" | "bob" => assert_eq!(results[0]["status"], "applied", "{user}"),
             _ => {
@@ -200,6 +213,42 @@ fn the_editor_and_the_ingest_agree_on_who_may_change_a_team_field() {
                 assert_eq!(results[0]["reason"], REASON, "{user}");
             }
         }
+    }
+
+    // 3. what the non-member sees after the next snapshot: the conflict with the reason, and no
+    // way to re-apply it (the same edit would only conflict again); the member has none
+    let snap_path = fx.dir.join("after.sqlite3");
+    std::fs::copy(&fx.master, &snap_path).unwrap();
+    let snap = open_readonly(&snap_path).unwrap();
+    for (user, mut queue) in USERS.iter().zip(old_queues) {
+        let report = reconcile(&snap, &mut queue).unwrap();
+        if result_ok(user) {
+            assert_eq!((report.conflicts, queue.is_empty()), (0, true), "{user}");
+            continue;
+        }
+        assert_eq!(report.conflicts, 1, "{user}");
+        let views = conflict_views(&snap, &queue).unwrap();
+        assert_eq!(views.len(), 1);
+        assert_eq!(views[0].reason, REASON, "{user}");
+        assert_eq!(views[0].actions, vec![ConflictAction::Discard], "{user}");
+        let refused = resolve_conflict(
+            &snap,
+            &mut queue,
+            &views[0].entry_id,
+            ConflictAction::ReapplyOnCurrent,
+            2,
+        );
+        assert_eq!(refused.unwrap_err().to_string(), REASON, "{user}");
+        assert_eq!(queue.entries().len(), 1, "nothing was re-queued");
+        resolve_conflict(
+            &snap,
+            &mut queue,
+            &views[0].entry_id,
+            ConflictAction::Discard,
+            2,
+        )
+        .unwrap();
+        assert!(queue.is_empty());
     }
 }
 

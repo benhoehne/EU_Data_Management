@@ -190,7 +190,9 @@ def test_a_global_definition_does_not_merge_into_a_team_field(env):
     env.write_changeset(311, [define(None, key="review_state",
                                      field_id="7d4f0c1e-8a52-4b3a-9c61-2f0e5a7b9d12")], author="dave")
     run_ingest(env)
-    assert status_of(env, 311)[0] == "conflict"
+    status, results = status_of(env, 311)
+    assert status == "conflict"
+    assert "already exists in team 'team_a'" in results[0]["reason"]  # not "different type"
 
 
 def test_membership_compares_names_the_way_the_app_writes_them():
@@ -381,6 +383,8 @@ TWO_TEAMS_ONE_FIELD = (
     ("[[team]]\nkey = 'a'\nlabel = ''\n", "label must have"),
     ("[[team]]\nkey = 'a'\nlabel = 'A'\nmembers = ['x/y']\n", "each member needs"),
     ("[[team]]\nkey = 'a'\nlabel = 'A'\nmembers = ['x', 'x']\n", "members must be unique"),
+    ("[[team]]\nkey = 'a'\nlabel = 'A'\nmembers = ['Person 1', 'Person_1']\n",
+     "members must be unique"),
     ("[[team]]\nkey = 'a'\nlabel = 'A'\nbogus = 1\n", "unknown key 'bogus'"),
     ("[[team]]\nkey = 'a'\nlabel = 'A'\n[[team]]\nkey = 'a'\nlabel = 'B'\n", "appears twice"),
     (TWO_TEAMS_ONE_FIELD, "also assigned to team 'a'"),
