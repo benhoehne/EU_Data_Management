@@ -6,17 +6,30 @@ export const SHOTS_B6 = "../design/reviews/B6";
 
 /** Cmd on macOS, Ctrl elsewhere - the app follows `navigator.platform` the same way. */
 export async function modifier(page: Page): Promise<"Meta" | "Control"> {
-  return (await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform))) ? "Meta" : "Control";
+  return (await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform)))
+    ? "Meta"
+    : "Control";
 }
 
 export async function calls(page: Page, cmd: string): Promise<any[]> {
-  return page.evaluate((c) => (window as any).__mock.calls.filter((x: any) => x.cmd === c).map((x: any) => x.args), cmd);
+  return page.evaluate(
+    (c) =>
+      (window as any).__mock.calls
+        .filter((x: any) => x.cmd === c)
+        .map((x: any) => x.args),
+    cmd,
+  );
 }
 
 /** Tab until `target` has focus (keyboard only; fails if it is not reached). */
 export async function tabTo(page: Page, target: Locator, max = 30) {
   for (let i = 0; i < max; i++) {
-    if (await target.evaluate((el) => el === document.activeElement).catch(() => false)) return;
+    if (
+      await target
+        .evaluate((el) => el === document.activeElement)
+        .catch(() => false)
+    )
+      return;
     await page.keyboard.press("Tab");
   }
   await expect(target).toBeFocused();
@@ -34,16 +47,38 @@ export async function ready(page: Page) {
 
 /** No serious or critical accessibility findings (WCAG 2.1 A/AA rules of axe-core). */
 export async function expectNoSeriousViolations(page: Page, label: string) {
-  const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-  const bad = result.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+  // let running CSS transitions finish first: on the slower Windows runner axe otherwise samples a
+  // colour mid-fade (e.g. the sidebar counter while its row's background changes) and reports a
+  // contrast failure that the settled UI does not have. Bounded: animations that never finish
+  // (paused, in hidden subtrees, infinite) must not stall the scan.
+  await page.evaluate(() =>
+    Promise.race([
+      Promise.all(
+        document.getAnimations().map((a) => a.finished.catch(() => undefined)),
+      ),
+      new Promise((resolve) => setTimeout(resolve, 1000)),
+    ]),
+  );
+  const result = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  const bad = result.violations.filter(
+    (v) => v.impact === "serious" || v.impact === "critical",
+  );
   expect(
-    bad.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`),
+    bad.map(
+      (v) =>
+        `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`,
+    ),
     `axe findings in ${label}`,
   ).toEqual([]);
 }
 
 /** The same scan in light and dark at 1280 and 700 px wide; restores the page afterwards. */
-export async function expectNoSeriousViolationsEverywhere(page: Page, label: string) {
+export async function expectNoSeriousViolationsEverywhere(
+  page: Page,
+  label: string,
+) {
   const before = page.viewportSize();
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
@@ -58,12 +93,21 @@ export async function expectNoSeriousViolationsEverywhere(page: Page, label: str
 }
 
 /** Run a function on the mock backend in the page (`window.__mock`). */
-export async function mock<T>(page: Page, fn: string, arg?: unknown): Promise<T> {
-  return page.evaluate(([f, a]) => (window as any).__mock[f as string](a), [fn, arg] as const) as Promise<T>;
+export async function mock<T>(
+  page: Page,
+  fn: string,
+  arg?: unknown,
+): Promise<T> {
+  return page.evaluate(([f, a]) => (window as any).__mock[f as string](a), [
+    fn,
+    arg,
+  ] as const) as Promise<T>;
 }
 
 export async function entries(page: Page): Promise<any[]> {
-  return page.evaluate(() => JSON.parse(JSON.stringify((window as any).__mock.editing.entries)));
+  return page.evaluate(() =>
+    JSON.parse(JSON.stringify((window as any).__mock.editing.entries)),
+  );
 }
 
 /** Select the second row and wait for the editing form of the inspector. */
