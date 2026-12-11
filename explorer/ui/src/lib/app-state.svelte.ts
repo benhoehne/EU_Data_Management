@@ -70,7 +70,11 @@ class AppState {
           ? { kind: "warning", text: `showing the last good local copy - ${snap.source.reason}` }
           : { kind: "ok", text: "signature and checksum verified; local copy opened read-only." };
       this.counts = await api.collectionCounts();
-      if (this.view === "proposals" || this.view === "projects") await browse.open(this.view);
+      if (this.view === "proposals" || this.view === "projects") {
+        // keep the user's filters, sort and selection across a reload
+        if (browse.meta && browse.entity === this.view) await browse.rebase();
+        else await browse.open(this.view);
+      }
     } catch (e) {
       this.snapshotStatus = { kind: "error", text: errorText(e) };
     } finally {
@@ -138,8 +142,10 @@ class AppState {
   async listenBackend(): Promise<() => void> {
     const offs = await Promise.all([
       listen("settings-changed", async () => {
+        const before = this.settings?.shared_root;
         await this.init();
-        if (this.settings?.shared_root) await this.reload();
+        // only a different folder needs a new snapshot; a name or CSV change must not reset the view
+        if (this.settings?.shared_root && this.settings.shared_root !== before) await this.reload();
       }),
       listen("snapshot-loaded", async () => {
         if (!this.loadingSnapshot) await this.reload();

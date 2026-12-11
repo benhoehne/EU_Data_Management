@@ -22,6 +22,11 @@ export type CommandId =
 
 const lastRun = new Map<string, number>();
 
+/** Tests only: forget earlier runs so the 150 ms double-delivery guard does not span tests. */
+export function resetCommandGuard() {
+  lastRun.clear();
+}
+
 export function runCommand(id: string, now = performance.now()) {
   if (now - (lastRun.get(id) ?? -1000) < 150) return;
   lastRun.set(id, now);

@@ -113,6 +113,22 @@ describe("main window", () => {
     await waitFor(() => expect(backend.calls.filter((c) => c.cmd === "load_snapshot").length).toBe(2));
   });
 
+  it("reloading the snapshot keeps the filters and the sort", async () => {
+    const backend = useMock();
+    const user = userEvent.setup();
+    render(App);
+    await screen.findByRole("grid");
+    await user.type(screen.getByRole("searchbox", { name: "Search" }), "quantum{Enter}");
+    await screen.findByRole("button", { name: "Remove filter Search" });
+    await new Promise((r) => setTimeout(r, 20));
+    await emit("menu-command", "reload");
+    await waitFor(() => expect(backend.calls.filter((c) => c.cmd === "load_snapshot").length).toBe(2));
+    await waitFor(() => expect(backend.calls.filter((c) => c.cmd === "view_columns").length).toBe(2));
+    expect(screen.getByRole("button", { name: "Remove filter Search" })).toBeInTheDocument();
+    const last = backend.calls.filter((c) => c.cmd === "run_query").at(-1)!;
+    expect(last.args.request.search).toBe("quantum");
+  });
+
   it("backend errors are shown as text with an Error prefix and keep the rows", async () => {
     const backend = useMock();
     const user = userEvent.setup();

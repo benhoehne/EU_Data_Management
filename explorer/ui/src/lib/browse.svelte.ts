@@ -119,6 +119,29 @@ class Browse {
     await this.refresh(true, true);
   }
 
+  /**
+   * After a new snapshot: reload the columns (user fields may have changed) and re-run the query
+   * with the filters, sort and selection the user had. Filters on columns that vanished are dropped.
+   */
+  async rebase() {
+    try {
+      this.meta = await api.viewColumns(this.entity);
+    } catch (e) {
+      this.error = errorText(e);
+      return;
+    }
+    const known = new Set(this.meta.columns.map((c) => c.key));
+    const keep = <T>(o: Record<string, T>) => Object.fromEntries(Object.entries(o).filter(([k]) => known.has(k)));
+    this.multi = keep(this.multi);
+    this.contains = keep(this.contains);
+    this.ranges = keep(this.ranges);
+    this.visible = this.visible.filter((k) => known.has(k));
+    if (!this.visible.length) this.visible = this.meta.columns.filter((c) => c.default).map((c) => c.key);
+    if (this.sort && !known.has(this.sort.key)) this.sort = null;
+    await this.refresh(true, false);
+    if (this.selectedId) await this.loadDetail(this.selectedId);
+  }
+
   /** Re-run the query. Facets only when a filter changed; scroll to top when `top`. */
   async refresh(withFacets: boolean, top = true) {
     const token = ++this.token;

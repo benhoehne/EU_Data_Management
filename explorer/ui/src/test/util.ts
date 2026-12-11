@@ -1,4 +1,5 @@
 import { mockIPC } from "@tauri-apps/api/mocks";
+import { resetCommandGuard } from "../lib/commands";
 import { app } from "../lib/app-state.svelte";
 import { browse } from "../lib/browse.svelte";
 import { ui } from "../lib/ui.svelte";
@@ -12,6 +13,7 @@ export function useMock(options: MockOptions = { proposals: 30, projects: 5 }) {
 
 /** The state objects are singletons (one per window); tests start from a clean slate. */
 export function resetState() {
+  resetCommandGuard();
   app.view = "proposals";
   app.settings = null;
   app.snapshot = null;
