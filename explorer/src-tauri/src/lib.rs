@@ -22,7 +22,7 @@ pub fn run() {
             app.manage(state::AppState::new(config_dir, cache_dir, version)?);
             Ok(())
         })
-        .menu(|app| menu::build(app))
+        .menu(menu::build)
         .on_menu_event(|app, event| menu::on_event(app, event.id().as_ref()))
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
