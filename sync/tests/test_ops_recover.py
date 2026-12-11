@@ -49,7 +49,7 @@ def prepared(env):
         {"op": "define_field", "field_id": "7d4f0c1e-8a52-4b3a-9c61-2f0e5a7b9d10",
          "entity_type": "proposal", "key": "budget", "label": "Budget", "type": "number"},
         {"op": "set_value", "entity_type": "proposal", "entity_id": env.uid("p4"),
-         "field_id": pi, "base_value_version": 0, "value": "Recovered, Pi"},
+         "field_id": pi, "base_value_version": 1, "value": "Recovered, Pi"},
     ])
     assert cycle(env).exit_code == 0
     return env.layout.snapshot_path(read_current(env.layout, env.public).manifest["snapshot"])
