@@ -432,6 +432,9 @@ Run against a temporary config/database in `/tmp` (not committed):
 
 ## Plan v2 status
 
+Handover / next session: `docs/handover.md`.
+
+
 | Step | Status | Note |
 |---|---|---|
 | Plan v2.1 written | ✅ 2026-12-10 | `entwicklungsplan_v2.md` |
@@ -448,8 +451,8 @@ Run against a temporary config/database in `/tmp` (not committed):
 | A5 Contract (`0005`, `contracts/`) | ✅ drafted 2026-12-11 (`docs/status/A5.md`) | 🛑 **G3 freeze is the owner's**; coordinator drafted answers to the open questions (see A5/A6 reports) |
 | A6 / A8 cycle, publish, recover, status | ✅ 2026-12-11 (`0006`, `docs/status/A6.md`, `docs/operator-runbook.md`) | not tried against a real OneDrive; no `portal-sync release` command yet |
 | B0 Design drafts | ✅ drafts 2026-12-11 (`docs/status/B0.md`) | 🛑 G-D1 owner approval + CD colour check |
-| B2–B4 Rust alignment, query, export | ⏳ agent running | |
-| End-to-end Python loop (QA) | ⏳ agent running | |
+| B2–B4 Rust alignment, query, export | ✅ 2026-12-11 (`docs/status/B3-B4.md`) | parity tests vs Python (96 query cases); acronym-history search not in Rust yet |
+| End-to-end Python loop (QA) | ✅ 2026-12-11 (`docs/status/e2e.md`) | Python side of G7; fixed alias resolution after merges |
 | B1, B5–B8 (UI, packaging) | ⬜ | need Node (not installable on the Windows machine without admin) → Mac |
 | Phase C (Microsoft Lists) | ⏸ deferred | decided last (C0), may be dropped |
 
