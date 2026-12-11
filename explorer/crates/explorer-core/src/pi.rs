@@ -221,3 +221,63 @@ pub fn pi_missing_count(
 ) -> Result<u64> {
     Ok(pi_missing_ids(conn, entity, organisation_key, queue)?.len() as u64)
 }
+
+/// The "PI missing" filter as a paged query: `run_query` with the same `query` (search, other
+/// filters, sort, columns), keeping only records without a PI (pending PI edits counted) and
+/// paginating the remainder. Mirrors the query layer's definition of blank, so Rust and Python
+/// stay in parity (no extra query parameter exists on either side). Like an export it needs the
+/// whole filtered list, so it fails with the usual "narrow the filter" error above
+/// `MAX_EXPORT_ROWS`.
+pub fn run_query_pi_missing(
+    conn: &Connection,
+    query: &crate::query::Query,
+    ctx: &crate::query::Context,
+    queue: Option<&PendingQueue>,
+) -> Result<crate::query::Page> {
+    let missing: std::collections::HashSet<String> = pi_missing_ids(
+        conn,
+        crate::fields::entity_type_of(ctx.entity),
+        &ctx.organisation_key,
+        queue,
+    )?
+    .into_iter()
+    .collect();
+    let all = crate::query::run_query(conn, query, ctx, true)?;
+    let rows: Vec<crate::query::Row> = all
+        .rows
+        .into_iter()
+        .filter(|row| missing.contains(&row.id))
+        .collect();
+    let total = rows.len() as u64;
+    let start = (query.page as usize - 1) * query.page_size as usize;
+    Ok(crate::query::Page {
+        total,
+        rows: rows
+            .into_iter()
+            .skip(start)
+            .take(query.page_size as usize)
+            .collect(),
+        page: query.page,
+        page_size: query.page_size,
+        columns: all.columns,
+    })
+}
+
+/// The "PI missing" group of the match view: brief records without a PI, ordered by acronym.
+pub fn pi_missing_briefs(
+    conn: &Connection,
+    entity: EntityType,
+    organisation_key: &str,
+    queue: Option<&PendingQueue>,
+    limit: usize,
+) -> Result<Vec<crate::matches::RecordBrief>> {
+    let mut out = Vec::new();
+    for id in pi_missing_ids(conn, entity, organisation_key, queue)? {
+        if let Some(brief) = crate::matches::record_brief(conn, entity, &id)? {
+            out.push(brief);
+        }
+    }
+    out.sort_by(|a, b| (&a.acronym, &a.id).cmp(&(&b.acronym, &b.id)));
+    out.truncate(limit);
+    Ok(out)
+}

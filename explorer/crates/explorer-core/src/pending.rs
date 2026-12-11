@@ -19,7 +19,9 @@ use chrono::{SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::changeset::{write_to_inbox, Changeset, Operation, MAX_OPERATIONS};
+use crate::changeset::{
+    inbox_dir, write_to_inbox, Changeset, Operation, MAX_AUTHOR_LEN, MAX_OPERATIONS,
+};
 use crate::error::{Error, IoContext, Result};
 use crate::fsutil::{atomic_write, sanitize_user};
 
@@ -131,6 +133,21 @@ impl PendingQueue {
 
     /// Open (or start) the queue of `user`. A damaged file is an error, never silently replaced.
     pub fn open(dir: &Path, user: &str) -> Result<Self> {
+        // the user name becomes the changeset `author`; refuse one the contract would refuse at
+        // every flush (settings.rs already reduces names to short ASCII)
+        let author_len = user.chars().count();
+        if author_len == 0
+            || author_len > MAX_AUTHOR_LEN
+            || user
+                .chars()
+                .any(|c| c.is_control() || "\\/:*?\"<>|".contains(c))
+        {
+            return Err(Error::Edit(
+                "the user name must have 1 to 40 characters without / \\ : * ? \" < > | \
+                 or control characters"
+                    .into(),
+            ));
+        }
         let path = Self::file_for(dir, user);
         let entries = match std::fs::read(&path) {
             Ok(bytes) => {
@@ -259,7 +276,9 @@ impl PendingQueue {
     /// Remove entries by id (conflict discard, undo of an edit). Returns how many were removed.
     pub fn remove(&mut self, ids: &[String]) -> Result<usize> {
         let before = self.entries.clone();
+        let touched = self.staged_batches_of(ids);
         self.entries.retain(|e| !ids.contains(&e.id));
+        self.unstage(&touched);
         let removed = before.len() - self.entries.len();
         if removed > 0 {
             if let Err(error) = self.save() {
@@ -289,6 +308,9 @@ impl PendingQueue {
             op.validate(index)?;
         }
         let before = self.entries.clone();
+        let mut touched_ids: Vec<String> = remove.to_vec();
+        touched_ids.extend(replace.iter().map(|(id, _)| id.clone()));
+        let touched = self.staged_batches_of(&touched_ids);
         self.entries.retain(|e| !remove.contains(&e.id));
         for (id, operation) in replace {
             match self.entries.iter_mut().find(|e| e.id == id) {
@@ -299,6 +321,7 @@ impl PendingQueue {
                 }
             }
         }
+        self.unstage(&touched);
         let mut ids = Vec::new();
         for (operation, base_value) in add {
             let entry = Self::new_entry(operation, base_snapshot_seq, base_value);
@@ -310,6 +333,30 @@ impl PendingQueue {
             return Err(error);
         }
         Ok(ids)
+    }
+
+    /// Changeset ids of the staged batches that contain one of `ids`.
+    fn staged_batches_of(&self, ids: &[String]) -> Vec<String> {
+        let mut batches: Vec<String> = Vec::new();
+        for entry in self.entries.iter().filter(|e| ids.contains(&e.id)) {
+            if let EntryState::Staged { changeset_id, .. } = &entry.state {
+                if !batches.contains(changeset_id) {
+                    batches.push(changeset_id.clone());
+                }
+            }
+        }
+        batches
+    }
+
+    /// A staged batch whose content changes must not be written under its old id any more:
+    /// its remaining entries go back to `Queued` and get a fresh batch at the next flush.
+    fn unstage(&mut self, batches: &[String]) {
+        for entry in self.entries.iter_mut() {
+            if matches!(&entry.state, EntryState::Staged { changeset_id, .. } if batches.contains(changeset_id))
+            {
+                entry.state = EntryState::Queued;
+            }
+        }
     }
 
     /// Write everything unsent as changesets (normally exactly one) to `inbox/<user>/`.
@@ -356,7 +403,13 @@ impl PendingQueue {
             changeset.changeset_id = changeset_id.clone();
             changeset.created_at = created_at;
             let operations = changeset.operations.len();
-            let path = write_to_inbox(shared_root, &self.user, &changeset)?;
+            // crash window: written earlier, but the `Sent` mark was never saved
+            let existing = inbox_dir(shared_root, &self.user).join(format!("{changeset_id}.json"));
+            let path = if existing.is_file() {
+                existing
+            } else {
+                write_to_inbox(shared_root, &self.user, &changeset)?
+            };
             // renumber to the order of the file that was just written
             let sent_at = now();
             let order: Vec<String> = members.iter().map(|e| e.id.clone()).collect();

@@ -224,6 +224,20 @@ pub fn stored_value(
 
 // ------------------------------------------------------------------------------------ values
 
+/// Stored text of a JSON number the way Python's ingest formats it (`format(Decimal(str(v)),
+/// 'f')`): integers as is, integral floats below 1e16 keep `.0` (`7.0`), others shortest form.
+fn number_text(n: &serde_json::Number) -> String {
+    if let Some(i) = n.as_i64() {
+        return i.to_string();
+    }
+    let f = n.as_f64().unwrap_or(0.0);
+    if f.fract() == 0.0 && f.abs() < 1e16 {
+        format!("{f:.1}")
+    } else {
+        format!("{f}")
+    }
+}
+
 /// Twin of Python `encode_value`: validate a JSON value for the field type and return the text
 /// the ingest stores (`None` = cleared).
 pub fn encode_value(
@@ -251,10 +265,7 @@ pub fn encode_value(
         },
         FieldType::Number => match value {
             Value::Number(n) => match n.as_f64() {
-                Some(f) if f.is_finite() => Ok(Some(match n.as_i64() {
-                    Some(i) => i.to_string(),
-                    None => format!("{f}"),
-                })),
+                Some(f) if f.is_finite() => Ok(Some(number_text(n))),
                 _ => edit("number must be finite"),
             },
             _ => edit("this field needs a number"),
@@ -273,10 +284,7 @@ pub fn stored_text(value: &Value) -> Option<String> {
         Value::Null => None,
         Value::String(text) => Some(text.clone()),
         Value::Bool(b) => Some(if *b { "true" } else { "false" }.to_string()),
-        Value::Number(n) => Some(match n.as_i64() {
-            Some(i) => i.to_string(),
-            None => format!("{}", n.as_f64().unwrap_or(0.0)),
-        }),
+        Value::Number(n) => Some(number_text(n)),
         other => Some(other.to_string()),
     }
 }

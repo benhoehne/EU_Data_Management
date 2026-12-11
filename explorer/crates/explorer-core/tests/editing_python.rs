@@ -20,7 +20,7 @@ use explorer_core::edit::Editor;
 use explorer_core::matches::{list_merges, list_open_candidates, resolve_record};
 use explorer_core::overlay::{overlay_page, record_detail};
 use explorer_core::pending::{ConflictOrigin, PendingQueue};
-use explorer_core::pi::{normalise_pi, pi_missing_ids};
+use explorer_core::pi::{normalise_pi, pi_missing_ids, run_query_pi_missing};
 use explorer_core::query::{run_query, Cell, Context, Entity};
 use explorer_core::reconcile::{
     conflict_views, reconcile, resolve_conflict, ConflictAction, Resolution,
@@ -508,6 +508,74 @@ fn bulk_pi_goes_through_the_ingest_and_pi_missing_matches_the_query_layer() {
             .unwrap()
             .is_empty()
     );
+}
+
+#[test]
+fn pi_missing_is_a_paged_filter_on_top_of_the_unchanged_query() {
+    let Some(fx) = setup() else { return };
+    let snap = fx.snapshot("snap1.sqlite3");
+    let ctx = Context::load(&snap, Entity::Proposals, fixture_db::ORG, fixture_db::TZ).unwrap();
+    let params = |page: &str| {
+        vec![
+            ("columns".to_string(), "acronym,field:pi".to_string()),
+            ("sort".to_string(), "acronym".to_string()),
+            ("dir".to_string(), "asc".to_string()),
+            ("page_size".to_string(), "1".to_string()),
+            ("page".to_string(), page.to_string()),
+        ]
+    };
+    let mut queue = fx.queue("alice");
+    let first = pi_missing_page(&snap, &ctx, &params("1"), Some(&queue));
+    let all: Vec<String> =
+        pi_missing_ids(&snap, EntityType::Proposal, fixture_db::ORG, None).unwrap();
+    assert_eq!(first.total as usize, all.len());
+    assert!(
+        all.len() >= 2,
+        "the fixture must need two pages for this test"
+    );
+    assert_eq!(first.rows.len(), 1);
+    assert!(first.rows.iter().all(|r| r.cells[1] == Cell::Null));
+    let second = pi_missing_page(&snap, &ctx, &params("2"), Some(&queue));
+    let mut seen: Vec<String> = first
+        .rows
+        .iter()
+        .chain(&second.rows)
+        .map(|r| r.id.clone())
+        .collect();
+    seen.sort();
+    assert!(seen.iter().all(|id| all.contains(id)) && seen.len() == 2);
+    // the order is the query's order (acronym ascending), not the id order
+    let acronyms: Vec<String> = first
+        .rows
+        .iter()
+        .chain(&second.rows)
+        .map(|r| format!("{:?}", r.cells[0]))
+        .collect();
+    let mut sorted = acronyms.clone();
+    sorted.sort();
+    assert_eq!(acronyms, sorted);
+    // entering a PI removes the row from the filtered list
+    let victim = first.rows[0].id.clone();
+    Editor::new(&snap, &mut queue, 1)
+        .set_pi(
+            EntityType::Proposal,
+            std::slice::from_ref(&victim),
+            "Someone, New",
+        )
+        .unwrap();
+    let after = pi_missing_page(&snap, &ctx, &params("1"), Some(&queue));
+    assert_eq!(after.total as usize, all.len() - 1);
+    assert!(after.rows.iter().all(|r| r.id != victim));
+}
+
+fn pi_missing_page(
+    conn: &Connection,
+    ctx: &Context,
+    params: &[(String, String)],
+    queue: Option<&PendingQueue>,
+) -> explorer_core::query::Page {
+    let query = ctx.parse_query(params, 50).unwrap();
+    run_query_pi_missing(conn, &query, ctx, queue).unwrap()
 }
 
 #[test]

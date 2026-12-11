@@ -980,3 +980,126 @@ fn field_type_checks_reach_the_overlay_kinds() {
         explorer_core::query::Kind::Number
     );
 }
+
+#[test]
+fn the_schema_check_has_teeth() {
+    // a valid changeset passes ...
+    let env = Env::new();
+    let mut queue = env.queue();
+    editor(&env, &mut queue)
+        .decide_match(C_SAME, Decision::Accept)
+        .unwrap();
+    let report = queue.flush(&env.shared_created(), "0.0.2").unwrap();
+    let good: Value =
+        serde_json::from_slice(&std::fs::read(&report.written[0].path).unwrap()).unwrap();
+    let validator = edit_support::schema_validator();
+    assert!(validator.is_valid(&good));
+    // ... and each of these must be rejected by the contract schema itself
+    type Mutation = Box<dyn Fn(&mut Value)>;
+    let mutations: Vec<Mutation> = vec![
+        Box::new(|v| v["operations"][0]["base_status"] = json!("accepted")),
+        Box::new(|v| v["operations"][0]["decision"] = json!("maybe")),
+        Box::new(|v| v["operations"][0]["extra"] = json!(1)),
+        Box::new(|v| v["changeset_id"] = json!("01900000-0000-4000-8000-000000000042")),
+        Box::new(|v| v["operations"] = json!([])),
+        Box::new(|v| v["author"] = json!("a".repeat(41))),
+    ];
+    for (index, mutate) in mutations.iter().enumerate() {
+        let mut bad = good.clone();
+        mutate(&mut bad);
+        assert!(
+            !validator.is_valid(&bad),
+            "mutation {index} must be rejected"
+        );
+    }
+}
+
+#[test]
+fn user_names_that_cannot_be_an_author_are_refused_when_the_queue_is_opened() {
+    let tmp = tempfile::tempdir().unwrap();
+    for bad in ["", &"x".repeat(41), "a/b", "a:b", "tab\there", "pipe|"] {
+        assert!(PendingQueue::open(tmp.path(), bad).is_err(), "{bad:?}");
+    }
+    assert!(PendingQueue::open(tmp.path(), "J_rgen").is_ok());
+}
+
+#[test]
+fn changing_a_staged_batch_regroups_it_and_an_already_written_file_is_not_rewritten() {
+    let env = Env::new();
+    let mut queue = env.queue();
+    {
+        let mut ed = editor(&env, &mut queue);
+        ed.set_value_from_input(EntityType::Proposal, P1, F_NOTES, "one")
+            .unwrap();
+        ed.set_value_from_input(EntityType::Proposal, P2, F_NOTES, "two")
+            .unwrap();
+    }
+    let missing = env.tmp.path().join("offline");
+    assert!(queue.flush(&missing, "0.0.2").is_err());
+    let staged = |q: &PendingQueue| -> Vec<String> {
+        q.entries()
+            .iter()
+            .filter_map(|e| match &e.state {
+                EntryState::Staged { changeset_id, .. } => Some(changeset_id.clone()),
+                _ => None,
+            })
+            .collect()
+    };
+    let first_batch = staged(&queue);
+    assert_eq!(first_batch.len(), 2);
+    // offline edits to a staged cell and a later new edit: the changed batch is regrouped with
+    // the new edit into ONE changeset with a fresh id
+    {
+        let mut ed = editor(&env, &mut queue);
+        ed.set_value_from_input(EntityType::Proposal, P1, F_NOTES, "one, edited")
+            .unwrap();
+        ed.set_value_from_input(EntityType::Proposal, P4, F_NOTES, "three")
+            .unwrap();
+    }
+    assert!(
+        staged(&queue).is_empty(),
+        "a changed batch must not keep its old id"
+    );
+    let report = queue.flush(&env.shared_created(), "0.0.2").unwrap();
+    assert_eq!(report.written.len(), 1);
+    assert_eq!(report.written[0].operations, 3);
+    assert!(!first_batch.contains(&report.written[0].changeset_id));
+
+    // crash window: the file of a staged batch exists already (its `Sent` mark was lost)
+    let mut queue = PendingQueue::open(&env.tmp.path().join("q2"), "alice").unwrap();
+    editor(&env, &mut queue)
+        .set_value_from_input(EntityType::Proposal, P1, F_NOTES, "x")
+        .unwrap();
+    assert!(queue.flush(&missing, "0.0.2").is_err());
+    let id = staged(&queue).remove(0);
+    let marker = env.tmp.path().join("marker");
+    std::fs::create_dir_all(&marker).unwrap();
+    let mut changeset = explorer_core::changeset::Changeset::new(
+        "alice",
+        "0.0.2",
+        1,
+        vec![queue.entries()[0].operation.clone()],
+    );
+    changeset.changeset_id = id.clone();
+    changeset.created_at = "2020-01-01T00:00:00Z".into();
+    let shared = env.shared_created();
+    let path = explorer_core::changeset::write_to_inbox(&shared, "alice", &changeset).unwrap();
+    let before = std::fs::read(&path).unwrap();
+    let report = queue.flush(&shared, "0.0.2").unwrap();
+    assert_eq!(report.written[0].changeset_id, id);
+    assert_eq!(std::fs::read(&path).unwrap(), before, "not rewritten");
+    assert!(matches!(queue.entries()[0].state, EntryState::Sent { .. }));
+}
+
+#[test]
+fn integral_floats_are_stored_like_python_stores_them() {
+    let seven: Value = serde_json::from_str("7.0").unwrap();
+    assert_eq!(
+        explorer_core::fields::encode_value(FieldType::Number, None, &seven).unwrap(),
+        Some("7.0".into())
+    );
+    assert_eq!(
+        explorer_core::fields::encode_value(FieldType::Number, None, &json!(7)).unwrap(),
+        Some("7".into())
+    );
+}
