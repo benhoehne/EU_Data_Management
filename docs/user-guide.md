@@ -330,9 +330,9 @@ as PI, which everyone can change).
 
 If you are missing from your team's member list, ask the operator.
 
-![Inspector of a member of Team Alpha: "My team: Team Alpha", "Shared fields" and the folded "Other team: Team Beta".](images/user-guide/teams-inspector.png)
+![Inspector of a member of Team Alpha: "My team: Team Alpha", "My fields" (personal fields), "Shared fields" and the folded "Other team: Team Beta".](images/user-guide/teams-inspector.png)
 
-![The Columns panel with the groups of your team and the option "Show other teams' fields".](images/user-guide/teams-columns.png)
+![The Columns panel with the groups of your team, "My fields" and the option "Show other teams' fields".](images/user-guide/teams-columns.png)
 
 ![Settings with the name picker (members and their teams) and "Your teams: Team Alpha".](images/user-guide/teams-settings.png)
 
