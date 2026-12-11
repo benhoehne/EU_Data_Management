@@ -1,23 +1,28 @@
-//! `manifest.json` (prototype P0 format; the final contract is frozen in step A5).
+//! `manifest.json` (`contracts/manifest.schema.json`, contract draft until gateway G3). Strict:
+//! unknown keys are refused, every key is required (`previous_seq` may be `null`).
 //!
 //! The manifest is the signed pointer to the current immutable snapshot. It is written LAST by
 //! the publisher, so a reader sees either the old or the new state, never a mix.
 
 use serde::{Deserialize, Serialize};
 
+use crate::changeset::is_utc_timestamp;
 use crate::error::{Error, Result};
 use crate::fsutil::require_safe_file_name;
 
 pub const SUPPORTED_FORMAT_VERSION: u32 = 1;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Counts {
+    /// Visible (not merged) proposals + projects.
     pub records: u64,
-    #[serde(default)]
+    /// Rows in `entity_field_values`.
     pub field_values: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Manifest {
     pub format_version: u32,
     pub seq: u64,
@@ -30,9 +35,21 @@ pub struct Manifest {
     /// Oldest app version that may open this snapshot (semver).
     pub min_app_version: String,
     pub published_at: String,
-    #[serde(default)]
+    /// Required key, `null` for the first publication (`deserialize_with` makes serde demand it).
+    #[serde(deserialize_with = "Option::deserialize")]
     pub previous_seq: Option<u64>,
     pub counts: Counts,
+}
+
+/// `^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.sqlite3$`
+fn is_snapshot_name(name: &str) -> bool {
+    let Some(stem) = name.strip_suffix(".sqlite3") else {
+        return false;
+    };
+    let mut bytes = stem.bytes();
+    stem.len() <= 128
+        && bytes.next().is_some_and(|b| b.is_ascii_alphanumeric())
+        && bytes.all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
 }
 
 impl Manifest {
@@ -49,7 +66,27 @@ impl Manifest {
                 found: manifest.format_version,
             });
         }
+        if manifest.seq == 0 || manifest.size == 0 || manifest.schema_version == 0 {
+            return Err(Error::Other(
+                "manifest.json: seq, size and schema_version must be at least 1".into(),
+            ));
+        }
+        if manifest.previous_seq == Some(0) {
+            return Err(Error::Other(
+                "manifest.json: previous_seq must be at least 1".into(),
+            ));
+        }
         require_safe_file_name(&manifest.snapshot)?;
+        if !is_snapshot_name(&manifest.snapshot) {
+            return Err(Error::Other(
+                "manifest.json: snapshot must look like <name>.sqlite3".into(),
+            ));
+        }
+        if !is_utc_timestamp(&manifest.published_at) {
+            return Err(Error::Other(
+                "manifest.json: published_at must be an ISO-8601 UTC timestamp ending in Z".into(),
+            ));
+        }
         let sha_ok = manifest.sha256.len() == 64
             && manifest
                 .sha256
@@ -72,6 +109,55 @@ mod tests {
 
     fn json(m: &Manifest) -> Vec<u8> {
         serde_json::to_vec(m).unwrap()
+    }
+
+    const SAMPLE: &str = include_str!("../../../../contracts/examples/manifest.sample.json");
+
+    #[test]
+    fn contract_example_parses_and_round_trips_losslessly() {
+        let m = Manifest::parse(SAMPLE.as_bytes()).unwrap();
+        assert_eq!(m.previous_seq, Some(7));
+        let again: serde_json::Value = serde_json::to_value(&m).unwrap();
+        let original: serde_json::Value = serde_json::from_str(SAMPLE).unwrap();
+        assert_eq!(again, original);
+    }
+
+    #[test]
+    fn first_publication_has_null_previous_seq() {
+        let mut value: serde_json::Value = serde_json::from_str(SAMPLE).unwrap();
+        value["previous_seq"] = serde_json::Value::Null;
+        value["seq"] = 1.into();
+        let m = Manifest::parse(value.to_string().as_bytes()).unwrap();
+        assert_eq!(m.previous_seq, None);
+    }
+
+    #[test]
+    fn schema_violations_are_refused() {
+        let bad = |mutate: &dyn Fn(&mut serde_json::Value)| {
+            let mut value: serde_json::Value = serde_json::from_str(SAMPLE).unwrap();
+            mutate(&mut value);
+            Manifest::parse(value.to_string().as_bytes()).is_err()
+        };
+        assert!(bad(&|v| v["extra"] = 1.into()));
+        assert!(bad(&|v| v["counts"]["extra"] = 1.into()));
+        for key in ["previous_seq", "counts", "min_app_version", "published_at"] {
+            assert!(
+                bad(&|v| {
+                    v.as_object_mut().unwrap().remove(key);
+                }),
+                "{key}"
+            );
+        }
+        assert!(bad(&|v| {
+            v["counts"].as_object_mut().unwrap().remove("field_values");
+        }));
+        assert!(bad(&|v| v["seq"] = 0.into()));
+        assert!(bad(&|v| v["size"] = 0.into()));
+        assert!(bad(&|v| v["schema_version"] = 0.into()));
+        assert!(bad(&|v| v["previous_seq"] = 0.into()));
+        assert!(bad(&|v| v["snapshot"] = "explorer-8.db".into()));
+        assert!(bad(&|v| v["published_at"] = "2026-03-15 10:00:00".into()));
+        assert!(bad(&|v| v["sha256"] = "A".repeat(64).into()));
     }
 
     #[test]

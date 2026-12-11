@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use explorer_core::changeset::{write_to_inbox, Changeset, Operation};
+use explorer_core::changeset::{write_to_inbox, Changeset, EntityType, Operation};
 use explorer_core::settings::{self, FolderCheck, Settings};
 use explorer_core::snapshot::{LoadedSnapshot, Loader};
 use serde::Serialize;
@@ -132,9 +132,9 @@ pub fn write_test_changeset(
         &state.version.to_string(),
         base_snapshot_seq,
         vec![Operation::SetValue {
-            entity_type: "proposals".into(),
-            entity_id: "p0-test-entity".into(),
-            field_id: "p0_test".into(),
+            entity_type: EntityType::Proposal,
+            entity_id: "00000000-0000-4000-8000-000000000001".into(),
+            field_id: "00000000-0000-4000-8000-000000000002".into(),
             base_value_version: 0,
             value: serde_json::json!(format!("written by prototype {}", state.version)),
         }],
