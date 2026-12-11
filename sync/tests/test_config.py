@@ -80,3 +80,20 @@ def test_shared_subfolder_must_be_the_app_folder_name():
     assert SharedConfig(root="/x").subfolder == "EU-Data-Explorer"
     with pytest.raises(ValidationError, match="EU-Data-Explorer"):
         SharedConfig(root="/x", subfolder="EU_Data")
+
+
+def test_subfolder_whitespace_is_ignored_and_bad_config_is_a_clean_error(tmp_path):
+    import pytest
+
+    from portal_sync.config import SharedConfig, load_config
+    from portal_sync.errors import ConfigurationError
+
+    assert SharedConfig(root="/x", subfolder=" EU-Data-Explorer ").subfolder == "EU-Data-Explorer"
+    bad = tmp_path / "config.toml"
+    bad.write_text('[portal]\norganisation_id = "X"\n[shared]\nroot = "/x"\nsubfolder = "EU_Data"\n')
+    with pytest.raises(ConfigurationError, match=r"\[shared\.subfolder\] .*EU-Data-Explorer"):
+        load_config(bad)
+    broken = tmp_path / "broken.toml"
+    broken.write_text("[portal\n")
+    with pytest.raises(ConfigurationError, match="not valid TOML"):
+        load_config(broken)

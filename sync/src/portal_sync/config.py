@@ -5,7 +5,7 @@ import os
 import tomllib
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from .errors import ConfigurationError
 
@@ -158,6 +158,7 @@ class SharedConfig(BaseModel):
     @field_validator("subfolder")
     @classmethod
     def _app_subfolder(cls, value: str) -> str:
+        value = value.strip()  # a stray space in the TOML is not a different folder
         # The Explorer app always reads <root>/EU-Data-Explorer (plan D10); any other name
         # publishes where no app looks (seen 2026-12-11 with subfolder = "EU_Data").
         if value != "EU-Data-Explorer":
@@ -218,5 +219,14 @@ def load_config(path: str | Path | None = None) -> AppConfig:
     target = Path(path) if path is not None else find_config_file()
     if not target.is_file():
         raise ConfigurationError(f"Config file not found: {target}")
-    data = tomllib.loads(target.read_text(encoding="utf-8"))
-    return AppConfig.model_validate(data)
+    try:
+        data = tomllib.loads(target.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as exc:
+        raise ConfigurationError(f"{target}: not valid TOML: {exc}") from exc
+    try:
+        return AppConfig.model_validate(data)
+    except ValidationError as exc:
+        details = "; ".join(
+            f"[{'.'.join(str(p) for p in err['loc'])}] {err['msg'].removeprefix('Value error, ')}"
+            for err in exc.errors())
+        raise ConfigurationError(f"{target}: {details}") from exc
