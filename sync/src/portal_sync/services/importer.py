@@ -26,6 +26,7 @@ from ..persistence.models import (
     new_id,
     utc_now_iso,
 )
+from . import aliases
 
 
 @dataclass
@@ -38,6 +39,7 @@ class ImportOutcome:
     unchanged: int = 0
     not_seen: int = 0
     blocked: int = 0
+    linked: int = 0  # resolved to an existing record under a different source key (alias link)
     failed: int = 0
     errors: list[str] = field(default_factory=list)
     unknown_fields: list[str] = field(default_factory=list)
@@ -84,6 +86,7 @@ def import_records(
     shrink_ratio: float = 0.5,
     previous_count: int | None = None,
     run_kind: str = "import_json",
+    link_by_draft_id: bool = False,
 ) -> ImportOutcome:
     """Import one entity type's records atomically.
 
@@ -120,6 +123,14 @@ def import_records(
         else:
             valid_records.append((identity, record))
 
+    existing = repositories.existing_entities(session, entity_type, organisation_key)
+    entities_by_id = {entity.id: entity for entity in existing.values()}
+    alias_rows = aliases.load_alias_rows(session, entity_type, organisation_key)
+    resolutions, alias_blocked = aliases.resolve_records(
+        valid_records, alias_rows, entities_by_id, link_by_draft_id=link_by_draft_id
+    )
+    blocked.extend(alias_blocked)
+
     outcome.blocked = len(blocked)
     outcome.valid = len(valid_records)
     outcome.errors = [f"{error}: {_summarize(record)}" for record, error in blocked]
@@ -143,29 +154,31 @@ def import_records(
         for identity, record in valid_records
     }
 
-    existing = repositories.existing_entities(session, entity_type, organisation_key)
     now = utc_now_iso()
 
     creations: list[tuple[SourceIdentity, dict, str]] = []
     updates: list[tuple[Any, SourceIdentity, dict, str]] = []
-    unchanged: list[tuple[SourceIdentity, dict]] = []
+    unchanged: list[tuple[Any, SourceIdentity, dict]] = []
 
-    for identity, record in valid_records:
+    for resolution in resolutions:
+        identity, record = resolution.identity, resolution.record
         source_hash = normalizer.hash(record)
-        current = existing.get(identity.source_key)
+        current = entities_by_id.get(resolution.entity_id) if resolution.entity_id else None
         if current is None:
             creations.append((identity, record, source_hash))
         elif current.source_hash != source_hash:
             updates.append((current, identity, record, source_hash))
         else:
-            unchanged.append((identity, record))
+            unchanged.append((current, identity, record))
+        if resolution.linked:
+            outcome.linked += 1
 
     outcome.new = len(creations)
     outcome.changed = len(updates)
     outcome.unchanged = len(unchanged)
-    incoming_keys = {identity.source_key for identity, _ in valid_records}
-    not_seen_keys = [key for key in existing if key not in incoming_keys]
-    outcome.not_seen = len(not_seen_keys)
+    seen_ids = {resolution.entity_id for resolution in resolutions if resolution.entity_id}
+    not_seen_ids = [entity_id for entity_id in entities_by_id if entity_id not in seen_ids]
+    outcome.not_seen = len(not_seen_ids)
 
     if dry_run:
         return outcome
@@ -209,6 +222,17 @@ def import_records(
                 )
             )
 
+        def register(entity_id: str, identity: SourceIdentity) -> None:
+            aliases.register_aliases(
+                session,
+                alias_rows,
+                organisation_key=organisation_key,
+                entity_type=entity_type,
+                entity_id=entity_id,
+                identity=identity,
+                run_id=run_id,
+            )
+
         for identity, record, source_hash in creations:
             entity_id = new_id()
             entity = model(
@@ -223,6 +247,8 @@ def import_records(
                 **build_mapped_values(record, identity),
             )
             session.add(entity)
+            register(entity_id, identity)
+            aliases.record_acronym(session, entity_type, entity_id, entity.acronym, now)
             replace_partners(
                 session,
                 entity_type,
@@ -271,6 +297,8 @@ def import_records(
             current.source_changed_at = now
             if retain_raw_exports:
                 current.source_payload_json = _dump(record)
+            register(current.id, identity)
+            aliases.record_acronym(session, entity_type, current.id, current.acronym, now)
             replace_partners(
                 session,
                 entity_type,
@@ -300,23 +328,27 @@ def import_records(
                 )
             )
 
-        for identity, _record in unchanged:
+        for current, identity, _record in unchanged:
             session.add(
                 RecordPresence(
                     run_id=run_id,
                     entity_type=entity_type.value,
-                    entity_id=existing[identity.source_key].id,
+                    entity_id=current.id,
                     seen=True,
                     created_at=now,
                 )
             )
+            register(current.id, identity)
+            aliases.record_acronym(
+                session, entity_type, current.id, current.acronym, now
+            )
 
-        for key in not_seen_keys:
+        for entity_id in not_seen_ids:
             session.add(
                 RecordPresence(
                     run_id=run_id,
                     entity_type=entity_type.value,
-                    entity_id=existing[key].id,
+                    entity_id=entity_id,
                     seen=False,
                     created_at=now,
                 )

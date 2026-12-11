@@ -15,6 +15,7 @@ class SourceIdentity:
     source_number: str | None = None
     business_identifier: str | None = None
     internal_id: str | None = None
+    draft_id: str | None = None
 
 
 def _text(value: object) -> str | None:
@@ -38,4 +39,29 @@ def resolve_identity(record: Mapping) -> SourceIdentity | None:
         source_number=_text(record.get("number")),
         business_identifier=_text(record.get("businessIdentifier")),
         internal_id=_text(record.get("internalId")),
+        draft_id=_text(record.get("draftId")),
     )
+
+
+def own_aliases(identity: SourceIdentity) -> list[tuple[str, str]]:
+    """The (kind, value) aliases a record carries itself."""
+    pairs = [
+        ("internal_id", identity.internal_id),
+        ("number", identity.source_number),
+        ("business_identifier", identity.business_identifier),
+        ("draft_id", identity.draft_id),
+    ]
+    return [(kind, value) for kind, value in pairs if value is not None]
+
+
+def lookup_aliases(identity: SourceIdentity, *, link_by_draft_id: bool) -> list[tuple[str, str]]:
+    """The aliases used to find the existing record.
+
+    ``draftId`` is only a lookup key when D1 linking is on: it then points at the
+    ``internalId`` (or an equal ``draftId``) of an existing record.
+    """
+    pairs = [(kind, value) for kind, value in own_aliases(identity) if kind != "draft_id"]
+    if link_by_draft_id and identity.draft_id is not None:
+        pairs.append(("internal_id", identity.draft_id))
+        pairs.append(("draft_id", identity.draft_id))
+    return pairs

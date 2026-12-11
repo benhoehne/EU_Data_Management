@@ -39,4 +39,5 @@ def ingest_payload(
         shrink_ratio=config.import_.shrink_ratio,
         previous_count=repositories.count_entities(session, entity_type, organisation_key),
         run_kind=run_kind,
+        link_by_draft_id=config.identity.link_by_draft_id,
     )

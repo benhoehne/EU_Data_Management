@@ -44,3 +44,8 @@ default_page_size = 50
 [import]
 allow_physical_deletes = false
 retain_raw_exports = false
+
+[identity]
+# D1 (open): link a record whose draftId equals the internalId of an existing record to that
+# record. Keep false until the identity evidence (A1) has been signed off.
+link_by_draft_id = false

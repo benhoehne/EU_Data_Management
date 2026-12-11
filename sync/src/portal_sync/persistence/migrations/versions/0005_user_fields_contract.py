@@ -1,11 +1,10 @@
 """user fields, edit log, applied changesets, match tables (contract schema v1)
 
 Revision ID: 0005
-Revises: 0003
+Revises: 0004
 Create Date: 2026-12-11
 
-NOTE: ``down_revision`` is ``0003`` because migration ``0004`` (step A2, aliases) is not merged
-yet. When it lands, change ``down_revision`` to ``"0004"``; nothing here depends on it.
+Follows ``0004`` (step A2, aliases); nothing here depends on it.
 
 Replaces the (empty) ``proposal_annotations`` / ``project_annotations`` tables.  Any rows
 that do exist are carried over into user fields (one text field per distinct key).
@@ -17,7 +16,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "0005"
-down_revision = "0003"
+down_revision = "0004"
 branch_labels = None
 depends_on = None
 

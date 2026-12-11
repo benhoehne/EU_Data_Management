@@ -105,6 +105,15 @@ class ImportConfig(BaseModel):
     shrink_ratio: float = 0.5
 
 
+class IdentityConfig(BaseModel):
+    """Record identity (plan step A2 / decision D1)."""
+
+    # D1 is open: link a record whose ``draftId`` equals the ``internalId`` of an existing
+    # record to that record (same UUID, version +1) instead of creating a new one. OFF until
+    # the A1 evidence has been signed off at G1.
+    link_by_draft_id: bool = False
+
+
 class UiConfig(BaseModel):
     """Local data-explorer UI (read-only; always bound to the loopback interface)."""
 
@@ -123,6 +132,7 @@ class AppConfig(BaseModel):
     acquisition: AcquisitionConfig = Field(default_factory=AcquisitionConfig)
     ui: UiConfig = Field(default_factory=UiConfig)
     import_: ImportConfig = Field(default_factory=ImportConfig, alias="import")
+    identity: IdentityConfig = Field(default_factory=IdentityConfig)
 
     def database_path(self) -> Path:
         return resolve_local_path(self.database.path)

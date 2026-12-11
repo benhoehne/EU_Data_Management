@@ -451,3 +451,40 @@ class ExcelExportState(Base):
             name="uq_excel_export_state_entity",
         ),
     )
+
+
+class EntityAlias(Base):
+    """Every portal identifier a record was seen under (migration 0004, step A2)."""
+
+    __tablename__ = "entity_aliases"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    organisation_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    entity_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    entity_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    alias_kind: Mapped[str] = mapped_column(String(30), nullable=False)
+    alias_value: Mapped[str] = mapped_column(String(255), nullable=False)
+    first_seen_run: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    last_seen_run: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint(
+            "organisation_key", "entity_type", "alias_kind", "alias_value",
+            name="uq_entity_aliases_value",
+        ),
+    )
+
+
+class AcronymHistory(Base):
+    __tablename__ = "acronym_history"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    entity_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    entity_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    acronym: Mapped[str] = mapped_column(String(255), nullable=False)
+    first_seen_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    last_seen_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("entity_type", "entity_id", "acronym", name="uq_acronym_history"),
+    )
