@@ -642,3 +642,40 @@ def test_survivor_without_numbers_is_most_recently_seen(session):
                              right_id=ids["D-2"], author="u")
     assert res.detail["survivor_id"] == ids["D-2"]  # D-2 was seen in the latest run
 
+
+
+# --- G2-prep: known gap, documented only (see docs/status/G2-prep.md) -------------------------
+
+def _same_pi_one_numbered(session, *, acronym_b, title_b):
+    add_proposal(session, "g1", acronym="ALPHA", title="Quantum sensing for medicine")
+    add_proposal(session, "g2", acronym=acronym_b, title=title_b, number="777")
+    for p in ("g1", "g2"):
+        set_value(session, "proposal", p, "Anna Müller")
+
+
+def test_same_pi_one_numbered_similar_title_is_duplicate_control(session):
+    """Control: the same pair with a similar title is suggested (as 'duplicate')."""
+    _same_pi_one_numbered(session, acronym_b="BETA", title_b="Quantum sensing for medicine II")
+    generate_candidates(session)
+    [cand] = cands(session)
+    assert cand.kind == "duplicate"
+
+
+def test_same_pi_no_numbers_title_changed_is_still_suggested_control(session):
+    """Control: without any number the changed title does not matter (same call -> same_proposal)."""
+    add_proposal(session, "g1", acronym="ALPHA", title="Quantum sensing for medicine")
+    add_proposal(session, "g2", acronym="BETA", title="Neural interfaces for rehabilitation")
+    for p in ("g1", "g2"):
+        set_value(session, "proposal", p, "Anna Müller")
+    generate_candidates(session)
+    assert [c.kind for c in cands(session)] == ["same_proposal"]
+
+
+@pytest.mark.xfail(strict=True, reason="G2 matching gap: same PI + same call + one portal number "
+                   "+ changed title AND acronym gets no suggestion (_proposal_pair requires "
+                   "similar title/acronym once a number exists); see docs/status/G2-prep.md")
+def test_same_pi_same_call_one_numbered_title_changed_gets_suggestion(session):
+    _same_pi_one_numbered(session, acronym_b="BETA",
+                          title_b="Neural interfaces for rehabilitation")
+    generate_candidates(session)
+    assert len(cands(session)) == 1
