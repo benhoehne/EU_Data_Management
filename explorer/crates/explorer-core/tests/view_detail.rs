@@ -455,3 +455,41 @@ fn links_to_other_organisations_are_not_shown() {
         d.links
     );
 }
+
+#[test]
+fn export_columns_follow_the_order_of_the_request() {
+    let Some((_tmp, conn)) = db() else { return };
+    let req = request(json!({"entity": "proposals", "columns": ["status_code", "acronym"]}));
+    let meta = ExportMeta::now_with_snapshot(8, "2026-03-15T10:00:00Z");
+    for format in [ExportFormat::Csv, ExportFormat::Xlsx] {
+        let file = build_export(
+            &conn,
+            &req,
+            fixture_db::ORG,
+            format,
+            &CsvOptions::default(),
+            &meta,
+        )
+        .unwrap();
+        if format == ExportFormat::Csv {
+            let text = String::from_utf8(file.bytes).unwrap();
+            assert_eq!(
+                text.trim_start_matches('\u{feff}').lines().next().unwrap(),
+                "Local ID;Status;Acronym"
+            );
+        } else {
+            let mut book: calamine::Xlsx<_> =
+                calamine::open_workbook_from_rs(std::io::Cursor::new(file.bytes)).unwrap();
+            use calamine::Reader;
+            let range = book.worksheet_range("Proposals").unwrap();
+            let header: Vec<String> = range
+                .rows()
+                .next()
+                .unwrap()
+                .iter()
+                .map(|c| c.to_string())
+                .collect();
+            assert_eq!(header, ["Local ID", "Status", "Acronym"]);
+        }
+    }
+}

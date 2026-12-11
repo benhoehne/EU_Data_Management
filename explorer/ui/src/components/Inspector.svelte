@@ -14,7 +14,7 @@
   import { columnLabel, t, tOptional } from "../lib/i18n/index.svelte";
   import { groupFields } from "../lib/teams";
   import { teams } from "../lib/teams.svelte";
-  import { ui } from "../lib/ui.svelte";
+  import { INSPECTOR_MIN, ui } from "../lib/ui.svelte";
 
   const relation = (key: string) => tOptional(`relation.${key}`) ?? key;
 
@@ -43,6 +43,47 @@
   const hasTeamFields = $derived(groups.mine.length > 0 || groups.others.length > 0 || groups.personal.length > 0);
 
   let panel: HTMLElement;
+
+  // ---- width of the docked inspector (drag, arrow keys, double-click) ----
+  const rootPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const rtl = () => getComputedStyle(panel).direction === "rtl";
+  function startResize(e: PointerEvent) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const handle = e.currentTarget as HTMLElement;
+    handle.setPointerCapture?.(e.pointerId);
+    handle.focus();
+    ui.resizingInspector = true;
+    const root = rootPx();
+    const move = (ev: PointerEvent) => {
+      const rect = panel.getBoundingClientRect();
+      // the pane grows when its left edge moves left (right edge fixed to the window)
+      ui.setInspectorWidth((rtl() ? ev.clientX - rect.left : rect.right - ev.clientX) / root, false);
+    };
+    const stop = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", stop);
+      handle.removeEventListener("pointercancel", stop);
+      ui.resizingInspector = false;
+      ui.setInspectorWidth(ui.inspectorRem);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", stop);
+    handle.addEventListener("pointercancel", stop);
+  }
+  function onResizeKey(e: KeyboardEvent) {
+    const step = e.shiftKey ? 4 : 1;
+    // Left moves the separator left, which widens the pane (mirrored in a right-to-left layout)
+    const grow = rtl() ? "ArrowRight" : "ArrowLeft";
+    const shrink = rtl() ? "ArrowLeft" : "ArrowRight";
+    if (e.key === grow) ui.setInspectorWidth(ui.inspectorRem + step);
+    else if (e.key === shrink) ui.setInspectorWidth(ui.inspectorRem - step);
+    else if (e.key === "Home") ui.setInspectorWidth(null);
+    else if (e.key === "End") ui.setInspectorWidth(ui.inspectorMax);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  }
 
   // the record as an editing form follows the selection
   $effect(() => {
@@ -142,6 +183,24 @@
   bind:this={panel}
   onkeydown={onKeydown}
 >
+  {#if open && !modal}
+    <!-- a focusable separator is a widget (ARIA window splitter pattern); Svelte only knows it as static -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+    <div
+      class="inspector-resize"
+      role="separator"
+      aria-orientation="vertical"
+      tabindex="0"
+      aria-label={t("inspector.resize")}
+      title={t("inspector.resizeTip")}
+      aria-valuenow={Math.round(ui.inspectorRem * rootPx())}
+      aria-valuemin={Math.round(INSPECTOR_MIN * rootPx())}
+      aria-valuemax={Math.round(ui.inspectorMax * rootPx())}
+      onpointerdown={startResize}
+      onkeydown={onResizeKey}
+      ondblclick={() => ui.setInspectorWidth(null)}
+    ></div>
+  {/if}
   <div class="inspector-inner">
     <div class="inspector-head">
       <button type="button" class="icon-btn" aria-label={t("inspector.close")} onclick={close}>
@@ -172,7 +231,7 @@
             {@const col = columns.find((c) => c.key === field.key)}
             {@const text = col ? cellText(col, field.value) : (field.value as string | null)}
             <dt>{columnLabel(field.key, field.label)}</dt>
-            <dd class:num={col?.kind === "money" || col?.kind === "int"}>
+            <dd class:num={col?.kind === "money" || col?.kind === "int" || col?.kind === "year"}>
               {#if text === null}<span class="muted">{t("common.blank")}</span>{:else}{text}{/if}
               <CopyButton field={columnLabel(field.key, field.label)} text={text ?? ""} />
             </dd>

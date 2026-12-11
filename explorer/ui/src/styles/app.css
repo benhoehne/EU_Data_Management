@@ -60,7 +60,8 @@ label.check { flex-direction: row; align-items: baseline; gap: var(--space-2); c
   height: 100%;
   transition: grid-template-columns var(--dur-base) var(--ease-sheet);
 }
-.frame.inspector-open { grid-template-columns: 14rem minmax(0, 1fr) 21rem; }
+.frame.inspector-open { grid-template-columns: 14rem minmax(0, 1fr) var(--inspector-w, 21rem); }
+.frame.resizing { transition: none; }
 .content { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 main { flex: 1; display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
 .collection { display: flex; flex-direction: column; flex: 1; min-height: 0; }
@@ -178,9 +179,9 @@ main { flex: 1; display: flex; flex-direction: column; min-height: 0; background
 .context-menu li[role="separator"] { height: 1px; margin: var(--space-1) 0; background: var(--separator); }
 
 /* ---- Inspector (right pane; sheet below 900 px) ---- */
-.inspector { background: var(--bg-inspector); border-left: 1px solid var(--separator); overflow: hidden; min-width: 0; }
+.inspector { position: relative; background: var(--bg-inspector); border-left: 1px solid var(--separator); overflow: hidden; min-width: 0; }
 .inspector[inert] { visibility: hidden; transition: visibility 0s linear var(--dur-base); }
-.inspector-inner { width: 21rem; height: 100%; overflow: auto; padding: var(--space-3) var(--space-4) var(--space-6); }
+.inspector-inner { width: var(--inspector-w, 21rem); height: 100%; overflow: auto; padding: var(--space-3) var(--space-4) var(--space-6); }
 .inspector-head { display: flex; justify-content: flex-end; }
 .inspector-title { font-size: var(--text-title-2); margin: 0; overflow-wrap: anywhere; }
 .inspector-subtitle { margin: var(--space-2) 0 var(--space-3); }
@@ -434,6 +435,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-fill); 
 
 /* ---- B9a Part 3: resizable columns, cell focus, copy buttons (logical properties: safe for RTL) ---- */
 .grid-head > [role="columnheader"] { position: relative; }
+/* column reordering: the dragged header is dimmed, a vertical bar shows where it will land */
+.grid-head [role="columnheader"].dragging { opacity: 0.45; }
+.grid-head [role="columnheader"] { user-select: none; }
+.col-drop { position: absolute; inset-block: 0; inline-size: 3px; margin-inline-start: -1.5px; background: var(--accent); z-index: 3; pointer-events: none; }
 .col-resize { position: absolute; inset-block: 0; inset-inline-end: 0; inline-size: 0.625rem; cursor: col-resize; touch-action: none; z-index: 1; }
 /* the line is the grab handle: faint at rest on hover, strong on keyboard focus */
 .col-resize::after { content: ""; position: absolute; inset-block: 0.25rem; inset-inline-end: 0; inline-size: 2px; background: var(--separator); }
@@ -448,3 +453,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-fill); 
 .copy-btn { min-inline-size: 24px; min-block-size: 24px; padding: 0 4px; color: var(--label-2); }
 .inspector dd .copy-btn { margin-inline-start: var(--space-1); vertical-align: middle; }
 .column-widths { margin: var(--space-2) 0 0; }
+
+/* Resizable inspector: a thin grab handle on the left edge (docked only; the modal sheet has a fixed width) */
+.inspector-resize { position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: 0.5rem; cursor: col-resize; touch-action: none; z-index: 3; }
+.inspector-resize::after { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: 2px; background: transparent; transition: background var(--dur-fast); }
+.inspector-resize:hover::after, .inspector-resize:focus-visible::after, .frame.resizing .inspector-resize::after { background: var(--accent); }
+.inspector-resize:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }

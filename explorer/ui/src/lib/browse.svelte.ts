@@ -45,6 +45,16 @@ function storedWidths(entity: Entity): Record<string, number> {
   }
 }
 
+/** Column order the user set, per view (column keys); only strings are kept. */
+function storedOrder(entity: Entity): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(`order:${entity}`) ?? "[]") as unknown;
+    return Array.isArray(raw) ? raw.filter((k): k is string => typeof k === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 /** The collection on screen: query state, the row cache (pages), selection and the inspector record. */
 class Browse {
   entity = $state<Entity>("proposals");
@@ -52,6 +62,8 @@ class Browse {
   visible = $state<string[]>([]);
   /** Column widths the user chose (rem, by column key) for this view; absent = the default width. */
   widths = $state<Record<string, number>>({});
+  /** Column order the user chose (keys, hidden columns included); empty = the order of the view. */
+  order = $state<string[]>([]);
   search = $state("");
   multi = $state<Record<string, string[]>>({});
   contains = $state<Record<string, string>>({});
@@ -98,10 +110,22 @@ class Browse {
    */
   effective = $derived.by<string[]>(() => {
     const all = this.meta?.columns ?? [];
-    return this.visible.filter((k) => {
-      const column = all.find((c) => c.key === k);
-      return !column || !teams.isHidden(column);
-    });
+    const rank = new Map(this.fullOrder.map((k, i) => [k, i]));
+    return this.visible
+      .filter((k) => {
+        const column = all.find((c) => c.key === k);
+        return !column || !teams.isHidden(column);
+      })
+      .sort((a, b) => (rank.get(a) ?? 1e9) - (rank.get(b) ?? 1e9));
+  });
+
+  /** Every column of the view in display order: the user's order first, the rest in the order of the view. */
+  fullOrder = $derived.by<string[]>(() => {
+    const all = (this.meta?.columns ?? []).map((c) => c.key);
+    const known = new Set(all);
+    const mine = this.order.filter((k) => known.has(k));
+    const have = new Set(mine);
+    return [...mine, ...all.filter((k) => !have.has(k))];
   });
 
   /** Columns the chooser and the filters list (other teams' only while they are shown). */
@@ -165,6 +189,7 @@ class Browse {
     const saved = stored(entity)?.filter((k) => known.has(k));
     this.visible = saved?.length ? saved : this.meta.columns.filter((c) => c.default).map((c) => c.key);
     this.widths = Object.fromEntries(Object.entries(storedWidths(entity)).filter(([k]) => known.has(k)));
+    this.order = storedOrder(entity).filter((k) => known.has(k));
     await this.refresh(true, true);
   }
 
@@ -347,6 +372,49 @@ class Browse {
     this.saveWidths();
   }
 
+  /** Back to the default order and widths of the view. */
+  async resetColumns() {
+    const orderChanged = this.order.length > 0;
+    this.widths = {};
+    this.order = [];
+    this.saveWidths();
+    this.saveOrder();
+    if (orderChanged) await this.refresh(false, false);
+  }
+
+  /**
+   * Put the column `key` before (`side` "before") or after the column `target`, among the shown columns.
+   * Hidden columns keep their place relative to each other. Returns the new index among the shown columns.
+   */
+  async moveColumn(key: string, target: string, side: "before" | "after"): Promise<number> {
+    const rest = this.fullOrder.filter((k) => k !== key);
+    const at = rest.indexOf(target);
+    if (key === target || at < 0) return this.effective.indexOf(key);
+    rest.splice(side === "before" ? at : at + 1, 0, key);
+    if (rest.join("\u0000") === this.fullOrder.join("\u0000")) return this.effective.indexOf(key);
+    this.order = rest;
+    this.saveOrder();
+    await this.refresh(false, false);
+    return this.effective.indexOf(key);
+  }
+
+  /** Move a shown column one place left (`-1`) or right (`1`) in the table. */
+  async shiftColumn(key: string, delta: -1 | 1): Promise<number> {
+    const shown = this.effective;
+    const i = shown.indexOf(key);
+    const neighbour = shown[i + delta];
+    if (i < 0 || neighbour === undefined) return i;
+    return this.moveColumn(key, neighbour, delta < 0 ? "before" : "after");
+  }
+
+  private saveOrder() {
+    try {
+      localStorage.setItem(`order:${this.entity}`, JSON.stringify(this.order));
+    } catch {
+      /* storage unavailable: the choice just does not persist */
+    }
+  }
+
   private saveWidths() {
     try {
       // `widths` holds every known column (also hidden ones); removed columns were dropped on load
@@ -358,7 +426,7 @@ class Browse {
 
   async setVisible(keys: string[]) {
     const order = this.meta?.columns.map((c) => c.key) ?? [];
-    this.visible = order.filter((k) => keys.includes(k));
+    this.visible = order.filter((k) => keys.includes(k)); // display order comes from `order`, see `effective`
     try {
       localStorage.setItem(`columns:${this.entity}`, JSON.stringify(this.visible));
     } catch {

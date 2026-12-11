@@ -175,7 +175,25 @@
   // Enter/Space sort. Tab goes on to the next pane instead of walking through every column.
   let headCol = $state(0);
   const headStop = $derived(Math.max(0, Math.min(headCol, browse.shown.length - 1)));
+  /** Screen-reader note after a column was moved (live region). */
+  let moveNote = $state("");
+  async function moveBy(delta: -1 | 1) {
+    const column = browse.shown[headStop];
+    if (!column) return;
+    const at = await browse.shiftColumn(column.key, delta);
+    if (at < 0) return;
+    headCol = at;
+    moveNote = t("table.moved", { column: columnLabel(column.key, column.label), n: at + 1, total: browse.shown.length });
+    await tick();
+    scroller?.querySelectorAll<HTMLElement>(".grid-head .sort")[at]?.focus();
+  }
   function onHeadKey(e: KeyboardEvent) {
+    // Alt+Left / Alt+Right moves the column (visually: in a right-to-left layout Left is later in the order)
+    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      e.preventDefault();
+      void moveBy(((e.key === "ArrowRight" ? 1 : -1) * direction()) as -1 | 1);
+      return;
+    }
     const last = browse.shown.length - 1;
     const to = e.key === "ArrowRight" ? headStop + 1 : e.key === "ArrowLeft" ? headStop - 1 : e.key === "Home" ? 0 : e.key === "End" ? last : null;
     if (to === null) return;
@@ -288,6 +306,69 @@
     e.preventDefault();
   }
 
+  // ---- reordering by dragging a header (pointer events; Alt+Left/Right is the keyboard way) ----
+  const DRAG_THRESHOLD = 5; // px before a press on a header turns into a drag
+  let dragKey = $state<string | null>(null);
+  /** Insertion boundary among the shown columns (0 = before the first, n = after the last). */
+  let dropAt = $state<number | null>(null);
+  let swallowClick = false;
+  const dropOffset = $derived(dropAt === null ? 0 : browse.shown.slice(0, dropAt).reduce((sum, c) => sum + browse.widthOf(c), 0));
+
+  function boundaryAt(clientX: number): number {
+    const heads = Array.from(scroller?.querySelectorAll<HTMLElement>('.grid-head [role="columnheader"]') ?? []);
+    const sign = direction();
+    for (let i = 0; i < heads.length; i++) {
+      const r = heads[i].getBoundingClientRect();
+      const mid = r.left + r.width / 2;
+      if (sign > 0 ? clientX < mid : clientX > mid) return i;
+    }
+    return heads.length;
+  }
+  function startHeadDrag(e: PointerEvent, column: (typeof browse.shown)[number]) {
+    // the edge handle resizes; only the primary button drags
+    if (e.button !== 0 || (e.target as HTMLElement).closest(".col-resize")) return;
+    const startX = e.clientX;
+    let active = false;
+    const move = (ev: PointerEvent) => {
+      if (!active && Math.abs(ev.clientX - startX) < DRAG_THRESHOLD) return;
+      active = true;
+      dragKey = column.key;
+      dropAt = boundaryAt(ev.clientX);
+    };
+    const end = (commit: boolean) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", key, true);
+      const at = dropAt;
+      dragKey = null;
+      dropAt = null;
+      if (!active) return;
+      swallowClick = true; // the click that ends the drag must not sort
+      setTimeout(() => (swallowClick = false), 0);
+      if (!commit || at === null) return;
+      const shown = browse.shown;
+      if (at >= shown.length) void browse.moveColumn(column.key, shown[shown.length - 1].key, "after");
+      else void browse.moveColumn(column.key, shown[at].key, "before");
+    };
+    const up = () => end(true);
+    const cancel = () => end(false);
+    const key = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") {
+        ev.stopPropagation();
+        end(false);
+      }
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("keydown", key, true);
+  }
+  function onSortClick(key: string) {
+    if (swallowClick) return;
+    void browse.sortBy(key);
+  }
+
   function sortState(key: string): "ascending" | "descending" | "none" {
     if (browse.sort?.key !== key) return "none";
     return browse.sort.dir === "asc" ? "ascending" : "descending";
@@ -318,8 +399,10 @@
   <div class="grid-inner" style:width="{widthRem}rem">
     <div class="grid-row grid-head" role="row" aria-rowindex="1" style:grid-template-columns={template} style:height="{rowH}px">
       {#each browse.shown as column, c (column.key)}
-        <div role="columnheader" aria-colindex={c + 1} aria-sort={sortState(column.key)} class:num={isNumeric(column.kind)}>
-          <button type="button" class="sort" tabindex={c === headStop ? 0 : -1} onfocus={() => (headCol = c)} onkeydown={onHeadKey} onclick={() => browse.sortBy(column.key)} title={t("table.sortBy", { column: columnLabel(column.key, column.label) })}>
+        <!-- pointer drag is an extra to Alt+Left/Right on the sort button, so the header needs no key handler -->
+        <!-- svelte-ignore a11y_no_static_element_interactions, a11y_interactive_supports_focus -->
+        <div role="columnheader" aria-colindex={c + 1} aria-sort={sortState(column.key)} class:num={isNumeric(column.kind)} class:dragging={dragKey === column.key} onpointerdown={(e) => startHeadDrag(e, column)}>
+          <button type="button" class="sort" tabindex={c === headStop ? 0 : -1} onfocus={() => (headCol = c)} onkeydown={onHeadKey} onclick={() => onSortClick(column.key)} title={t("table.sortMoveTip", { column: columnLabel(column.key, column.label) })}>
             <span>{columnLabel(column.key, column.label)}</span>
             {#if browse.sort?.key === column.key}
               {#if browse.sort.dir === "asc"}<ArrowUp size={12} aria-hidden="true" />{:else}<ArrowDown size={12} aria-hidden="true" />{/if}
@@ -344,6 +427,7 @@
           ></span>
         </div>
       {/each}
+      {#if dropAt !== null}<span class="col-drop" aria-hidden="true" style:inset-inline-start="{dropOffset}rem"></span>{/if}
     </div>
 
     <div class="grid-body" role="rowgroup" style:height="{browse.total * rowH}px">
@@ -417,3 +501,4 @@
     {/if}
   </div>
 {/if}
+<span class="visually-hidden" role="status">{moveNote}</span>

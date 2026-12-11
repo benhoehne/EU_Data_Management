@@ -25,6 +25,8 @@ use crate::query::{
 const MAX_CELL_CHARS: usize = 32_767;
 const MONEY_FORMAT: &str = "#,##0.00";
 const DATE_FORMAT: &str = "yyyy-mm-dd";
+/// Years are numbers without a thousands separator.
+const YEAR_FORMAT: &str = "0";
 
 /// What the Filter sheet / summary says about the moment and the snapshot of the export.
 #[derive(Debug, Clone)]
@@ -191,16 +193,17 @@ fn write_text(sheet: &mut Worksheet, row: u32, col: u16, text: &str) -> Result<(
 
 struct Formats {
     money: Format,
+    year: Format,
     date: Format,
     plain: Format,
 }
 
 impl Formats {
     fn number(&self, kind: Kind) -> &Format {
-        if kind == Kind::Money {
-            &self.money
-        } else {
-            &self.plain
+        match kind {
+            Kind::Money => &self.money,
+            Kind::Year => &self.year,
+            _ => &self.plain,
         }
     }
 }
@@ -304,6 +307,7 @@ pub fn export_xlsx_scoped(
     relabel(&mut columns, headers);
     let formats = Formats {
         money: Format::new().set_num_format(MONEY_FORMAT),
+        year: Format::new().set_num_format(YEAR_FORMAT),
         date: Format::new().set_num_format(DATE_FORMAT),
         plain: Format::new(),
     };

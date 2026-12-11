@@ -174,8 +174,13 @@ removes all filters and the search at once.
   Tab to the edge of the heading you want (the heading row is one tab stop; move along it with the arrow keys),
   then **Left/Right** change the width, **Shift+Left/Right** in bigger steps, **Enter** fits it to the content and
   **Home** resets it. A column cannot get narrower than about 4 characters' worth of space (4 rem). The widths are
-  remembered on this computer, for Proposals and Projects separately; **Columns → Reset column widths** brings
-  back the defaults. If the columns are wider than the window, the table scrolls sideways.
+  remembered on this computer, for Proposals and Projects separately; **Columns → Reset columns** brings
+  back the default widths and order. If the columns are wider than the window, the table scrolls sideways.
+- **Column order:** drag a column heading left or right; a vertical bar shows where it will land, and
+  letting go moves the column (a drag does not sort, and the edge of a heading still resizes). With the
+  keyboard, focus a heading and press **Alt+Left** / **Alt+Right** to move that column one place. The order is
+  remembered on this computer together with the widths, for Proposals and Projects separately, and **Export**
+  writes the columns in the order you see.
 
 ### Copying values and filtering by a value
 - Click a cell, or move within the row with **Left/Right** (the frame moves from the row to a cell), and press
@@ -197,6 +202,11 @@ removes all filters and the search at once.
 Click a row to see everything about it in the inspector on the right (hide or show it with
 **⌘⌥I** / **Ctrl+Alt+I**). It shows the portal **Details**, your **User fields**, **Partners**,
 **Linked records** (click a name to jump to it), **Version history** and **Acronym history**.
+
+When the inspector is docked, drag its **left edge** to make it wider or narrower (the table gives up or gets the
+room); with the keyboard, Tab to the edge and use **Left/Right** (**Shift** for bigger steps), **Home** resets.
+**Double-click** the edge to go back to the default width. The width is remembered on this computer. The
+inspector sheet in a narrow window has a fixed width.
 
 In a **narrow window** (less than about 1100 px wide, which includes the default window size) there is no
 room beside the table, so the inspector opens as a **sheet** on top of the window. While it is open the
@@ -551,6 +561,9 @@ If an error message appears that is not covered here, note the exact text and se
 | Move between cells of the row | Left / Right | Left / Right |
 | Copy the focused cell, or the row | ⌘C | Ctrl+C |
 | Resize a column (edge of a heading focused) | Left / Right, Shift for bigger steps, Enter fit, Home reset | the same |
+| Move a column (heading focused) | ⌥← / ⌥→ | Alt+Left / Alt+Right |
+| Resize the inspector (its left edge focused) | Left / Right, Shift for bigger steps, Home reset | the same |
+| Next / previous pane (sidebar, table, inspector) | F6 / Shift+F6 | F6 / Shift+F6 |
 
 The commands without a shortcut (**Unsent changes…**, **Edit Value**, **PI missing**) are in the menus:
 **File** (Send Changes, Unsent Changes…, Add Field…, Export…), **Edit** (Select All, Find, Edit Value, Set PI…,

@@ -81,6 +81,9 @@ describe("formatting", () => {
     expect(cellText({ kind: "text" }, null)).toBeNull();
     expect(cellText({ kind: "money" }, 5)).toMatch(/^5[.,]00$/);
     expect(cellText({ kind: "int" }, 7)).toBe("7");
+    // a year has no thousands separator in any language (and a count does)
+    expect(cellText({ kind: "year" }, 2024)).toBe("2024");
+    expect(cellText({ kind: "int" }, 12345)).not.toBe("12345");
     expect(cellText({ kind: "day" }, "2026-03-09")).toBe("9 Mar 2026");
     expect(cellText({ kind: "date_ms" }, "2026-03-09 14:05")).toBe("9 Mar 2026, 14:05");
     expect(count(null)).toBe("–");

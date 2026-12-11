@@ -69,6 +69,7 @@ export type ColumnKind =
   | "date_iso"
   | "money"
   | "int"
+  | "year"
   | "flag"
   | "number"
   | "day";
