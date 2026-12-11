@@ -1,0 +1,109 @@
+/*
+ * EU Data Explorer design tokens (step B0, DRAFT until gateway G-D1).
+ * Derived from .design-rules/assets/apple-style.css (semantic names kept), plus the
+ * Universitaet Heidelberg brand layer (plan D15).
+ *
+ * UNCONFIRMED: brand values come from the public "Logo und Farben" page and the CD
+ * specification for UKL-HD theses. They are NOT yet checked against the official CD
+ * manual. In particular --brand-sand (#F4F1EA) is a placeholder. Confirm before G-D1.
+ * Fonts: system stack only; the CD typeface (Trade Gothic) is licensed and not embedded.
+ * Run `python -I explorer/design/contrast.py` after every change to this file.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* ---- Brand layer (Universitaet Heidelberg) ---- */
+  --brand-red: #c61826;       /* RGB 198/24/38, house colour */
+  --brand-red-dark: #590d08;  /* seal outline; pressed state / header rule only */
+  --brand-sand: #f4f1ea;      /* additional colour, hex UNCONFIRMED */
+  --brand-red-on-dark: #ed6974; /* derived, same hue as brand-red, lighter */
+
+  /* ---- Semantic backgrounds ---- */
+  --bg: #ffffff;
+  --bg-2: #f2f2f7;
+  --bg-grouped: var(--brand-sand);
+  --bg-cell: #ffffff;
+  --bg-inspector: var(--brand-sand);
+
+  /* ---- Text ---- */
+  --label: #1c1c1e;
+  --label-2: #5a5a5f;
+  --placeholder: #6b6b70;
+  --separator: rgba(60, 60, 67, 0.29);
+  --fill: rgba(120, 120, 128, 0.2);
+  --fill-2: rgba(120, 120, 128, 0.12);
+
+  /* ---- Accent (brand red in light mode) ---- */
+  --accent: var(--brand-red);        /* selection, focus ring, links, active sidebar item */
+  --accent-text: var(--brand-red);   /* text-like accent */
+  --accent-fill: var(--brand-red);   /* prominent button background */
+  --on-accent: #ffffff;              /* text on --accent-fill */
+  --accent-pressed: var(--brand-red-dark);
+  --focus-ring: var(--brand-red);
+
+  /* ---- Status: always paired with text + icon, never colour only ---- */
+  --success: #1a7f37;
+  --warning: #8a5300;
+  --danger: #b3261e;
+  --info: #0062ce;
+
+  /* ---- Type (rem, root 16 px; system stack, no embedded fonts) ---- */
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --text-title-2: 1.375rem;
+  --text-headline: 1.0625rem;
+  --text-body: 1.0625rem;
+  --text-callout: 1rem;
+  --text-subhead: 0.9375rem;
+  --text-footnote: 0.8125rem;
+  --text-caption: 0.75rem;
+
+  /* ---- Shape and spacing ---- */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --row-height: 28px;
+
+  /* ---- Motion (one moment at most, see brief) ---- */
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-base: 0.25s;
+  --dur-fast: 0.12s;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c1c1e;
+    --bg-2: #2c2c2e;
+    --bg-grouped: #1c1c1e;
+    --bg-cell: #2c2c2e;
+    --bg-inspector: #2c2c2e;
+    --label: #f2f2f7;
+    --label-2: #a1a1a6;
+    --placeholder: #98989d;
+    --separator: rgba(84, 84, 88, 0.6);
+    --fill: rgba(120, 120, 128, 0.36);
+    --fill-2: rgba(120, 120, 128, 0.24);
+
+    --accent: var(--brand-red-on-dark);
+    --accent-text: var(--brand-red-on-dark);
+    --accent-fill: var(--brand-red);   /* fill with white text only */
+    --on-accent: #ffffff;
+    --accent-pressed: #a31220;
+    --focus-ring: var(--brand-red-on-dark);
+
+    --success: #30d158;
+    --warning: #ffb340;
+    --danger: #ff6961;
+    --info: #64a8ff;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-base: 0s; --dur-fast: 0s; }
+}
