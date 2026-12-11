@@ -28,6 +28,7 @@ pub struct SettingsView {
     pub cache_dir: String,
     pub csv_separator: String,
     pub csv_decimal: String,
+    pub auto_update_check: bool,
 }
 
 fn view(state: &AppState) -> SettingsView {
@@ -44,6 +45,7 @@ fn view(state: &AppState) -> SettingsView {
         cache_dir: state.cache_dir.to_string_lossy().into_owned(),
         csv_separator: prefs.csv_separator.clone(),
         csv_decimal: prefs.csv_decimal.clone(),
+        auto_update_check: prefs.auto_update_check,
     }
 }
 
@@ -115,6 +117,26 @@ pub async fn save_csv_options(
             ..prefs.clone()
         };
         candidate.csv_options().map_err(err)?;
+        candidate.save(&state.config_dir).map_err(err)?;
+        *prefs = candidate;
+    }
+    notify_settings_changed(&app);
+    Ok(view(&state))
+}
+
+/// "Check for updates automatically" (B7). Takes effect at once: the main window reads it.
+#[tauri::command]
+pub async fn save_auto_update_check(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    enabled: bool,
+) -> CmdResult<SettingsView> {
+    {
+        let mut prefs = state.prefs.lock().expect("prefs lock");
+        let candidate = Prefs {
+            auto_update_check: enabled,
+            ..prefs.clone()
+        };
         candidate.save(&state.config_dir).map_err(err)?;
         *prefs = candidate;
     }

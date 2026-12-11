@@ -122,6 +122,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -144,6 +147,18 @@ jobs:
           # a config file instead of inline JSON: quoting of inline JSON differs per shell
           printf '{"version": "%s"}' "$APP_VERSION" > "$RUNNER_TEMP/version.json"
           cargo tauri build ${{ matrix.args }} --config "$RUNNER_TEMP/version.json"
+      - name: Check the built bundle for key material and HIG content (B7)
+        # the public update key is meant to be embedded; secret-key markers, key files and
+        # references/hig must not be (the setup itself is compressed: the installed folder is
+        # scanned inside check_installer.ps1)
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            python -I explorer/scripts/check_bundle_contents.py explorer/ui/dist
+          else
+            python -I explorer/scripts/check_bundle_contents.py explorer/ui/dist \
+              explorer/target/universal-apple-darwin/release/bundle/macos
+          fi
       - name: Check the setup does not request administrator rights
         if: runner.os == 'Windows'
         shell: pwsh
@@ -155,12 +170,22 @@ jobs:
           if ($text -match 'requireAdministrator|highestAvailable') { throw 'setup requests elevation' }
           if ($text -notmatch 'asInvoker') { throw 'setup manifest has no asInvoker level' }
           Write-Host "OK: $($setup.Name) requests asInvoker"
-      - name: Install, start, uninstall as the current (non-elevated) user
+      - name: "Silent per-user install, update and uninstall (B7: Programs folder, HKCU only, pending changes kept)"
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $setup = Get-ChildItem explorer/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
-          ./explorer/scripts/check_installer.ps1 -Setup $setup.FullName
+          $python = (Get-Command python).Source
+          ./explorer/scripts/check_installer.ps1 -Setup $setup.FullName -Python $python -ContentCheck explorer/scripts/check_bundle_contents.py
+      - name: "Same as a real standard user (New-LocalUser; not gating until it has been seen green)"
+        if: runner.os == 'Windows'
+        # The runner account is an administrator, so a local standard user can be created. This
+        # step has not been proven on the runner yet: a failure is reported, not blocking.
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem explorer/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          ./explorer/scripts/check_installer_standard_user.ps1 -Setup $setup.FullName -Scripts explorer/scripts
       - name: Name the files for the release (safe ASCII names, see docs/windows-deployment.md)
         shell: bash
         env:

@@ -9,6 +9,8 @@ export interface SettingsView {
   cache_dir: string;
   csv_separator: string;
   csv_decimal: string;
+  /** B7: check for a new app version at start and daily (default true). */
+  auto_update_check: boolean;
 }
 
 export interface FolderCheck {

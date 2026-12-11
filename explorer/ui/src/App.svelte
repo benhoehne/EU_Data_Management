@@ -11,6 +11,7 @@
   import PiSheet from "./components/PiSheet.svelte";
   import SettingsWindow from "./components/SettingsWindow.svelte";
   import Sidebar from "./components/Sidebar.svelte";
+  import UpdateNotice from "./components/UpdateNotice.svelte";
   import StatusLine from "./components/StatusLine.svelte";
   import Toolbar from "./components/Toolbar.svelte";
   import { app } from "./lib/app-state.svelte";
@@ -44,6 +45,7 @@
     <Sidebar />
     <div class="content">
       <Toolbar />
+      <UpdateNotice />
       <main><CollectionView /></main>
       <StatusLine />
     </div>

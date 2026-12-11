@@ -44,6 +44,7 @@ export const api = {
     invoke<SettingsView>("save_settings", { sharedRoot, userName }),
   saveCsvOptions: (separator: string, decimal: string) =>
     invoke<SettingsView>("save_csv_options", { separator, decimal }),
+  saveAutoUpdateCheck: (enabled: boolean) => invoke<SettingsView>("save_auto_update_check", { enabled }),
   loadSnapshot: () => invoke<LoadedSnapshot>("load_snapshot"),
   snapshotInfo: () => invoke<SnapshotInfo | null>("snapshot_info"),
   peekSnapshot: () => invoke<ManifestPeek>("peek_snapshot"),

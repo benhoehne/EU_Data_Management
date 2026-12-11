@@ -33,6 +33,7 @@ pub fn run() {
             commands::create_subfolder,
             commands::save_settings,
             commands::save_csv_options,
+            commands::save_auto_update_check,
             commands::load_snapshot,
             commands::snapshot_info,
             commands::peek_snapshot,

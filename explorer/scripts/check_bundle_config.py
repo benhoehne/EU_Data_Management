@@ -15,8 +15,50 @@ from pathlib import Path
 DEFAULT = Path(__file__).resolve().parents[1] / "src-tauri" / "tauri.conf.json"
 
 
-def problems(config: dict) -> list[str]:
+REQUIRED_LANGUAGES = {"English", "German", "French", "Spanish"}
+# Things an unprivileged, per-user installer hook must never contain (B7).
+FORBIDDEN_IN_NSIS_HOOKS = ("HKLM", "PROGRAMFILES", "schtasks", "SimpleSC", "nsSCM", "RequestExecutionLevel admin")
+
+
+def nsis_problems(config: dict, base: Path | None) -> list[str]:
+    """B7: installer languages, install folder (template) and uninstall hooks. `base` is the
+    folder of tauri.conf.json; without it only the config values are checked."""
     found: list[str] = []
+    nsis = config.get("bundle", {}).get("windows", {}).get("nsis", {})
+    missing = REQUIRED_LANGUAGES - set(nsis.get("languages") or [])
+    if missing:
+        found.append(f"bundle.windows.nsis.languages is missing {sorted(missing)} (app languages EN/DE/FR/ES)")
+    if base is None:
+        return found
+    template = nsis.get("template")
+    if not template:
+        found.append("bundle.windows.nsis.template must point at nsis/installer.nsi"
+                     " (default install folder %LOCALAPPDATA%\\Programs\\<product>, plan B7)")
+    elif not (base / template).is_file():
+        found.append(f"bundle.windows.nsis.template {template!r} does not exist")
+    else:
+        text = (base / template).read_text(encoding="utf-8")
+        if text.count("$LOCALAPPDATA\\Programs\\${PRODUCTNAME}") != 1:
+            found.append("the NSIS template must install to $LOCALAPPDATA\\Programs\\${PRODUCTNAME}")
+    hooks = nsis.get("installerHooks")
+    if not hooks:
+        found.append("bundle.windows.nsis.installerHooks must point at nsis/hooks.nsh (uninstall behaviour)")
+    elif not (base / hooks).is_file():
+        found.append(f"bundle.windows.nsis.installerHooks {hooks!r} does not exist")
+    else:
+        text = (base / hooks).read_text(encoding="utf-8-sig")
+        for needed in ("NSIS_HOOK_PREUNINSTALL", "NSIS_HOOK_POSTUNINSTALL", "/SD IDYES", "pending-*.json"):
+            if needed not in text:
+                found.append(f"installer hooks must contain {needed!r} (keep unsent changes, silent-safe)")
+        code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith(";"))
+        for bad in FORBIDDEN_IN_NSIS_HOOKS:
+            if bad.lower() in code.lower():
+                found.append(f"installer hooks must not use {bad!r} (per-user, no admin, no service/task)")
+    return found
+
+
+def problems(config: dict, base: Path | None = None) -> list[str]:
+    found: list[str] = nsis_problems(config, base)
     bundle = config.get("bundle", {})
     nsis = bundle.get("windows", {}).get("nsis", {})
     if nsis.get("installMode") != "currentUser":
@@ -37,6 +79,8 @@ def problems(config: dict) -> list[str]:
         entries = bundle.get(forbidden)
         if entries and any("hig" in str(entry).lower() for entry in entries):
             found.append(f"bundle.{forbidden} must not contain Apple HIG material")
+        if entries and any(re.search(r"\.key\b|minisign\.key|secret", str(e), re.I) for e in entries):
+            found.append(f"bundle.{forbidden} must not contain key material")
     identifier = config.get("identifier", "")
     if not identifier or identifier.endswith(".app"):
         found.append(f"identifier looks wrong: {identifier!r}")
@@ -61,13 +105,13 @@ def blocking_in_sync_commands(rust_source: str) -> list[str]:
 
 def main(argv: list[str]) -> int:
     path = Path(argv[1]) if len(argv) > 1 else DEFAULT
-    issues = problems(json.loads(path.read_text(encoding="utf-8")))
+    issues = problems(json.loads(path.read_text(encoding="utf-8")), path.parent)
     for rs in sorted((path.parent / "src").glob("*.rs")):
         issues += blocking_in_sync_commands(rs.read_text(encoding="utf-8"))
     for issue in issues:
         print(f"ERROR: {issue}")
     if not issues:
-        print(f"OK: {path} - per-user NSIS, embedded WebView2 bootstrapper, no MSI,"
+        print(f"OK: {path} - per-user NSIS (Programs folder, 4 languages, uninstall hooks), embedded WebView2 bootstrapper, no MSI,"
               " no blocking call in a synchronous command")
     return 1 if issues else 0
 

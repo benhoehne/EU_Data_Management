@@ -24,6 +24,8 @@ export function resetState() {
   app.updateOffer = null;
   app.loadingSnapshot = false;
   app.startupChecked = false;
+  app.lastUpdateCheck = 0;
+  app.updateNoticeDismissed = false;
   browse.entity = "proposals";
   browse.meta = null;
   browse.visible = [];
