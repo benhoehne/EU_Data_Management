@@ -5,18 +5,19 @@
 // good enough to exercise the screens. It is never part of the production bundle (see main.ts).
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
+import { createEditing } from "./editing";
 import type {
   Cell,
   Column,
   Counts,
   Entity,
   FilterChip,
+  QueryAnswer,
   QueryRequest,
   RecordDetail,
   Row,
   SettingsView,
   ViewMeta,
-  ViewResult,
 } from "../lib/types";
 
 export interface MockOptions {
@@ -27,6 +28,8 @@ export interface MockOptions {
   /** `seq` reported by `peek_snapshot` (to simulate a newer snapshot). */
   peekSeq?: number;
   failQuery?: string;
+  /** Start with the shared folder unreachable ("Send changes" keeps the queue). */
+  offline?: boolean;
 }
 
 export interface Call {
@@ -180,6 +183,9 @@ export function createBackend(options: MockOptions = {}) {
     loads: 0,
   };
 
+  const editing = createEditing({ data, me: state.settings.user, calls });
+  editing.sim.offline = options.offline ?? false;
+
   const snapshot = () => ({
     seq: state.seq,
     snapshot: `snapshot-${String(state.seq).padStart(4, "0")}.sqlite3`,
@@ -190,13 +196,13 @@ export function createBackend(options: MockOptions = {}) {
   });
 
   function counts(): Counts {
-    return { proposals: data.proposals.length, projects: data.projects.length, matches_open: 18 };
+    return { proposals: data.proposals.length, projects: data.projects.length, matches_open: editing.openCandidates() };
   }
 
-  function run(req: QueryRequest, withFacets: boolean): ViewResult {
+  function run(req: QueryRequest, withFacets: boolean, piMissing = false): QueryAnswer {
     if (options.failQuery) throw options.failQuery;
     const all = data[req.entity];
-    const rows = all.filter((r) => matches(r, req));
+    const rows = all.filter((r) => matches(r, req) && (!piMissing || editing.effectivePi(req.entity, r.id) === null));
     const sortKey = req.sort ?? "submission_date";
     const dir = req.direction === "asc" ? 1 : req.direction === "desc" ? -1 : -1;
     const col = COLUMNS.find((c) => c.key === sortKey);
@@ -212,7 +218,17 @@ export function createBackend(options: MockOptions = {}) {
     });
     const start = (req.page - 1) * req.page_size;
     const cols = req.columns.length ? req.columns : COLUMNS.filter((c) => c.default).map((c) => c.key);
-    const pageRows: Row[] = rows.slice(start, start + req.page_size).map((r) => ({ id: r.id, cells: cols.map((k) => r.v[k] ?? null) }));
+    const slice = rows.slice(start, start + req.page_size);
+    const pending = editing.pendingMarks(req.entity, slice, cols);
+    const shown = (r: Rec, k: string): Cell => {
+      const m = pending.find((p) => p.row === r.id && p.column === k);
+      if (m && m.state !== "conflict") {
+        const kind = COLUMNS.find((c) => c.key === k)?.kind;
+        return m.value === null ? null : kind === "number" ? Number(m.value) : m.value;
+      }
+      return r.v[k] ?? null;
+    };
+    const pageRows: Row[] = slice.map((r) => ({ id: r.id, cells: cols.map((k) => shown(r, k)) }));
     let facets = null;
     if (withFacets) {
       facets = COLUMNS.filter((c) => c.filter === "multi").map((c) => {
@@ -234,6 +250,7 @@ export function createBackend(options: MockOptions = {}) {
       facets,
       chips: cs,
       summary: cs.map((c) => `${c.label}: ${c.text}`).join(" · "),
+      pending,
     };
   }
 
@@ -270,6 +287,8 @@ export function createBackend(options: MockOptions = {}) {
 
   function handler(cmd: string, args: any): unknown {
     calls.push({ cmd, args });
+    const edited = editing.handle(cmd, args);
+    if (edited !== undefined) return edited;
     switch (cmd) {
       case "get_settings":
         return state.settings;
@@ -288,7 +307,11 @@ export function createBackend(options: MockOptions = {}) {
         return { offer: null, github_unreachable: null };
       case "load_snapshot":
         // the first load gets the initial snapshot; later loads pick up a newer one (peekSeq)
-        if (state.loads++ > 0) state.seq = Math.max(state.seq, state.peekSeq);
+        if (state.loads++ > 0) {
+          const before = state.seq;
+          state.seq = Math.max(state.seq, state.peekSeq);
+          if (state.seq > before) editing.ingest(); // a newer snapshot: the operator applied (or refused) what was sent
+        }
         return snapshot();
       case "snapshot_info":
         return (({ seq, snapshot: name, published_at, path }) => ({ seq, snapshot: name, published_at, path }))(snapshot());
@@ -310,7 +333,7 @@ export function createBackend(options: MockOptions = {}) {
         return meta;
       }
       case "run_query":
-        return run(args.request, args.withFacets);
+        return run(args.request, args.withFacets, args.piMissing === true);
       case "get_record":
         return detail(args.entity, args.id);
       case "export_rows": {
@@ -333,7 +356,7 @@ export function createBackend(options: MockOptions = {}) {
     }
   }
 
-  return { handler, calls, state, data };
+  return { handler, calls, state, data, editing };
 }
 
 export type MockBackend = ReturnType<typeof createBackend>;
@@ -344,6 +367,11 @@ export function installMockBackend(options: MockOptions = {}): MockBackend {
   mockIPC(backend.handler as never, { shouldMockEvents: true });
   (window as unknown as Record<string, unknown>).__mock = {
     ...backend,
+    /** Next reload brings a newer snapshot in which the operator applied (or refused) what was sent. */
+    deliver: (outcome: "applied" | "conflict" = "applied") => {
+      backend.editing.sim.applyNext = outcome;
+      backend.state.peekSeq = backend.state.seq + 1;
+    },
     emit: (event: string, payload?: unknown) => emit(event, payload),
   };
   return backend;

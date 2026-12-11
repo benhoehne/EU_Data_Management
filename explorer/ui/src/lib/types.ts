@@ -198,3 +198,217 @@ export interface ManifestPeek {
   seq: number;
   published_at: string;
 }
+
+// ---- B6 / B6a: editing, pending queue, conflicts, fields, PI, match review ----
+// Mirror `explorer_core::editing_view`, `overlay`, `reconcile`, `matches`, `pi` and the commands in
+// `src-tauri/src/edits.rs`. Keys are pinned by `ipc-shapes.json`.
+
+/** Entity names of the core's `EntityType` (singular) as they appear inside the editing JSON. */
+export type EntityType = "proposal" | "project";
+export type FieldType = "text" | "number" | "date" | "bool" | "choice" | "user";
+export type MatchKind = "same_proposal" | "duplicate" | "resubmission" | "proposal_project";
+export type MarkState = "queued" | "sent" | "conflict";
+
+export interface FieldDef {
+  id: string;
+  entity_type: EntityType;
+  key: string;
+  label: string;
+  field_type: FieldType;
+  is_match_key: boolean;
+  choices: string[] | null;
+  owner: string;
+  archived: boolean;
+  /** Only defined by an unsent `define_field`. */
+  pending: boolean;
+}
+
+export interface PendingMark {
+  entry_id: string;
+  state: MarkState;
+  /** `null` = pending clear. */
+  value: string | null;
+}
+
+export interface EditField {
+  field: FieldDef;
+  value: string | null;
+  version: number;
+  updated_by: string | null;
+  updated_at: string | null;
+  pending: PendingMark | null;
+  /** Pending value when there is a live pending change, else the stored value. */
+  effective: string | null;
+  inherited_from: string | null;
+  inherited_value: string | null;
+  suggestions: string[];
+}
+
+export interface EditState {
+  id: string;
+  entity_type: EntityType;
+  redirected_from: string | null;
+  fields: EditField[];
+}
+
+export type EditOutcome =
+  | { outcome: "queued"; entry_id: string }
+  | { outcome: "replaced"; entry_id: string }
+  | { outcome: "reverted" }
+  | { outcome: "unchanged" };
+
+export interface BulkOutcome {
+  queued: number;
+  replaced: number;
+  reverted: number;
+  unchanged: number;
+}
+
+export interface PendingCellMark {
+  row: string;
+  column: string;
+  entry_id: string;
+  state: MarkState;
+  value: string | null;
+}
+
+/** `ViewResult` plus the marks of the pending values the rows already carry. */
+export interface QueryAnswer extends ViewResult {
+  pending: PendingCellMark[];
+}
+
+export interface RecordBrief {
+  id: string;
+  entity_type: EntityType;
+  acronym: string | null;
+  title: string | null;
+  source_number: string | null;
+  status_code: string | null;
+  call_identifier: string | null;
+  pi: string | null;
+  merged_into: string | null;
+}
+
+export interface PendingItem {
+  id: string;
+  state: "unsent" | "sent" | "conflict";
+  op: string;
+  text: string;
+  record: RecordBrief | null;
+  queued_at: string;
+  changeset_id: string | null;
+  can_discard: boolean;
+}
+
+export interface PendingSummary {
+  unsent: number;
+  sent: number;
+  conflicts: number;
+  items: PendingItem[];
+  queue_error: string | null;
+}
+
+export interface SendOutcome {
+  files: number;
+  operations: number;
+  offline: boolean;
+  message: string | null;
+  remaining: number;
+}
+
+export interface CurrentValue {
+  value: string | null;
+  version: number;
+  updated_by: string | null;
+  updated_at: string | null;
+}
+
+export type ConflictKind =
+  | "set_value"
+  | "define_field"
+  | "archive_field"
+  | "add_choices"
+  | "decide_match"
+  | "create_match"
+  | "undo_merge";
+export type ConflictAction = "reapply_on_current" | "discard";
+
+export interface Signal {
+  name: string;
+  value: unknown;
+}
+
+export interface PendingDecision {
+  entry_id: string;
+  decision: "accept" | "reject";
+  sent: boolean;
+}
+
+export interface Overlap {
+  candidate_id: string;
+  kind: MatchKind;
+  score: number;
+  shared: RecordBrief | null;
+  other: RecordBrief | null;
+  accept_queued: boolean;
+}
+
+export interface CandidateEntry {
+  id: string;
+  kind: MatchKind;
+  status: string;
+  score: number;
+  evidence: unknown;
+  signals: Signal[];
+  left: RecordBrief | null;
+  right: RecordBrief | null;
+  already_merged: boolean;
+  decided_by: string | null;
+  pending: PendingDecision | null;
+  created_by_user: boolean;
+  merges: boolean;
+  effect: string;
+  overlaps: Overlap[];
+}
+
+export interface CandidateGroupEntry {
+  kind: MatchKind;
+  candidates: CandidateEntry[];
+}
+
+export interface ConflictView {
+  entry_id: string;
+  kind: ConflictKind;
+  origin: string;
+  reason: string;
+  changeset_id: string | null;
+  detected_at: string;
+  record: RecordBrief | null;
+  field: FieldDef | null;
+  base: string | null;
+  yours: string | null;
+  current: CurrentValue | null;
+  candidate: CandidateEntry | null;
+  decision: "accept" | "reject" | null;
+  actions: ConflictAction[];
+}
+
+export type Resolution = "discarded" | "already_current" | "requeued";
+
+export interface MergeView {
+  id: string;
+  entity_type: EntityType;
+  survivor: RecordBrief | null;
+  merged: RecordBrief | null;
+  candidate_id: string | null;
+  merged_by: string | null;
+  merged_at: string | null;
+  undone_at: string | null;
+  undone_by: string | null;
+}
+
+export interface PiSuggestion {
+  value: string;
+  count: number;
+  variants: string[];
+}

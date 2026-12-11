@@ -1,0 +1,196 @@
+<script lang="ts">
+  // One user field of the record in the inspector, typed (HIG text-fields.md > Best practices,
+  // pop-up-buttons.md, checkboxes.md, date-pickers.md, combo-boxes.md). Edits are committed on Enter
+  // / leaving the field / choosing; Escape puts the old value back. The value on screen is the
+  // pending one until a snapshot confirms it, marked with icon + words (never colour alone).
+  import Clock from "@lucide/svelte/icons/clock";
+  import Plus from "@lucide/svelte/icons/plus";
+  import Send from "@lucide/svelte/icons/send";
+  import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
+  import { api } from "../lib/api";
+  import { app } from "../lib/app-state.svelte";
+  import { browse } from "../lib/browse.svelte";
+  import { edits } from "../lib/edit.svelte";
+  import { parseNumberInput, showNumber } from "../lib/number";
+  import type { EditField } from "../lib/types";
+  import { brussels } from "../lib/format";
+  import { ui } from "../lib/ui.svelte";
+
+  let { field }: { field: EditField } = $props();
+
+  const def = $derived(field.field);
+  const type = $derived(def.field_type);
+  const live = $derived(field.pending && field.pending.state !== "conflict" ? field.pending : null);
+  const own = $derived(live ? live.value : field.value);
+  const inherited = $derived(own === null && !field.pending && field.inherited_value !== null);
+  /** What the field shows when nothing is being typed. */
+  const source = $derived<string | null>(inherited ? field.inherited_value : own);
+  const shownText = $derived(type === "number" ? showNumber(source) : (source ?? ""));
+
+  let draft = $state<string | null>(null);
+  let problem = $state<string | null>(null);
+  const text = $derived(draft ?? shownText);
+  const inputId = $derived(`uf-${def.id}`);
+  const hintId = $derived(`uf-hint-${def.id}`);
+  const isPi = $derived(def.key === "pi");
+
+  // autocomplete: PI from the snapshot (original spelling), person fields from the values used so far
+  let piOptions = $state<string[]>([]);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const options = $derived(
+    isPi
+      ? piOptions
+      : [...new Set([...(app.settings?.user ? [app.settings.user] : []), ...field.suggestions])],
+  );
+  function suggest(value: string) {
+    if (!isPi) return;
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      try {
+        piOptions = (await api.piSuggestions(browse.entity, value)).map((s) => s.value);
+      } catch {
+        piOptions = [];
+      }
+    }, 120);
+  }
+
+  async function commit(raw: string) {
+    let canonical = raw.trim();
+    if (type === "number") {
+      const parsed = parseNumberInput(raw);
+      if (!parsed.ok) {
+        problem = parsed.reason;
+        return;
+      }
+      canonical = parsed.text;
+    }
+    const current = type === "number" ? (source ?? "") : (source ?? "");
+    const same = type === "number" ? Number(canonical || NaN) === Number(current || NaN) || canonical === current : canonical === current;
+    if (same) {
+      draft = null;
+      problem = null;
+      return;
+    }
+    const failed = await edits.setValue(def.id, canonical);
+    if (failed) {
+      problem = failed;
+      return;
+    }
+    draft = null;
+    problem = null;
+  }
+
+  function onkeydown(e: KeyboardEvent) {
+    if (e.key === "Enter" && (type === "text" || type === "number" || type === "user")) {
+      e.preventDefault();
+      void commit(e.currentTarget instanceof HTMLInputElement ? e.currentTarget.value : text);
+    } else if (e.key === "Escape" && (draft !== null || problem)) {
+      // cancel the edit first; a second Escape closes the pane
+      e.stopPropagation();
+      draft = null;
+      problem = null;
+    }
+  }
+
+  const stateLabel = $derived(
+    field.pending?.state === "queued"
+      ? "Unsent"
+      : field.pending?.state === "sent"
+        ? "Sent, waiting for the operator"
+        : field.pending?.state === "conflict"
+          ? "Not applied: see Conflicts"
+          : null,
+  );
+</script>
+
+<div class="uf" class:uf-pending={live} class:uf-inherited={inherited}>
+  <label for={inputId} class="uf-label">{def.label}</label>
+
+  {#if type === "choice"}
+    <div class="uf-row">
+      <select
+        id={inputId}
+        value={source ?? ""}
+        aria-describedby={hintId}
+        aria-invalid={problem ? "true" : undefined}
+        onchange={(e) => commit(e.currentTarget.value)}
+        {onkeydown}
+      >
+        <option value="">(blank)</option>
+        {#each def.choices ?? [] as choice (choice)}<option value={choice}>{choice}</option>{/each}
+        {#if source && !(def.choices ?? []).includes(source)}<option value={source}>{source}</option>{/if}
+      </select>
+      <button type="button" class="icon-btn" aria-label="Add choice to {def.label}" title="Add choice…" onclick={() => (ui.addChoiceFor = def.id)}>
+        <Plus size={14} aria-hidden="true" />
+      </button>
+    </div>
+  {:else if type === "bool"}
+    <div class="uf-row">
+      <label class="check uf-check">
+        <input
+          id={inputId}
+          type="checkbox"
+          checked={source === "true"}
+          indeterminate={source === null}
+          aria-describedby={hintId}
+          onchange={(e) => commit(e.currentTarget.checked ? "true" : "false")}
+          {onkeydown}
+        />
+        {source === "true" ? "Yes" : source === "false" ? "No" : "Not set"}
+      </label>
+      {#if source !== null}<button type="button" class="link small" onclick={() => commit("")}>Clear</button>{/if}
+    </div>
+  {:else if type === "date"}
+    <input
+      id={inputId}
+      type="date"
+      value={source ?? ""}
+      aria-describedby={hintId}
+      aria-invalid={problem ? "true" : undefined}
+      onchange={(e) => commit(e.currentTarget.value)}
+      {onkeydown}
+    />
+  {:else}
+    <input
+      id={inputId}
+      type="text"
+      inputmode={type === "number" ? "decimal" : undefined}
+      autocomplete="off"
+      list={type === "user" || isPi ? `${inputId}-list` : undefined}
+      value={text}
+      aria-describedby={hintId}
+      aria-invalid={problem ? "true" : undefined}
+      class:num={type === "number"}
+      oninput={(e) => {
+        draft = e.currentTarget.value;
+        problem = null;
+        suggest(e.currentTarget.value);
+      }}
+      onfocus={(e) => isPi && suggest(e.currentTarget.value)}
+      onblur={(e) => {
+        if (draft !== null) void commit(e.currentTarget.value);
+      }}
+      {onkeydown}
+    />
+    {#if type === "user" || isPi}
+      <datalist id="{inputId}-list">{#each options as option (option)}<option value={option}></option>{/each}</datalist>
+    {/if}
+  {/if}
+
+  <div id={hintId} class="uf-hint small">
+    {#if problem}
+      <span class="uf-problem" role="alert"><TriangleAlert size={14} aria-hidden="true" /> {problem}</span>
+    {:else if stateLabel}
+      <span class="uf-state" class:uf-conflict={field.pending?.state === "conflict"}>
+        {#if field.pending?.state === "sent"}<Send size={14} aria-hidden="true" />{:else if field.pending?.state === "conflict"}<TriangleAlert size={14} aria-hidden="true" />{:else}<Clock size={14} aria-hidden="true" />{/if}
+        {stateLabel}{#if live} · saved value: {field.value ?? "(blank)"}{/if}
+      </span>
+    {:else if inherited}
+      <span class="muted">(from proposal) Typing a value writes this {browse.entity === "projects" ? "project's" : "record's"} own value.</span>
+    {:else if def.pending}
+      <span class="muted">New field, not active until the operator publishes it.</span>
+    {:else if field.updated_by}
+      <span class="muted">{field.updated_by}, {brussels(field.updated_at)}</span>
+    {/if}
+  </div>
+</div>

@@ -1,9 +1,14 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import AboutWindow from "./components/AboutWindow.svelte";
+  import AddChoiceSheet from "./components/AddChoiceSheet.svelte";
+  import AddFieldSheet from "./components/AddFieldSheet.svelte";
   import CollectionView from "./components/CollectionView.svelte";
   import ExportSheet from "./components/ExportSheet.svelte";
   import Inspector from "./components/Inspector.svelte";
+  import MatchWithSheet from "./components/MatchWithSheet.svelte";
+  import PendingSheet from "./components/PendingSheet.svelte";
+  import PiSheet from "./components/PiSheet.svelte";
   import SettingsWindow from "./components/SettingsWindow.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import StatusLine from "./components/StatusLine.svelte";
@@ -45,4 +50,9 @@
     <Inspector />
   </div>
   <ExportSheet />
+  <PendingSheet />
+  <AddFieldSheet />
+  <AddChoiceSheet />
+  <PiSheet />
+  <MatchWithSheet />
 {/if}

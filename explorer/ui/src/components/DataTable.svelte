@@ -6,6 +6,8 @@
   // ARIA grid with aria-rowcount/aria-rowindex and aria-activedescendant so focus survives recycling.
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
+  import Check from "@lucide/svelte/icons/check";
+  import Clock from "@lucide/svelte/icons/clock";
   import { browse } from "../lib/browse.svelte";
   import { cellText, columnWidth, count, isNumeric } from "../lib/format";
   import { ui } from "../lib/ui.svelte";
@@ -87,9 +89,11 @@
     const at = browse.selectedIndex ?? -1;
     switch (e.key) {
       case "ArrowDown":
+        if (e.shiftKey && at >= 0) browse.markRange(at, at + 1);
         move(at + 1);
         break;
       case "ArrowUp":
+        if (e.shiftKey && at > 0) browse.markRange(at, at - 1);
         move(at < 0 ? 0 : at - 1);
         break;
       case "PageDown":
@@ -105,7 +109,24 @@
         move(browse.total - 1);
         break;
       case "Enter":
-        if (browse.selectedIndex !== null) ui.inspectorOpen = true;
+      case "F2":
+        // edit (brief section 3): open the inspector and put the cursor in its first field
+        if (browse.selectedIndex !== null) {
+          ui.inspectorOpen = true;
+          ui.editRequest++;
+        }
+        break;
+      case " ":
+        // tick the row for a bulk action
+        if (browse.selectedIndex !== null) {
+          const id = browse.rowAt(browse.selectedIndex)?.id;
+          if (id) browse.toggleMark(id);
+        }
+        break;
+      case "a":
+      case "A":
+        if (!(e.metaKey || e.ctrlKey)) return;
+        void browse.markAll();
         break;
       case "ContextMenu":
       case "F10":
@@ -117,6 +138,7 @@
         break;
       case "Escape":
         if (ui.contextMenu) ui.contextMenu = null;
+        else if (browse.marked.length) browse.clearMarks();
         else if (ui.inspectorOpen) ui.inspectorOpen = false;
         else return;
         break;
@@ -136,6 +158,7 @@
   class="grid-scroll"
   role="grid"
   tabindex="0"
+  aria-multiselectable="true"
   aria-label="{browse.entity === 'projects' ? 'Projects' : 'Proposals'} table"
   aria-rowcount={browse.total + 1}
   aria-colcount={browse.shown.length}
@@ -171,19 +194,30 @@
             id="row-{i}"
             class="grid-row"
             class:selected={browse.selectedIndex === i}
+            class:marked={row && browse.isMarked(row.id)}
             role="row"
             aria-rowindex={i + 2}
-            aria-selected={browse.selectedIndex === i}
+            aria-selected={browse.selectedIndex === i || (!!row && browse.isMarked(row.id))}
             style:grid-template-columns={template}
             style:height="{rowH}px"
             tabindex="-1"
-            onclick={() => {
+            onclick={(e) => {
               ui.contextMenu = null;
+              if ((e.metaKey || e.ctrlKey) && row) {
+                // the row that was selected before counts as the first of the selection
+                if (!browse.marked.length && browse.selectedId) browse.toggleMark(browse.selectedId);
+                browse.toggleMark(row.id);
+              } else if (e.shiftKey && browse.selectedIndex !== null) {
+                browse.markRange(browse.selectedIndex, i);
+              } else {
+                browse.clearMarks();
+              }
               browse.selectIndex(i);
               scroller?.focus({ preventScroll: true });
             }}
             oncontextmenu={(e) => {
               e.preventDefault();
+              if (row && !browse.isMarked(row.id)) browse.clearMarks();
               browse.selectIndex(i);
               ui.contextMenu = { x: e.clientX, y: e.clientY, index: i };
             }}
@@ -191,7 +225,11 @@
             {#each browse.shown as column, c (column.key)}
               {@const cell = row?.cells[c]}
               {@const shown = row ? cellText(column, cell ?? null) : ""}
-              <div role="gridcell" aria-colindex={c + 1} class:num={isNumeric(column.kind)} title={shown ?? undefined}>
+              {@const mark = row ? browse.marks[`${row.id}|${column.key}`] : undefined}
+              <div role="gridcell" aria-colindex={c + 1} class:num={isNumeric(column.kind)} class:cell-pending={mark && mark.state !== "conflict"}
+                title={mark ? (mark.state === "queued" ? "Unsent change" : mark.state === "sent" ? "Sent, waiting for the operator" : "Not applied (see Conflicts)") : (shown ?? undefined)}>
+                {#if c === 0 && row && browse.isMarked(row.id)}<span class="mark-tick"><Check size={12} aria-hidden="true" /><span class="visually-hidden">Selected for bulk action. </span></span>{/if}
+                {#if mark && mark.state !== "conflict"}<Clock size={12} aria-hidden="true" /><span class="visually-hidden">{mark.state === "queued" ? "Unsent change: " : "Sent change: "}</span>{/if}
                 {#if !row}
                   <span class="skeleton" aria-hidden="true"></span>
                 {:else if shown === null}

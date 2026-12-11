@@ -6,6 +6,9 @@
   import X from "@lucide/svelte/icons/x";
   import { app } from "../lib/app-state.svelte";
   import { browse } from "../lib/browse.svelte";
+  import { edits } from "../lib/edit.svelte";
+  import { tick } from "svelte";
+  import FieldEditor from "./FieldEditor.svelte";
   import { brussels, cellText } from "../lib/format";
   import { ui } from "../lib/ui.svelte";
 
@@ -34,6 +37,23 @@
   );
 
   let panel: HTMLElement;
+
+  // the record as an editing form follows the selection
+  $effect(() => {
+    void edits.loadState(browse.selectedId);
+  });
+
+  // Enter in the table / "Edit Value": focus the first field (PI) as soon as the form is there
+  let wantFocus = $state(false);
+  $effect(() => {
+    void ui.editRequest;
+    if (ui.editRequest > 0) wantFocus = true;
+  });
+  $effect(() => {
+    if (!wantFocus || !ui.inspectorOpen || !edits.state || edits.stateFor !== browse.selectedId) return;
+    wantFocus = false;
+    void tick().then(() => panel?.querySelector<HTMLElement>(".uf input, .uf select")?.focus());
+  });
   // sheet mode: move focus into the pane when it opens
   $effect(() => {
     if (open && window.matchMedia?.("(max-width: 900px)").matches) panel?.focus();
@@ -98,19 +118,16 @@
 
       <section aria-labelledby="i-user">
         <h3 id="i-user">User fields</h3>
-        {#if detail.user_fields.length}
-          <dl>
-            {#each detail.user_fields as f (f.id)}
-              <dt>{f.label}</dt>
-              <dd>
-                {#if f.value === null}<span class="muted">(blank)</span>{:else if f.inherited_from}<span class="muted" title="Inherited from the linked proposal; editing writes the project's own value">{f.value}</span> <span class="muted small">(from proposal)</span>{:else}{f.value}{/if}
-                {#if f.updated_by}<span class="muted small"> · {f.updated_by}, {brussels(f.updated_at)}</span>{/if}
-              </dd>
-            {/each}
-          </dl>
-        {:else}
+        {#if edits.state && edits.stateFor === browse.selectedId && edits.state.fields.length}
+          {#each edits.state.fields as f (f.field.id)}
+            <FieldEditor field={f} />
+          {/each}
+        {:else if edits.state && edits.stateFor === browse.selectedId}
           <p class="muted">No user fields defined.</p>
+        {:else}
+          <p class="muted">Loading…</p>
         {/if}
+        <button type="button" class="link small" onclick={() => (ui.addFieldOpen = true)}>Add field…</button>
       </section>
 
       <section aria-labelledby="i-partners">

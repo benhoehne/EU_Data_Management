@@ -7,6 +7,7 @@
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { app, type View } from "../lib/app-state.svelte";
   import { logoSmall } from "../lib/brand";
+  import { edits } from "../lib/edit.svelte";
   import { count } from "../lib/format";
   import Logo from "./Logo.svelte";
 
@@ -14,8 +15,8 @@
     { view: "proposals", label: "Proposals", icon: FileText, value: () => app.counts?.proposals ?? null },
     { view: "projects", label: "Projects", icon: FolderKanban, value: () => app.counts?.projects ?? null },
     { view: "matches", label: "Match suggestions", icon: GitCompareArrows, value: () => app.counts?.matches_open ?? null },
-    // Conflicts come from the user's own pending edits (B6); no count before that.
-    { view: "conflicts", label: "Conflicts", icon: TriangleAlert, value: () => null },
+    // the user's own changes the operator could not apply (needs the queue, so only after a snapshot is loaded)
+    { view: "conflicts", label: "Conflicts", icon: TriangleAlert, value: () => (edits.summary ? edits.conflictCount : null) },
   ];
 </script>
 

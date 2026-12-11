@@ -21,6 +21,13 @@ describe("shortcuts (Ctrl in jsdom, Cmd on macOS)", () => {
     expect(shortcutFor(key({ key: "1", ctrlKey: true, code: "Digit1" }))).toBe("show-proposals");
   });
 
+  it("maps the editing commands (B6): send, add field, set PI, match with", () => {
+    expect(shortcutFor(key({ key: "s", ctrlKey: true }))).toBe("send-changes");
+    expect(shortcutFor(key({ key: "N", ctrlKey: true, shiftKey: true }))).toBe("add-field");
+    expect(shortcutFor(key({ key: "P", ctrlKey: true, shiftKey: true }))).toBe("set-pi");
+    expect(shortcutFor(key({ key: "M", ctrlKey: true, shiftKey: true }))).toBe("match-with");
+  });
+
   it("ignores keys without the modifier and the wrong modifier", () => {
     expect(shortcutFor(key({ key: "f" }))).toBeNull();
     expect(shortcutFor(key({ key: "f", metaKey: true }))).toBeNull();

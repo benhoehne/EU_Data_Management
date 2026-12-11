@@ -4,11 +4,12 @@ import type {
   Entity,
   Facet,
   FilterChip,
+  PendingCellMark,
   QueryRequest,
   RecordDetail,
   Row,
   ViewMeta,
-  ViewResult,
+  QueryAnswer,
 } from "./types";
 import { ui } from "./ui.svelte";
 
@@ -33,6 +34,12 @@ class Browse {
   contains = $state<Record<string, string>>({});
   ranges = $state<Record<string, { min: string; max: string }>>({});
   sort = $state<{ key: string; dir: "asc" | "desc" } | null>(null);
+  /** "PI missing": only rows without a PI (pending PI edits counted). Export is off while it is on. */
+  piMissing = $state(false);
+  /** Pending values the rows already carry, by `${row id}|${column key}`. */
+  marks = $state<Record<string, PendingCellMark>>({});
+  /** Rows ticked for a bulk action (ids, in click order). The inspector row is separate. */
+  marked = $state<string[]>([]);
 
   total = $state(0);
   unfilteredTotal = $state(0);
@@ -93,6 +100,9 @@ class Browse {
   /** Switch the collection: reset filters and sort, load the columns, then the first page. */
   async open(entity: Entity) {
     this.entity = entity;
+    this.piMissing = false;
+    this.marks = {};
+    this.marked = [];
     this.search = "";
     this.multi = {};
     this.contains = {};
@@ -147,9 +157,9 @@ class Browse {
     const token = ++this.token;
     this.pending.clear();
     this.loading = true;
-    let result: ViewResult;
+    let result: QueryAnswer;
     try {
-      result = await api.runQuery(this.request(1), withFacets);
+      result = await api.runQuery(this.request(1), withFacets, this.piMissing);
     } catch (e) {
       if (token === this.token) {
         // keep the previous rows: an invalid bound must not blank the list
@@ -168,6 +178,7 @@ class Browse {
     if (result.facets) this.facets = result.facets;
     this.columnKeys = result.columns;
     this.pages = { 1: result.rows };
+    this.marks = Object.fromEntries(result.pending.map((m) => [`${m.row}|${m.column}`, m]));
     if (top) {
       this.generation++;
       this.selectedIndex = null;
@@ -184,10 +195,11 @@ class Browse {
       this.pending.add(page);
       const token = this.token;
       api
-        .runQuery(this.request(page), false)
+        .runQuery(this.request(page), false, this.piMissing)
         .then((result) => {
           if (token !== this.token) return;
           this.pages = { ...this.pages, [page]: result.rows };
+          this.marks = { ...this.marks, ...Object.fromEntries(result.pending.map((m) => [`${m.row}|${m.column}`, m])) };
         })
         .catch((e) => {
           if (token === this.token) this.error = errorText(e);
@@ -222,6 +234,11 @@ class Browse {
     await this.refresh(true);
   }
 
+  async setPiMissing(on: boolean) {
+    this.piMissing = on;
+    await this.refresh(true);
+  }
+
   async removeChip(key: string) {
     if (key === "q") this.search = "";
     const { [key]: _m, ...multi } = this.multi;
@@ -234,6 +251,7 @@ class Browse {
   }
 
   async clearFilters() {
+    this.piMissing = false;
     this.search = "";
     this.multi = {};
     this.contains = {};
@@ -296,6 +314,48 @@ class Browse {
     if (acronym) await this.setSearch(acronym);
     this.selectedIndex = null;
     this.setSelected(null, id);
+  }
+
+  // ---- rows ticked for bulk actions ----
+  isMarked(id: string) {
+    return this.marked.includes(id);
+  }
+
+  toggleMark(id: string) {
+    this.marked = this.marked.includes(id) ? this.marked.filter((m) => m !== id) : [...this.marked, id];
+  }
+
+  /** Tick every loaded row between two indexes (Shift+click, Shift+arrows). */
+  markRange(from: number, to: number) {
+    const [a, b] = from <= to ? [from, to] : [to, from];
+    const ids = new Set(this.marked);
+    for (let i = a; i <= b; i++) {
+      const row = this.rowAt(i);
+      if (row) ids.add(row.id);
+    }
+    this.marked = [...ids];
+  }
+
+  clearMarks() {
+    this.marked = [];
+  }
+
+  /** Tick every row of the filter (ids only, fetched page by page; the table keeps its own cache). */
+  async markAll() {
+    const ids: string[] = [];
+    const size = 500;
+    for (let page = 1; ids.length < this.total; page++) {
+      const result = await api.runQuery({ ...this.request(page), page_size: size, columns: [] }, false, this.piMissing);
+      if (!result.rows.length) break;
+      ids.push(...result.rows.map((r) => r.id));
+      if (page > 40) break;
+    }
+    this.marked = ids;
+  }
+
+  /** The rows a bulk action applies to: the ticked ones, else the row in the inspector. */
+  targetIds(): string[] {
+    return this.marked.length ? [...this.marked] : this.selectedId ? [this.selectedId] : [];
   }
 
   closeInspector() {

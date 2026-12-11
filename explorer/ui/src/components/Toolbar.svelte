@@ -6,10 +6,13 @@
   // readers, brief wireframe narrow).
   import Columns3 from "@lucide/svelte/icons/columns-3";
   import Download from "@lucide/svelte/icons/download";
+  import UserRoundX from "@lucide/svelte/icons/user-round-x";
+  import Send from "@lucide/svelte/icons/send";
   import Search from "@lucide/svelte/icons/search";
   import SlidersHorizontal from "@lucide/svelte/icons/sliders-horizontal";
   import { app } from "../lib/app-state.svelte";
   import { browse } from "../lib/browse.svelte";
+  import { edits } from "../lib/edit.svelte";
   import { ui } from "../lib/ui.svelte";
   import ColumnsPanel from "./ColumnsPanel.svelte";
   import FiltersPanel from "./FiltersPanel.svelte";
@@ -17,6 +20,7 @@
 
   const TITLES = { proposals: "Proposals", projects: "Projects", matches: "Match suggestions", conflicts: "Conflicts" } as const;
   const isList = $derived(app.view === "proposals" || app.view === "projects");
+  const hasPi = $derived(!!browse.meta?.columns.some((c) => c.key === "field:pi"));
 
   let text = $state("");
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -100,7 +104,40 @@
       {/if}
     </div>
 
-    <button type="button" class="tool primary" disabled={!isList || browse.total === 0} onclick={() => (ui.exportOpen = true)}>
+    {#if hasPi}
+      <button
+        type="button"
+        class="tool"
+        aria-pressed={browse.piMissing}
+        disabled={!isList}
+        title="Show only rows without a PI"
+        onclick={() => browse.setPiMissing(!browse.piMissing)}
+      >
+        <UserRoundX size={16} aria-hidden="true" />
+        <span class="tool-label">PI missing</span>
+      </button>
+    {/if}
+
+    <button
+      type="button"
+      class="tool"
+      class:primary={edits.unsent > 0}
+      disabled={edits.unsent === 0 || edits.sending}
+      title="Send your changes to the shared folder (⌘S / Ctrl+S)"
+      onclick={() => edits.send()}
+    >
+      <Send size={16} aria-hidden="true" />
+      <span class="tool-label">Send changes</span>
+      {#if edits.unsent}<span class="badge">{edits.unsent}<span class="visually-hidden"> unsent</span></span>{/if}
+    </button>
+
+    <button
+      type="button"
+      class="tool"
+      disabled={!isList || browse.total === 0 || browse.piMissing}
+      title={browse.piMissing ? "Export is off while PI missing is on: it would export all rows. Turn PI missing off first." : undefined}
+      onclick={() => (ui.exportOpen = true)}
+    >
       <Download size={16} aria-hidden="true" />
       <span class="tool-label">Export</span>
     </button>
