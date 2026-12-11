@@ -149,7 +149,8 @@ class SharedConfig(BaseModel):
     keep_snapshots: int = Field(default=5, ge=2)
     signing_key: str = "runtime/keys/minisign.key"
     changeset_quarantine_hours: int = Field(default=24, ge=0)
-    min_app_version: str = "0.1.0"
+    # lowest app that reads contract v1 and trusts the production key (first release 0.0.2)
+    min_app_version: str = "0.0.2"
     # Guard 6: allowed relative size change against the previous snapshot (0.5 = +-50 %).
     size_tolerance: float = Field(default=0.5, gt=0)
     # Guard 3 uses [import].shrink_ratio.

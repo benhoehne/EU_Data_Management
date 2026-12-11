@@ -247,7 +247,8 @@ def _run(report, cfg, layout, pair, factory, work_db, workdir, wanted, fetch, dr
         if 7 in wanted and built is not None:
             if dry_run:
                 skip(7, "dry run")
-            elif state is not None and state.ok and built.sha256 == state.manifest["sha256"]:
+            elif (state is not None and state.ok and built.sha256 == state.manifest["sha256"]
+                  and state.manifest.get("min_app_version") == shared.min_app_version):
                 skip(7, f"nothing changed since seq {state.manifest['seq']}")
             else:
                 manifest = pub.publish(

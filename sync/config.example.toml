@@ -47,7 +47,7 @@ default_page_size = 50
 # keep_snapshots = 5
 # signing_key = "runtime/keys/minisign.key" # relative to sync/, never in Git
 # changeset_quarantine_hours = 24
-# min_app_version = "0.1.0"
+# min_app_version = "0.0.2"
 # size_tolerance = 0.5                      # guard 6: +-50 % against the previous snapshot
 
 [import]

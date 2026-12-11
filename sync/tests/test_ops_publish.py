@@ -81,6 +81,16 @@ def test_unchanged_master_is_not_republished(env):
     assert env.layout.manifest.read_bytes() == manifest
 
 
+def test_changed_min_app_version_republishes_an_unchanged_master(env):
+    cycle(env)
+    assert current(env).manifest["min_app_version"] == "0.0.2"  # default
+    env.cfg.shared.min_app_version = "0.0.1"
+    report = cycle(env)
+    assert report.exit_code == 0 and phase(report, 7).status == "ok", report.render()
+    state = current(env)
+    assert state.manifest["seq"] == 2 and state.manifest["min_app_version"] == "0.0.1"
+
+
 def test_second_publication_links_previous_and_keeps_old_file(env):
     cycle(env)
     touch_master(env)
