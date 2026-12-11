@@ -241,6 +241,9 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, lang: &str) -> tauri::Result<Menu<R
         Some("CmdOrCtrl+Shift+M"),
     )?;
     let pi_missing = item(app, "pi-missing", t("pi_missing"), None)?;
+    // not the predefined item: it owns Cmd/Ctrl+A in the web view and the table could never see it;
+    // the UI routes it (text field: select the text; table: tick all rows; else select the page)
+    let select_all = item(app, "select-all", t("select_all"), Some("CmdOrCtrl+A"))?;
     let about = item(app, "about", t("about"), None)?;
 
     // macOS localises the predefined items itself; elsewhere they carry our text
@@ -252,7 +255,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, lang: &str) -> tauri::Result<Menu<R
         .item(&PredefinedMenuItem::cut(app, own("cut"))?)
         .item(&PredefinedMenuItem::copy(app, own("copy"))?)
         .item(&PredefinedMenuItem::paste(app, own("paste"))?)
-        .item(&PredefinedMenuItem::select_all(app, own("select_all"))?)
+        .item(&select_all)
         .separator()
         .item(&find)
         .separator()
@@ -340,6 +343,22 @@ pub fn on_event(app: &AppHandle, id: &str) {
                 };
             });
         }
+        "select-all" => {
+            // the menu item is app-wide but only the main window runs the dispatcher: Settings and About
+            // get a plain "select all" in their focused field instead
+            let focused = app
+                .webview_windows()
+                .into_values()
+                .find(|w| w.is_focused().unwrap_or(false));
+            match focused {
+                Some(w) if w.label() != "main" => {
+                    let _ = w.eval("document.execCommand('selectAll')");
+                }
+                _ => {
+                    let _ = app.emit("menu-command", "select-all");
+                }
+            }
+        }
         other => {
             // global emit: only the main window listens (a JS listener has target `Any` and would match
             // a label-filtered emit in every window anyway)
@@ -367,6 +386,11 @@ mod tests {
         );
         assert_eq!(known_language("fr"), "fr");
         assert_eq!(known_language("pt"), "en");
+    }
+
+    #[test]
+    fn select_all_is_ours_and_translated() {
+        assert_eq!(text("de", "select_all"), "Alles ausw\u{e4}hlen");
     }
 
     #[test]

@@ -39,6 +39,7 @@
 
 <header class="toolbar">
   <h1 id="view-title" class="toolbar-title">{t(TITLES[app.view])}</h1>
+  {#if isList}
   <form
     role="search"
     class="search"
@@ -57,11 +58,12 @@
       autocomplete="off"
       value={text}
       oninput={(e) => typed(e.currentTarget.value)}
-      disabled={!isList}
     />
   </form>
+  {/if}
 
   <div class="actions">
+    {#if isList}
     <div class="pop-anchor">
       <button
         type="button"
@@ -70,7 +72,6 @@
         aria-expanded={ui.filtersOpen}
         aria-controls="filters-panel"
         title={t("toolbar.filters")}
-        disabled={!isList}
         onclick={() => {
           ui.columnsOpen = false;
           ui.filtersOpen = !ui.filtersOpen;
@@ -93,7 +94,6 @@
         aria-expanded={ui.columnsOpen}
         aria-controls="columns-panel"
         title={t("toolbar.columns")}
-        disabled={!isList}
         onclick={() => {
           ui.filtersOpen = false;
           ui.columnsOpen = !ui.columnsOpen;
@@ -112,13 +112,14 @@
         type="button"
         class="tool"
         aria-pressed={browse.piMissing}
-        disabled={!isList}
         title={t("toolbar.piMissingTip")}
         onclick={() => browse.setPiMissing(!browse.piMissing)}
       >
         <UserRoundX size={16} aria-hidden="true" />
         <span class="tool-label">{t("toolbar.piMissing")}</span>
       </button>
+    {/if}
+
     {/if}
 
     <button
@@ -134,15 +135,17 @@
       {#if edits.unsent}<span class="badge">{edits.unsent}<span class="visually-hidden"> {t("toolbar.unsent")}</span></span>{/if}
     </button>
 
+    {#if isList}
     <button
       type="button"
       class="tool"
-      disabled={!isList || browse.total === 0 || browse.piMissing}
+      disabled={browse.total === 0 || browse.piMissing}
       title={browse.piMissing ? t("toolbar.exportOffPi") : t("toolbar.export")}
       onclick={() => (ui.exportOpen = true)}
     >
       <Download size={16} aria-hidden="true" />
       <span class="tool-label">{t("toolbar.export")}</span>
     </button>
+    {/if}
   </div>
 </header>

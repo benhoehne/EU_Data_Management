@@ -145,6 +145,7 @@ export const en = {
   "table.selectedForBulk": "Selected for bulk action.",
   "table.emptyFiltered": "No rows match the filter. {total, plural, one {# row} other {# rows}} in this collection.",
   "table.empty": "No rows match. {total, plural, one {# row} other {# rows}} in this collection.",
+  "table.clearFilters": "Clear filters",
   "cell.queued": "Unsent change",
   "cell.sent": "Sent, waiting for the operator",
   "cell.conflict": "Not applied (see Conflicts)",

@@ -2,6 +2,8 @@
 * { box-sizing: border-box; }
 
 html, body, #app { height: 100%; }
+/* breakpoints are container queries in rem: they follow the text size (200 % text = twice the px) */
+#app { container-type: inline-size; container-name: app; }
 
 body {
   margin: 0;
@@ -28,13 +30,13 @@ code { font-family: var(--font-mono); font-size: 0.85em; word-break: break-all; 
 
 /* ---- Buttons and fields ---- */
 button { font: inherit; color: var(--label); }
-.tool, .sheet-actions button, .view button, .settings button, .icon-btn {
+.tool, .sheet-actions button, .view button, .settings button, .icon-btn, .empty button {
   display: inline-flex; align-items: center; gap: var(--space-2);
   min-height: var(--row-height); padding: var(--space-1) var(--space-3);
   border: 1px solid var(--separator); border-radius: var(--radius-sm);
   background: var(--bg-cell); cursor: pointer; transition: background var(--dur-fast);
 }
-.tool:hover, .sheet-actions button:hover, .icon-btn:hover { background: var(--fill-2); }
+.tool:hover, .sheet-actions button:hover, .icon-btn:hover, .empty button:hover { background: var(--fill-2); }
 button.primary, .settings button.primary {
   border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent);
 }
@@ -63,7 +65,7 @@ label.check { flex-direction: row; align-items: baseline; gap: var(--space-2); c
 main { flex: 1; display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
 .collection { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 
-/* ---- Sidebar (glass only here and in the toolbar; none under reduced transparency) ---- */
+/* ---- Sidebar (solid surface, no glass: owner decision 2026-12-11) ---- */
 .sidebar {
   display: flex; flex-direction: column;
   background: var(--bg-grouped);
@@ -98,7 +100,7 @@ main { flex: 1; display: flex; flex-direction: column; min-height: 0; background
 .toolbar {
   display: flex; align-items: center; gap: var(--space-3);
   padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--separator);
-  background: var(--bg);
+  background: var(--bg); flex-wrap: wrap;
 }
 .toolbar-title { font-size: var(--text-headline); margin: 0; white-space: nowrap; }
 .search { display: flex; align-items: center; gap: var(--space-2); flex: 1; max-width: 28rem; min-width: 8rem;
@@ -144,6 +146,10 @@ main { flex: 1; display: flex; flex-direction: column; min-height: 0; background
 /* ---- Table (ARIA grid, virtualised) ---- */
 .grid-scroll { flex: 1; min-height: 0; overflow: auto; position: relative; background: var(--bg-cell); }
 .grid-scroll:focus-visible { outline-offset: -3px; }
+/* focus is drawn on the active row (aria-activedescendant), not on the container: the container's ring was painted
+   under the row fills, so ticked rows made every other row look selected (G-D2 A4) */
+.grid-scroll:focus-visible[aria-activedescendant] { outline: none; }
+.grid-scroll:focus-visible .grid-row.selected { outline: 3px solid var(--focus-ring); outline-offset: -3px; }
 .grid-inner { min-width: 100%; }
 .grid-row { display: grid; align-items: center; border-bottom: 1px solid var(--separator); cursor: default; }
 .grid-row > div { padding: 0 var(--space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -227,15 +233,16 @@ dd { margin: 0; }
 /* protection zone d = 2c (brief 10.2): the About logo is 126 px high, c = 9 px */
 .about-logo { padding: 18px; line-height: 0; }
 
-/* ---- Responsive: inspector becomes a sheet below 900 px, sidebar icon-only below 760 px ---- */
-@media (max-width: 900px) {
+/* ---- Responsive (rem, so 200 % text moves them): inspector is a modal sheet below 68.75rem (1100 px at 16 px),
+   sidebar icon-only below 47.5rem (760 px). Keep Inspector's sheet breakpoint (ui.svelte.ts SHEET_REM) in step. ---- */
+@container app (max-width: 68.75rem) {
   .frame, .frame.inspector-open { grid-template-columns: 14rem minmax(0, 1fr); }
   .inspector { position: fixed; top: 0; right: 0; bottom: 0; width: min(24rem, 100vw); z-index: 25;
     transform: translateX(100%); transition: transform var(--dur-base) var(--ease-sheet); box-shadow: -8px 0 28px rgba(0, 0, 0, 0.22); }
   .inspector.open { transform: translateX(0); }
   .inspector-inner { width: 100%; }
 }
-@media (max-width: 760px) {
+@container app (max-width: 47.5rem) {
   .frame, .frame.inspector-open { grid-template-columns: 3.5rem minmax(0, 1fr); }
   .nav-count, .brand-logo, .brand-name, .group { display: none; }
   .brand .brand-icon { display: block; }
@@ -287,7 +294,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .pending-text svg { vertical-align: -2px; }
 button.small { min-height: 1.5rem; padding: 0 var(--space-2); font-size: var(--text-footnote); border: 1px solid var(--separator); border-radius: var(--radius-sm); background: var(--bg-cell); cursor: pointer; }
 .bulk { display: inline-flex; gap: var(--space-3); align-items: baseline; }
-.grid-row.marked { background: var(--fill-2); }
+.grid-row.marked:not(.selected) { background: var(--fill-2); }
 .mark-tick { display: inline-flex; vertical-align: -2px; margin-right: var(--space-1); color: var(--accent-text); }
 .cell-pending { font-style: italic; }
 .cell-pending svg { vertical-align: -2px; margin-right: 2px; }
@@ -317,25 +324,25 @@ table.three th { font-size: var(--text-footnote); color: var(--label-2); font-we
 .candidate-head { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: baseline; justify-content: space-between; }
 .candidate-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
 .kind-title { margin-top: var(--space-6); }
-@media (max-width: 760px) { .pair { grid-template-columns: 1fr; } }
+@container app (max-width: 47.5rem) { .pair { grid-template-columns: 1fr; } }
 
 /* ---- Toolbar with many actions (B6): labels give way to icons when the content column is narrow ---- */
 .content { container-type: inline-size; container-name: content; }
 .toolbar .tool { white-space: nowrap; }
-.toolbar .actions { flex-wrap: nowrap; }
-@container content (max-width: 820px) {
+.toolbar .actions { flex-wrap: wrap; }
+@container content (max-width: 51.25rem) {
   .toolbar .tool-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .toolbar-title { font-size: var(--text-subhead); }
 }
 /* the same, earlier, for languages whose button labels are longer than the English ones (measured: the
    toolbar needs about 880 px in de, 925 in es and 1000 in fr before the search field would be squeezed out) */
-@container content (max-width: 920px) {
+@container content (max-width: 57.5rem) {
   :lang(de) .toolbar .tool-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
-@container content (max-width: 960px) {
+@container content (max-width: 60rem) {
   :lang(es) .toolbar .tool-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
-@container content (max-width: 1040px) {
+@container content (max-width: 65rem) {
   :lang(fr) .toolbar .tool-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
@@ -362,3 +369,29 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-fill); 
   .tool[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
   .badge { border: 1px solid ButtonText; }
 }
+
+/* ---- G-D2 fixes (explorer/design/reviews/G-D2/report.md, "Re-review") ---- */
+/* A3: the dimmed content behind the modal inspector sheet */
+.scrim { position: fixed; inset: 0; z-index: 24; background: rgba(0, 0, 0, 0.4); }
+/* A4: three distinct states: selected = fill + accent bar, focus = ring around the active row, ticked = tick + light fill */
+/* K1: the empty-table message sits right under the header, centred in the content area */
+.grid-scroll.is-empty { flex: none; }
+.empty { text-align: center; display: flex; flex-direction: column; align-items: center; gap: var(--space-3); }
+.empty-text { margin: 0; }
+/* K2/K8/K3/P1/P2/K6 polish */
+.sheet legend { font-size: var(--text-subhead); font-weight: 600; }
+.inspector dd { overflow-wrap: break-word; hyphens: manual; }
+.inspector dl { grid-template-columns: minmax(5rem, 38%) 1fr; }
+.link svg { text-decoration: none; }
+/* P1: with nothing pending the status link reads as plain text (it still opens the sheet, underline on hover) */
+.statusline .link.quiet { color: inherit; text-decoration: none; }
+.statusline .link.quiet:hover { text-decoration: underline; }
+@container app (max-width: 47.5rem) { .statusline .version { display: none; } }
+@media (forced-colors: active) {
+  .grid-scroll:focus-visible .grid-row.selected { outline: 4px double CanvasText; outline-offset: -4px; }
+  .scrim { background: transparent; }
+}
+.conflict-title, .kind-title { font-size: var(--text-subhead); }
+.candidate-head h3 { font-size: var(--text-subhead); margin: 0; }
+.team-others summary, .inspector summary { min-height: 24px; }
+.inspector .link, .view .link { display: inline-flex; align-items: center; min-height: 24px; }

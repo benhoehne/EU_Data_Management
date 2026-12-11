@@ -35,7 +35,7 @@ for (const scheme of ["light", "dark"] as const) {
         // inspector (docked when wide, sheet when narrow)
         await page.getByRole("row").nth(3).click();
         await expect(page.getByRole("heading", { level: 2 }).filter({ hasText: /-\d+$/ }).first()).toBeVisible();
-        await expect(page.getByRole("complementary", { name: "Inspector" })).toBeVisible();
+        await expect(page.locator("aside.inspector")).toBeVisible();
         await page.waitForTimeout(400); // slide-in
         await expectNoSeriousViolations(page, `inspector ${scheme} ${size}`);
         await page.screenshot({ path: `${SHOTS}/inspector-${size}-${scheme}.png` });

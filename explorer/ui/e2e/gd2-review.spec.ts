@@ -1,10 +1,10 @@
 // G-D2 design review: fresh screenshots (light/dark, text scaling, forced colours, keyboard focus, FR/ES)
 // plus a few measured checks. Opt-in (G_D2_SHOTS=1) so the normal suite does not rewrite the images.
-// Output: explorer/design/reviews/G-D2/.
+// Output: explorer/design/reviews/G-D2/after/ (the first review shots are in G-D2/).
 import { expect, test, type Page } from "@playwright/test";
 import { openInspector, ready } from "./helpers";
 
-const OUT = "../design/reviews/G-D2";
+const OUT = "../design/reviews/G-D2/after";
 test.skip(!process.env.G_D2_SHOTS, "set G_D2_SHOTS=1 to write the G-D2 review screenshots");
 
 async function shot(page: Page, name: string) {

@@ -72,7 +72,7 @@ Platform: Apple design language inside the window; Windows keeps native title ba
 +----------------+----------------------------------------------+-------------------------+
 ```
 
-### Narrow (window < 760 px): sidebar collapses, inspector becomes a sheet
+### Narrow (window < 1100 px): inspector becomes a modal sheet; below 760 px the sidebar collapses too
 
 ```
 +-----------------------------------+
@@ -87,11 +87,13 @@ Platform: Apple design language inside the window; Windows keeps native title ba
 +-----------------------------------+
 | 2 pending · Snapshot 10 Dec 08:12 |
 +-----------------------------------+
- row selected -> inspector as sheet (Esc closes)
+ row selected -> inspector as modal sheet (Esc closes, focus returns to the row, content behind is inert)
  [=] -> sidebar as overlay
 ```
 
-Layout is keyed to available width (size classes → CSS container queries), not device type:
+Layout is keyed to available width (size classes → CSS container queries in `rem`, so larger text switches
+earlier; 1100 px = 68.75 rem, 760 px = 47.5 rem at 16 px), not device type. The default window is 920 px wide, so
+it opens the inspector as a sheet and the toolbar (Send, Export) stays whole. References:
 `cross-platform.md › Vocabulary`, `split-views.md › Desktop (macOS)` (hide a pane, give several ways
 to restore it, thin divider, sensible min/max pane sizes).
 
@@ -123,7 +125,9 @@ durations to 0).
   Status is never conveyed by colour alone (`accessibility.md › Vision`).
 - Fonts: system stack only; the CD typeface Trade Gothic is licensed and not embedded; no SF
   files or SF Symbols; one free icon set (e.g. Lucide) matched to text weight.
-- Glass/blur only on sidebar and toolbar, and none under reduced transparency (plan B5).
+- Solid surfaces on both platforms; no glass/blur or vibrancy (owner decision 2026-12-11, replaces the earlier
+  "glass on sidebar and toolbar" promise; nothing in the app was ever translucent). Reduced-transparency
+  preferences therefore need no special case beyond the flat `--fill` tokens in `tokens.css`.
 - Logo bundled, seal as app icon (owner decision 2026-12-11); usage rules in section 10.
 
 ## 8. Component map

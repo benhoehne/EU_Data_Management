@@ -1,6 +1,6 @@
 <script lang="ts">
   // Record detail as a right pane (brief section 4/6; HIG split-views.md > Desktop (macOS): panes can
-  // be hidden, several ways to restore, thin divider). Below 900 px it is a sheet over the content
+  // be hidden, several ways to restore, thin divider). Below 68.75 rem (1100 px) it is a modal sheet over the content
   // (sheets.md > Desktop). The pane slides in over --dur-base with --ease-sheet (the one motion).
   import Info from "@lucide/svelte/icons/info";
   import X from "@lucide/svelte/icons/x";
@@ -65,34 +65,82 @@
       field.focus();
     });
   });
-  // sheet mode: move focus into the pane when it opens
+  // sheet mode (below 68.75 rem, ui.sheetMode): the inspector is modal. The sidebar and the content are inert
+  // (no focus, no clicks, hidden from screen readers), focus moves into the pane, Tab wraps inside it, Esc and
+  // the scrim close it, and focus returns to the table (the selected row is its active descendant).
+  const modal = $derived(open && ui.sheetMode);
+  let wasModal = false;
   $effect(() => {
-    if (open && window.matchMedia?.("(max-width: 900px)").matches) panel?.focus();
+    if (!modal) {
+      if (wasModal) {
+        wasModal = false;
+        // the cleanup below has already removed `inert`; focus the grid afterwards
+        queueMicrotask(() => document.querySelector<HTMLElement>(".grid-scroll")?.focus({ preventScroll: true }));
+      }
+      return;
+    }
+    wasModal = true;
+    const behind = [...document.querySelectorAll<HTMLElement>(".sidebar, .content")];
+    for (const el of behind) el.setAttribute("inert", "");
+    panel?.focus();
+    return () => {
+      for (const el of behind) el.removeAttribute("inert");
+    };
   });
+
+  function close() {
+    ui.inspectorOpen = false;
+    // not modal: the table keeps or takes the focus right away
+    if (!ui.sheetMode) document.querySelector<HTMLElement>(".grid-scroll")?.focus();
+  }
+
+  function onKeydown(e: KeyboardEvent) {
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      close();
+    } else if (e.key === "Tab" && modal) {
+      const items = [...panel.querySelectorAll<HTMLElement>("button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])")].filter(
+        (el) => !el.hasAttribute("disabled") && el.offsetParent !== null,
+      );
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || active === panel)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  }
 
   function money(v: number | string | null) {
     return cellText({ kind: "money" }, v) ?? "–";
   }
 </script>
 
+{#if modal}
+  <!-- a click on the dimmed content closes the sheet; the keyboard has Esc and the close button -->
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="scrim" aria-hidden="true" onclick={close}></div>
+{/if}
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <aside
   class="inspector"
   class:open
   aria-label={t("inspector.aria")}
+  role={modal ? "dialog" : undefined}
+  aria-modal={modal ? "true" : undefined}
   inert={!open}
   tabindex="-1"
   bind:this={panel}
-  onkeydown={(e) => {
-    if (e.key === "Escape") {
-      ui.inspectorOpen = false;
-      document.querySelector<HTMLElement>(".grid-scroll")?.focus();
-    }
-  }}
+  onkeydown={onKeydown}
 >
   <div class="inspector-inner">
     <div class="inspector-head">
-      <button type="button" class="icon-btn" aria-label={t("inspector.close")} onclick={() => (ui.inspectorOpen = false)}>
+      <button type="button" class="icon-btn" aria-label={t("inspector.close")} onclick={close}>
         <X size={16} aria-hidden="true" />
       </button>
     </div>

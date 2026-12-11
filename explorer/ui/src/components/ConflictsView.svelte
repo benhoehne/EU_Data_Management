@@ -21,7 +21,6 @@
 </script>
 
 <div class="view wide-view">
-  <h2>{t("conflicts.title")}</h2>
   <p class="muted">{t("conflicts.intro")}</p>
   {#if problem}
     <p class="status status-error" role="alert"><TriangleAlert size={16} aria-hidden="true" /> <span><strong>{t("status.error")}</strong> {problem}</span></p>
@@ -33,7 +32,7 @@
 
   {#each edits.conflicts as c (c.entry_id)}
     <section class="conflict" aria-labelledby="conf-{c.entry_id}">
-      <h3 id="conf-{c.entry_id}">
+      <h2 class="conflict-title" id="conf-{c.entry_id}">
         {kindText(c.kind)}:
         {#if c.kind === "decide_match" && c.candidate}
           {briefName(c.candidate.left)} and {briefName(c.candidate.right)}
@@ -42,7 +41,7 @@
         {:else if c.field}
           {c.field.label}
         {/if}
-      </h3>
+      </h2>
       <p class="conflict-reason"><TriangleAlert size={14} aria-hidden="true" /> <strong>{t("conflicts.why")}</strong> {c.reason}
         <span class="muted small"> · {brussels(c.detected_at)}</span></p>
 

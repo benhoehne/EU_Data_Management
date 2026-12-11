@@ -215,7 +215,7 @@
 </script>
 
 <main class="settings">
-  <h1>{t("settings.title")}</h1>
+  <h1 class="visually-hidden">{t("settings.title")}</h1>
 
   <section aria-labelledby="h-general">
     <h2 id="h-general">{t("settings.general")}</h2>
@@ -236,7 +236,7 @@
     <h2 id="h-folder">{t("settings.folder")}</h2>
     <p>{t("settings.folderLabel")} <code>{app.settings?.shared_root ?? t("settings.notSet")}</code></p>
     <div class="row">
-      <button type="button" class="primary" onclick={pick}>{t("settings.choose")}</button>
+      <button type="button" onclick={pick}>{t("settings.choose")}</button>
       {#if choices.length}
         <label>
           {t("settings.yourName")}
@@ -268,7 +268,7 @@
     {/if}
     <Status status={folderStatus} />
     {#if canCreate}
-      <button type="button" class="primary" onclick={create}>{t("settings.create")}</button>
+      <button type="button" onclick={create}>{t("settings.create")}</button>
     {/if}
   </section>
 
@@ -298,7 +298,7 @@
 
   <section aria-labelledby="h-snapshot">
     <h2 id="h-snapshot">{t("settings.snapshot")}</h2>
-    <div class="row"><button type="button" class="primary" onclick={reloadSnapshot}>{t("settings.reload")}</button></div>
+    <div class="row"><button type="button" onclick={reloadSnapshot}>{t("settings.reload")}</button></div>
     <Status status={app.snapshotStatus} />
     {#if info}
       <dl>
@@ -316,7 +316,7 @@
     <h2 id="h-update">{t("settings.update")}</h2>
     <p class="muted small">{t("common.version", { version: app.settings?.app_version ?? "" })}</p>
     <div class="row">
-      <button type="button" class="primary" onclick={checkForUpdate} disabled={installing}>{t("settings.check")}</button>
+      <button type="button" onclick={checkForUpdate} disabled={installing}>{t("settings.check")}</button>
       {#if offer}<button type="button" class="primary" onclick={install} disabled={installing}>{t("settings.install")}</button>{/if}
     </div>
     <label class="check">
@@ -331,7 +331,7 @@
     <section aria-labelledby="h-changeset">
       <h2 id="h-changeset">{t("settings.testChangeset")}</h2>
       <p class="muted small">{t("settings.testHint")}</p>
-      <div class="row"><button type="button" class="primary" onclick={writeChangeset}>{t("settings.testWrite")}</button></div>
+      <div class="row"><button type="button" onclick={writeChangeset}>{t("settings.testWrite")}</button></div>
       <Status status={changesetStatus} />
     </section>
     {#if app.settings}

@@ -139,6 +139,7 @@ export const fr: Messages = {
   "table.selectedForBulk": "Sélectionnée pour une action groupée.",
   "table.emptyFiltered": "Aucune ligne ne correspond au filtre. {total, plural, one {# ligne} other {# lignes}} dans cette collection.",
   "table.empty": "Aucune ligne. {total, plural, one {# ligne} other {# lignes}} dans cette collection.",
+  "table.clearFilters": "Effacer les filtres",
   "cell.queued": "Modification non envoyée",
   "cell.sent": "Envoyée, en attente de l’opérateur",
   "cell.conflict": "Non appliquée (voir Conflits)",

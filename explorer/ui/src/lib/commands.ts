@@ -28,7 +28,8 @@ export type CommandId =
   | "edit-value"
   | "set-pi"
   | "match-with"
-  | "pi-missing";
+  | "pi-missing"
+  | "select-all";
 
 const lastRun = new Map<string, number>();
 
@@ -116,6 +117,15 @@ export function runCommand(id: string, now = performance.now(), force = false) {
     case "match-with":
       if (needRow("cmd.selectRowMatch")) ui.matchWithOpen = true;
       break;
+    case "select-all": {
+      // the native Edit > Select All item owns Cmd/Ctrl+A (macOS sends it to the web view as selectAll:),
+      // so it is routed here: a text field selects its text, the table ticks every row of the filter
+      const el = document.activeElement as HTMLElement | null;
+      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.select();
+      else if (el?.closest(".grid-scroll") && isListView()) void browse.markAll();
+      else document.execCommand("selectAll");
+      break;
+    }
     case "pi-missing":
       if (isListView() && browse.meta?.columns.some((c) => c.key === "field:pi")) void browse.setPiMissing(!browse.piMissing);
       break;

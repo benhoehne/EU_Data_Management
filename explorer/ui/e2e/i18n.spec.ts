@@ -50,10 +50,10 @@ test.describe("German at 700 px", () => {
     await page.keyboard.press("Escape");
 
     await page.getByRole("row").nth(3).click();
-    await expect(page.getByRole("complementary", { name: "Inspektor" })).toBeVisible();
+    await expect(page.locator("aside.inspector")).toBeVisible();
     await page.waitForTimeout(400);
     await expect(page.getByRole("heading", { name: "Eigene Felder" })).toBeVisible();
-    await expectNoClippedText(page, page.getByRole("complementary", { name: "Inspektor" }), "Inspektor");
+    await expectNoClippedText(page, page.locator("aside.inspector"), "Inspektor");
     await page.screenshot({ path: `${SHOTS_I18N}/inspector-de-700.png` });
     await page.getByRole("button", { name: "Inspektor schließen" }).click();
 
@@ -77,13 +77,13 @@ test.describe("German at 700 px", () => {
   test("match suggestions, conflicts and the add-field sheet", async ({ page }) => {
     await readyIn(page, "de");
     await page.getByRole("button", { name: /^Vorschläge/ }).click();
-    await expect(page.getByRole("heading", { level: 2, name: "Zuordnungsvorschläge" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Vorschläge" })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Annehmen:/ }).first()).toBeVisible();
     await expectNoClippedText(page, page.getByRole("main"), "Zuordnungsvorschläge");
     await page.screenshot({ path: `${SHOTS_I18N}/matches-de-700.png` });
 
     await page.getByRole("button", { name: /^Konflikte/ }).click();
-    await expect(page.getByRole("heading", { level: 2, name: "Konflikte" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Konflikte" })).toBeVisible();
     await expectNoClippedText(page, page.getByRole("main"), "Konflikte");
 
     await page.getByRole("button", { name: /^Anträge/ }).click();
@@ -119,7 +119,7 @@ test.describe("axe in German (light and dark, 1280 and 700 px)", () => {
     await expectNoSeriousViolationsEverywhere(page, "Filter (de)");
     await page.keyboard.press("Escape");
     await page.getByRole("row").nth(3).click();
-    await expect(page.getByRole("complementary", { name: "Inspektor" })).toBeVisible();
+    await expect(page.locator("aside.inspector")).toBeVisible();
     await page.waitForTimeout(400);
     await expectNoSeriousViolationsEverywhere(page, "Inspektor (de)");
     await page.getByRole("button", { name: "Inspektor schließen" }).click();
@@ -127,7 +127,7 @@ test.describe("axe in German (light and dark, 1280 and 700 px)", () => {
     await expectNoSeriousViolationsEverywhere(page, "Export (de)");
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: /^Vorschläge/ }).click();
-    await expect(page.getByRole("heading", { level: 2, name: "Zuordnungsvorschläge" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Vorschläge" })).toBeVisible();
     await expectNoSeriousViolationsEverywhere(page, "Zuordnungsvorschläge (de)");
     await page.goto("/?window=settings&mockLang=de");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Einstellungen");
