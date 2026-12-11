@@ -164,6 +164,7 @@ progress.md   stays at the root
 | D13 | Who may create new fields | **decided 2026-12-11 (owner)** | Everyone may create; field definitions become active on ingest; operator can archive. The operator predefines fields from a local, git-ignored file (`portal-sync fields apply`); dropdown values can be added later (`add_choices`, contract v1.2), never removed or renamed. Optional admin list in the manifest. Field type `match_key` reserved for fields used by matching (PI is the first, predefined by the operator) |
 | D14 | Notification on failed cycle | proposed | Console report only (runs are manual and attended) |
 | D18 | Teams (groups) and shared field sets | **decided 2026-12-11 (owner)** | **Option B** (step B9): teams organise fields and views; editing a team's fields limited to its members, checked by the app and at ingest; no real access control. Membership maintained by the operator in a local file (`portal-sync teams apply`). The owner's list fields (Status, Fachgebiet, Berater, Institut, …) become the owner's team fields. **Plus personal fields** (B9a): editable only by their creator, hidden for others by default |
+| D19 | Edits visible before the cycle; conflicts to the operator | **decided 2026-12-12 (owner)** | Apps show other users' sent changes at once (read-only overlay from `inbox/*/`, marked "not yet published"); value-vs-value clashes are **held** for the operator, who decides with a `portal-sync` command; all other refusals stay with the author (step B10) |
 
 ---
 
@@ -740,6 +741,34 @@ can show them read-only, like another team's fields. They go through the operato
 other change, so they are backed up. Not real privacy (the snapshot is readable by everyone).
 Contract v1.4 (owner of a field definition), new migration, guard in app core and ingest; UI after
 G-D2 fixes.
+
+### ◆ D19 / Step B10 – Edits visible before the cycle, conflicts to the operator (owner 2026-12-12)
+Owner: user changes should count as long as they do not clash with other users' changes; only clashes
+go to the operator. Today non-clashing changes are already applied automatically by `cycle`; the gap is
+**latency** (others see a change only after the next cycle) and **who decides clashes** (today: the
+author). Decided:
+
+1. **Peer overlay (app, read-only).** Each app reads the changeset files of all users under
+   `inbox/*/` (it still writes only to `inbox/<user>/`), skips those already listed in the snapshot's
+   `applied_changesets`, validates them like ingest (schema, size cap, author as ingest derives it,
+   team and personal-field guards) off the main thread, and shows their **`set_value` operations on
+   existing fields** on top of the snapshot, marked "not yet published" with author and time. Peer
+   merges/match decisions, new fields and dropdown values are **not** overlaid (at most listed as
+   pending). Default: overlaid values appear in table and inspector; sorting, filtering and export
+   keep using published values (as for one's own pending edits) – revisit after the pilot.
+2. **Held conflicts (ingest).** A `set_value` whose `base_value_version` is behind the current
+   version **and** whose value differs from the current value is no longer a `conflict` for the
+   author but **`held`** for the operator (new result status, contract v1.5, additive). Identical
+   values stay `noop`. All other refusals (unknown/archived field, team or owner guard, invalid
+   value, key clash, stale match decision) stay `conflict` for the author as today.
+3. **Operator decides.** `portal-sync conflicts list` / `conflicts resolve <id> --keep current|held`
+   (or an explicit value), with the write guards 36 → 2 → 35; the decision is applied and published
+   by the next `cycle`; the author's app shows "waiting for the operator" until then, then the result.
+4. **One rule, two implementations.** The app's prediction (would apply / noop / held) follows the
+   ingest order (files sorted by path, operations in order) and is specified once in
+   `contracts/`; parity cases in `contracts/fixtures/`.
+5. **Compatibility.** Check what 0.0.6 does with a `held` result (it treats unknown per-operation
+   statuses as cleared); raise `min_app_version` only if that misleads users.
 
 ### ⛩ G6 – Core parity
 All parity tests (query, export) green on Windows and macOS.
