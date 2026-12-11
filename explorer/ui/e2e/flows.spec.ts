@@ -27,7 +27,11 @@ test("keyboard only: search, filter, export (and what the backend receives)", as
   await expect(page.getByRole("dialog", { name: "Filters" })).toBeHidden();
 
   // sort via the header: Tab through the toolbar, chips and the grid to the Acronym header button
-  await tabTo(page, page.getByRole("columnheader", { name: /Acronym/ }).getByRole("button"));
+  // (the header row is one tab stop since A5: Tab reaches it, the arrow keys move to the Acronym header)
+  await tabTo(page, page.locator('.grid-head .sort[tabindex="0"]'));
+  const acronym = page.getByRole("columnheader", { name: /Acronym/ }).getByRole("button");
+  for (let i = 0; i < 12 && !(await acronym.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("ArrowRight");
+  await expect(acronym).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("columnheader", { name: /Acronym/ })).toHaveAttribute("aria-sort", "ascending");
 
@@ -86,7 +90,7 @@ test("the table is virtualised and fully keyboard operable", async ({ page }) =>
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
   await expect(page.locator('[role="row"][aria-selected="true"]')).toHaveAttribute("aria-rowindex", "3");
-  await expect(page.locator("aside.inspector")).toBeVisible();
+  await expect(page.locator(".inspector")).toBeVisible();
   await expect(page.getByRole("heading", { level: 2 }).filter({ hasText: /-\d+$/ }).first()).toBeVisible();
 
   await page.keyboard.press("End");

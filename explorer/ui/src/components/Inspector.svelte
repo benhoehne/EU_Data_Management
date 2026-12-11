@@ -33,11 +33,13 @@
     (detail?.fields ?? []).filter((f) => !["acronym", "title"].includes(f.key)),
   );
 
-  // B9: my team(s) first, then the shared fields, then one collapsed section per other team
+  // B9 / B9a: my team(s), my personal fields, the shared fields, then one collapsed read-only section per
+  // other team and per other creator of personal fields. "My fields" follows "My team": the team's fields are
+  // the shared daily work, personal ones are a side notebook; both are "mine", so they sit together at the top.
   const groups = $derived(
     groupFields(edits.state && edits.stateFor === browse.selectedId ? edits.state.fields : [], teams.mineKeys, teams.all),
   );
-  const hasTeamFields = $derived(groups.mine.length > 0 || groups.others.length > 0);
+  const hasTeamFields = $derived(groups.mine.length > 0 || groups.others.length > 0 || groups.personal.length > 0);
 
   let panel: HTMLElement;
 
@@ -126,12 +128,13 @@
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="scrim" aria-hidden="true" onclick={close}></div>
 {/if}
+<!-- a div, not <aside>: `dialog` is not an allowed role for <aside>; the docked pane keeps the complementary landmark -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<aside
+<div
   class="inspector"
   class:open
   aria-label={t("inspector.aria")}
-  role={modal ? "dialog" : undefined}
+  role={modal ? "dialog" : "complementary"}
   aria-modal={modal ? "true" : undefined}
   inert={!open}
   tabindex="-1"
@@ -184,6 +187,13 @@
               {#each group.items as f (f.field.id)}<FieldEditor field={f} />{/each}
             </div>
           {/each}
+          {#if groups.personal.length}
+            <div class="team-group" role="group" aria-labelledby="tg-personal">
+              <h4 id="tg-personal">{t("teams.myFields")}</h4>
+              <p class="small muted team-hint">{t("teams.myFieldsHint")}</p>
+              {#each groups.personal as f (f.field.id)}<FieldEditor field={f} />{/each}
+            </div>
+          {/if}
           {#if groups.shared.length}
             <div class="team-group" role="group" aria-labelledby="tg-shared">
               {#if hasTeamFields}<h4 id="tg-shared">{t("teams.shared")}</h4>{/if}
@@ -198,6 +208,12 @@
               </details>
             {/each}
           {/if}
+          {#each groups.othersPersonal as group (group.owner)}
+            <details class="team-others">
+              <summary>{t("teams.otherPersonal", { name: group.label })} <span class="muted small">· {t("teams.readOnlyShort")}</span></summary>
+              {#each group.items as f (f.field.id)}<FieldEditor field={f} />{/each}
+            </details>
+          {/each}
         {:else if edits.state && edits.stateFor === browse.selectedId}
           <p class="muted">{t("inspector.noUserFields")}</p>
         {:else}
@@ -279,4 +295,4 @@
       </section>
     {/if}
   </div>
-</aside>
+</div>

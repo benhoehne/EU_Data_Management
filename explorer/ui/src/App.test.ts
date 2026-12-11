@@ -20,7 +20,7 @@ describe("main window", () => {
     expect(screen.getByRole("search")).toBeInTheDocument();
     expect(screen.getByRole("main")).toBeInTheDocument();
     // the inspector is closed (inert) until a row is selected
-    expect(screen.getByLabelText("Inspector", { selector: "aside" })).not.toHaveClass("open");
+    expect(screen.getByLabelText("Inspector", { selector: ".inspector" })).not.toHaveClass("open");
     expect(screen.queryByRole("button", { name: /^Setup/ })).not.toBeInTheDocument();
     await screen.findByRole("grid");
   });

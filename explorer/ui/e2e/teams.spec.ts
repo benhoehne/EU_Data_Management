@@ -34,9 +34,9 @@ test("a member edits a team field under 'My team'", async ({ page }) => {
   const pane = await openRecord(page);
   await expect(pane.getByRole("heading", { name: "My team: Team Alpha" })).toBeVisible();
   await expect(pane.getByRole("heading", { name: "Shared fields" })).toBeVisible();
-  // order in the pane: my team, shared, other team
+  // order in the pane: my team, my personal fields (Alice owns the mock's personal field), shared, other team
   const order = await pane.locator("h4, summary").allInnerTexts();
-  expect(order.map((t) => t.replace(/\s+/g, " ").trim())).toEqual(["My team: Team Alpha", "Shared fields", "Other team: Team Beta · read-only"]);
+  expect(order.map((t) => t.replace(/\s+/g, " ").trim())).toEqual(["My team: Team Alpha", "My fields", "Shared fields", "Other team: Team Beta · read-only"]);
   await pane.getByLabel("Review state", { exact: true }).selectOption("Approved");
   await expect(pane.locator(".uf-state").first()).toContainText("Unsent");
   const queued = await entries(page);

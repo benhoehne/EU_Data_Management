@@ -88,7 +88,8 @@ describe("inspector", () => {
     const ins = within(inspector());
     await ins.findByRole("heading", { name: "My team: Team Alpha" });
     const headings = ins.getAllByRole("heading", { level: 4 }).map((h) => h.textContent);
-    expect(headings).toEqual(["My team: Team Alpha", "Shared fields"]);
+    // B9a: Alice also owns the mock's personal field, which sits right after her team's fields
+    expect(headings).toEqual(["My team: Team Alpha", "My fields", "Shared fields"]);
     const review = ins.getByLabelText("Review state");
     await user.selectOptions(review, "Approved");
     await waitFor(() => expect(backend.calls.filter((c) => c.cmd === "set_field_value").at(-1)?.args.input).toBe("Approved"));

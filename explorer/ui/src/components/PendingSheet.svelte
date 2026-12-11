@@ -3,7 +3,9 @@
   // with the operator and conflicts are resolved in the Conflicts view, so neither has a discard.
   import Clock from "@lucide/svelte/icons/clock";
   import Send from "@lucide/svelte/icons/send";
+  import Undo2 from "@lucide/svelte/icons/undo-2";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
+  import { tick } from "svelte";
   import { app } from "../lib/app-state.svelte";
   import { edits } from "../lib/edit.svelte";
   import { statusText, t } from "../lib/i18n/index.svelte";
@@ -13,10 +15,32 @@
   const unsent = $derived((edits.summary?.items ?? []).filter((i) => i.state === "unsent"));
   const sent = $derived((edits.summary?.items ?? []).filter((i) => i.state === "sent"));
   const conflicts = $derived((edits.summary?.items ?? []).filter((i) => i.state === "conflict"));
+
+  // C6: Discard is undoable for a few seconds (store: `edits.discardSoon`). The row turns into "Discarded - Undo"
+  // in place; the change leaves the queue when the time is up, the sheet closes or any send starts.
+  const discarded = $derived(edits.discarding);
+  /** A live region that exists from the start, so the screen reader announces the text when it changes. */
+  let announce = $state("");
+
+  async function discardSoon(id: string) {
+    edits.discardSoon(id);
+    announce = t("pending.discarded", { text: unsent.find((i) => i.id === id)?.text ?? "" });
+    await tick();
+    document.querySelector<HTMLElement>(`[data-undo="${id}"]`)?.focus();
+  }
+  function undo(id: string) {
+    edits.undoDiscard(id);
+    announce = "";
+    void tick().then(() => document.querySelector<HTMLElement>(`[data-discard="${id}"]`)?.focus());
+  }
+  $effect(() => {
+    if (!ui.pendingOpen) void edits.flushDiscards();
+  });
 </script>
 
 <Sheet open={ui.pendingOpen} title={t("pending.title")} id="pending" onclose={() => (ui.pendingOpen = false)} wide>
   <p class="muted">{t("pending.intro")}</p>
+  <p class="visually-hidden" role="status">{announce}</p>
 
   {#if edits.notice}
     <p class="status status-{edits.notice.kind}" role="status">
@@ -31,8 +55,13 @@
       <ul class="plain pending-list">
         {#each unsent as item (item.id)}
           <li>
-            <span class="pending-text"><Clock size={14} aria-hidden="true" /> {item.text}</span>
-            <button type="button" class="small" onclick={() => edits.discard([item.id])} aria-label={t("pending.discardAria", { text: item.text })}>{t("pending.discard")}</button>
+            {#if discarded[item.id]}
+              <span class="pending-text muted"><Undo2 size={14} aria-hidden="true" /> {t("pending.discarded", { text: item.text })}</span>
+              <button type="button" class="small" data-undo={item.id} onclick={() => undo(item.id)} aria-label={t("pending.undoAria", { text: item.text })}>{t("pending.undo")}</button>
+            {:else}
+              <span class="pending-text"><Clock size={14} aria-hidden="true" /> {item.text}</span>
+              <button type="button" class="small" data-discard={item.id} onclick={() => discardSoon(item.id)} aria-label={t("pending.discardAria", { text: item.text })}>{t("pending.discard")}</button>
+            {/if}
           </li>
         {/each}
       </ul>
@@ -62,7 +91,7 @@
 
   <div class="sheet-actions">
     <button type="button" onclick={() => (ui.pendingOpen = false)}>{t("common.close")}</button>
-    <button type="button" class="primary" disabled={edits.sending || unsent.length === 0} onclick={() => edits.send()}>
+    <button type="button" class="primary" disabled={edits.sending || unsent.length === 0 || unsent.every((i) => discarded[i.id])} onclick={() => edits.send()}>
       {edits.sending ? t("pending.sending") : t("toolbar.send")}
     </button>
   </div>

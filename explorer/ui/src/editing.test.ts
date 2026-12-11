@@ -159,9 +159,49 @@ describe("send, offline, discard", () => {
     await user.click(await screen.findByRole("button", { name: /2 unsent/ }));
     const sheet = await screen.findByRole("dialog", { name: "Unsent changes" });
     expect(within(sheet).getAllByRole("listitem")).toHaveLength(2);
+    // C6: Discard is undoable; nothing leaves the queue until the sheet closes (or the time is up)
     await user.click(within(sheet).getAllByRole("button", { name: /Discard change/ })[0]);
+    expect(await within(sheet).findByRole("button", { name: /Undo discarding/ })).toHaveFocus();
+    expect(backend.editing.entries).toHaveLength(2);
+    await user.click(within(sheet).getByRole("button", { name: /Undo discarding/ }));
+    expect(within(sheet).queryByRole("button", { name: /Undo discarding/ })).not.toBeInTheDocument();
+    await user.click(within(sheet).getAllByRole("button", { name: /Discard change/ })[0]);
+    await user.click(within(sheet).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(backend.editing.entries).toHaveLength(1));
-    expect(within(sheet).getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("Send changes in the sheet first discards what was discarded and then sends only the rest", async () => {
+    const backend = useMock();
+    const user = userEvent.setup();
+    render(App);
+    await openFirstRow(user);
+    const ins = within(inspector());
+    await user.type(ins.getByLabelText("PI"), "{Control>}a{/Control}Zora Neu{Enter}");
+    await user.type(ins.getByLabelText("Amount (user)"), "5{Enter}");
+    await waitFor(() => expect(backend.editing.entries).toHaveLength(2));
+    await user.click(await screen.findByRole("button", { name: /2 unsent/ }));
+    const sheet = await screen.findByRole("dialog", { name: "Unsent changes" });
+    await user.click(within(sheet).getAllByRole("button", { name: /Discard change/ })[0]);
+    await user.click(within(sheet).getByRole("button", { name: "Send changes" }));
+    await waitFor(() => expect(backend.editing.entries.filter((e) => e.state === "sent")).toHaveLength(1));
+    expect(backend.editing.entries).toHaveLength(1);
+  });
+
+  it("a change that waits for its undo time is not sent by the shortcut either", async () => {
+    const backend = useMock();
+    const user = userEvent.setup();
+    render(App);
+    await openFirstRow(user);
+    const ins = within(inspector());
+    await user.type(ins.getByLabelText("PI"), "{Control>}a{/Control}Zora Neu{Enter}");
+    await user.type(ins.getByLabelText("Amount (user)"), "5{Enter}");
+    await waitFor(() => expect(backend.editing.entries).toHaveLength(2));
+    await user.click(await screen.findByRole("button", { name: /2 unsent/ }));
+    const sheet = await screen.findByRole("dialog", { name: "Unsent changes" });
+    await user.click(within(sheet).getAllByRole("button", { name: /Discard change/ })[0]);
+    runCommand("send-changes", 5000); // menu / keyboard path, not the sheet's button
+    await waitFor(() => expect(backend.editing.entries.filter((e) => e.state === "sent")).toHaveLength(1));
+    expect(backend.editing.entries).toHaveLength(1);
   });
 });
 

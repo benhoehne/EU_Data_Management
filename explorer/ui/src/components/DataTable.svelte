@@ -151,6 +151,20 @@
     e.preventDefault();
   }
 
+  // A5: the header row is one tab stop (roving tabindex): Left/Right/Home/End move between the sort buttons,
+  // Enter/Space sort. Tab goes on to the next pane instead of walking through every column.
+  let headCol = $state(0);
+  const headStop = $derived(Math.max(0, Math.min(headCol, browse.shown.length - 1)));
+  function onHeadKey(e: KeyboardEvent) {
+    const last = browse.shown.length - 1;
+    const to = e.key === "ArrowRight" ? headStop + 1 : e.key === "ArrowLeft" ? headStop - 1 : e.key === "Home" ? 0 : e.key === "End" ? last : null;
+    if (to === null) return;
+    e.preventDefault();
+    const next = Math.max(0, Math.min(last, to));
+    headCol = next;
+    scroller?.querySelectorAll<HTMLElement>(".grid-head .sort")[next]?.focus();
+  }
+
   function sortState(key: string): "ascending" | "descending" | "none" {
     if (browse.sort?.key !== key) return "none";
     return browse.sort.dir === "asc" ? "ascending" : "descending";
@@ -178,7 +192,7 @@
     <div class="grid-row grid-head" role="row" aria-rowindex="1" style:grid-template-columns={template} style:height="{rowH}px">
       {#each browse.shown as column, c (column.key)}
         <div role="columnheader" aria-colindex={c + 1} aria-sort={sortState(column.key)} class:num={isNumeric(column.kind)}>
-          <button type="button" class="sort" onclick={() => browse.sortBy(column.key)} title={t("table.sortBy", { column: columnLabel(column.key, column.label) })}>
+          <button type="button" class="sort" tabindex={c === headStop ? 0 : -1} onfocus={() => (headCol = c)} onkeydown={onHeadKey} onclick={() => browse.sortBy(column.key)} title={t("table.sortBy", { column: columnLabel(column.key, column.label) })}>
             <span>{columnLabel(column.key, column.label)}</span>
             {#if browse.sort?.key === column.key}
               {#if browse.sort.dir === "asc"}<ArrowUp size={12} aria-hidden="true" />{:else}<ArrowDown size={12} aria-hidden="true" />{/if}

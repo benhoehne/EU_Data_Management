@@ -33,7 +33,7 @@ async function readyAs(page: Page, user: string, path = "/") {
 test("main window", async ({ page }) => {
   await ready(page);
   await page.getByRole("row").nth(3).click();
-  await expect(page.locator("aside.inspector")).toBeVisible();
+  await expect(page.locator(".inspector")).toBeVisible();
   await shot(page, "main-window");
 });
 
@@ -59,10 +59,10 @@ test("inspector", async ({ page }) => {
   await openInspector(page);
   // the lower part of the inspector: user fields, partners, linked records, history
   await page
-    .locator("aside.inspector")
+    .locator(".inspector")
     .getByRole("heading", { name: /^User fields/ })
     .scrollIntoViewIfNeeded();
-  await page.locator("aside.inspector").evaluate((el) => {
+  await page.locator(".inspector").evaluate((el) => {
     const s = el.querySelector(".body, .scroll, section")?.parentElement;
     (s ?? el).scrollTop = 400;
   });
@@ -160,7 +160,7 @@ test("settings", async ({ page }) => {
 test("teams: inspector, columns, name picker", async ({ page }) => {
   await readyAs(page, "Alice Example");
   await page.getByRole("row").nth(3).click();
-  const pane = page.locator("aside.inspector");
+  const pane = page.locator(".inspector");
   await expect(
     pane.getByRole("heading", { name: "My team: Team Alpha" }),
   ).toBeVisible();

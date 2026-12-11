@@ -50,10 +50,10 @@ test.describe("German at 700 px", () => {
     await page.keyboard.press("Escape");
 
     await page.getByRole("row").nth(3).click();
-    await expect(page.locator("aside.inspector")).toBeVisible();
+    await expect(page.locator(".inspector")).toBeVisible();
     await page.waitForTimeout(400);
     await expect(page.getByRole("heading", { name: "Eigene Felder" })).toBeVisible();
-    await expectNoClippedText(page, page.locator("aside.inspector"), "Inspektor");
+    await expectNoClippedText(page, page.locator(".inspector"), "Inspektor");
     await page.screenshot({ path: `${SHOTS_I18N}/inspector-de-700.png` });
     await page.getByRole("button", { name: "Inspektor schließen" }).click();
 
@@ -119,7 +119,7 @@ test.describe("axe in German (light and dark, 1280 and 700 px)", () => {
     await expectNoSeriousViolationsEverywhere(page, "Filter (de)");
     await page.keyboard.press("Escape");
     await page.getByRole("row").nth(3).click();
-    await expect(page.locator("aside.inspector")).toBeVisible();
+    await expect(page.locator(".inspector")).toBeVisible();
     await page.waitForTimeout(400);
     await expectNoSeriousViolationsEverywhere(page, "Inspektor (de)");
     await page.getByRole("button", { name: "Inspektor schließen" }).click();
