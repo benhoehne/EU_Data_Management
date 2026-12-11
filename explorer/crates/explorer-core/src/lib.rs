@@ -7,6 +7,7 @@
 pub mod changeset;
 pub mod db;
 pub mod edit;
+pub mod editing_view;
 pub mod error;
 pub mod export;
 pub mod fields;

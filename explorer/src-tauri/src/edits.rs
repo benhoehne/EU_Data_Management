@@ -1,0 +1,488 @@
+//! Commands of the editing layer (plan B6/B6a): typed edits, the pending queue, conflicts,
+//! new fields, PI entry and match review. All of them are `async` and run their SQLite and file
+//! work on a worker thread; the logic is in `explorer_core::{edit, editing_view, pending,
+//! reconcile, matches, pi}`. The app writes only to `inbox/<user>/` of the shared folder, and
+//! only from `send_changes`.
+
+use explorer_core::changeset::{Decision, EntityType, FieldType, MatchKind};
+use explorer_core::db::open_readonly;
+use explorer_core::edit::{BulkOutcome, EditOutcome, Editor};
+use explorer_core::editing_view::{self, CandidateGroupEntry, EditState, Overlap, PendingSummary};
+use explorer_core::fields::FieldDef;
+use explorer_core::matches::{list_merges, MergeView};
+use explorer_core::pending::PendingQueue;
+use explorer_core::pi::{pi_suggestions, PiSuggestion};
+use explorer_core::query::Entity;
+use explorer_core::reconcile::{
+    conflict_views, resolve_conflict, ConflictAction, ConflictView, Resolution,
+};
+use explorer_core::Error;
+use rusqlite::Connection;
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager};
+
+use crate::state::{AppState, CurrentSnapshot};
+
+type CmdResult<T> = Result<T, String>;
+
+fn err<E: std::fmt::Display>(error: E) -> String {
+    error.to_string()
+}
+
+fn entity_type(entity: &str) -> CmdResult<EntityType> {
+    let entity: Entity = entity.parse().map_err(err)?;
+    Ok(explorer_core::fields::entity_type_of(entity))
+}
+
+/// Opens the snapshot on screen read-only and the user's queue, then runs `work` on a worker
+/// thread. Emits `pending-changed` afterwards when `changes` (the queue may have changed).
+async fn with_queue<T, F>(app: AppHandle, changes: bool, work: F) -> CmdResult<T>
+where
+    T: Send + 'static,
+    F: FnOnce(&Connection, &CurrentSnapshot, &AppState, &mut PendingQueue) -> CmdResult<T>
+        + Send
+        + 'static,
+{
+    let emitter = app.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let snapshot = state
+            .current
+            .lock()
+            .expect("current lock")
+            .clone()
+            .ok_or_else(|| "No snapshot is loaded yet.".to_string())?;
+        let conn = open_readonly(&snapshot.path).map_err(err)?;
+        let mut slot = state.queue.lock().expect("queue lock");
+        state.ensure_queue(&mut slot)?;
+        let queue = slot.as_mut().expect("queue just opened");
+        work(&conn, &snapshot, &state, queue)
+    })
+    .await
+    .map_err(|e| format!("the command failed to run: {e}"))?;
+    if changes && result.is_ok() {
+        let _ = emitter.emit("pending-changed", ());
+    }
+    result
+}
+
+// ----------------------------------------------------------------------------- the queue
+
+/// The queue as a list. A damaged queue file is reported in `queue_error`, never hidden.
+#[tauri::command]
+pub async fn pending_summary(app: AppHandle) -> CmdResult<PendingSummary> {
+    let fallback = app.clone();
+    match with_queue(app, false, |conn, _, _, queue| {
+        Ok(editing_view::pending_summary(conn, queue))
+    })
+    .await
+    {
+        Ok(summary) => Ok(summary),
+        Err(message) => {
+            // no snapshot yet is not an error of the queue
+            let state = fallback.state::<AppState>();
+            if state.current.lock().expect("current lock").is_none() {
+                return Ok(PendingSummary {
+                    unsent: 0,
+                    sent: 0,
+                    conflicts: 0,
+                    items: Vec::new(),
+                    queue_error: None,
+                });
+            }
+            Ok(PendingSummary {
+                unsent: 0,
+                sent: 0,
+                conflicts: 0,
+                items: Vec::new(),
+                queue_error: Some(message),
+            })
+        }
+    }
+}
+
+/// Forget unsent changes (not sent ones: those are with the operator).
+#[tauri::command]
+pub async fn discard_pending(app: AppHandle, ids: Vec<String>) -> CmdResult<usize> {
+    with_queue(app, true, move |_, _, _, queue| {
+        for id in &ids {
+            match queue.get(id) {
+                Some(entry) if entry.state.is_unsent() => {}
+                Some(_) => {
+                    return Err("Only changes that were not sent yet can be discarded.".into())
+                }
+                None => return Err("This change is not in the queue any more.".into()),
+            }
+        }
+        queue.remove(&ids).map_err(err)
+    })
+    .await
+}
+
+#[derive(Serialize)]
+pub struct SendOutcome {
+    /// Changeset files written to `inbox/<user>/`.
+    pub files: usize,
+    pub operations: usize,
+    /// The shared folder is not reachable: everything stays in the queue.
+    pub offline: bool,
+    pub message: Option<String>,
+    /// Unsent changes still in the queue.
+    pub remaining: usize,
+}
+
+/// "Send changes": writes the unsent entries to `inbox/<user>/` (the only place the app writes
+/// to). An unreachable folder is a normal outcome, not an error: the queue is kept.
+#[tauri::command]
+pub async fn send_changes(app: AppHandle) -> CmdResult<SendOutcome> {
+    with_queue(app, true, |_, _, state, queue| {
+        send(queue, state.shared_root(), &state.version.to_string())
+    })
+    .await
+}
+
+fn send(
+    queue: &mut PendingQueue,
+    root: Option<std::path::PathBuf>,
+    version: &str,
+) -> CmdResult<SendOutcome> {
+    let offline = |queue: &PendingQueue, message: String| SendOutcome {
+        files: 0,
+        operations: 0,
+        offline: true,
+        message: Some(message),
+        remaining: queue.unsent().count(),
+    };
+    let Some(root) = root else {
+        return Ok(offline(queue, Error::NotConfigured.to_string()));
+    };
+    match queue.flush(&root, version) {
+        Ok(report) => Ok(SendOutcome {
+            files: report.written.len(),
+            operations: report.written.iter().map(|w| w.operations).sum(),
+            offline: false,
+            message: None,
+            remaining: queue.unsent().count(),
+        }),
+        Err(e @ (Error::FolderMissing(_) | Error::Io { .. } | Error::NotConfigured)) => {
+            Ok(offline(queue, e.to_string()))
+        }
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+// ----------------------------------------------------------------------------- editing
+
+#[tauri::command]
+pub async fn edit_state(
+    app: AppHandle,
+    entity: String,
+    id: String,
+) -> CmdResult<Option<EditState>> {
+    let entity = entity_type(&entity)?;
+    with_queue(app, false, move |conn, _, _, queue| {
+        editing_view::edit_record(conn, entity, &id, queue).map_err(err)
+    })
+    .await
+}
+
+/// One value from the text of an input box (blank clears). The UI sends numbers as plain
+/// decimal text (`1234.56`), after its own locale-aware parsing.
+#[tauri::command]
+pub async fn set_field_value(
+    app: AppHandle,
+    entity: String,
+    id: String,
+    field_id: String,
+    input: String,
+) -> CmdResult<EditOutcome> {
+    let entity = entity_type(&entity)?;
+    with_queue(app, true, move |conn, snap, _, queue| {
+        Editor::new(conn, queue, snap.seq)
+            .set_value_from_input(entity, &id, &field_id, &input)
+            .map_err(err)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn set_field_values(
+    app: AppHandle,
+    entity: String,
+    ids: Vec<String>,
+    field_id: String,
+    input: String,
+) -> CmdResult<BulkOutcome> {
+    let entity = entity_type(&entity)?;
+    with_queue(app, true, move |conn, snap, _, queue| {
+        let mut editor = Editor::new(conn, queue, snap.seq);
+        editing_view::set_input_bulk(&mut editor, entity, &ids, &field_id, &input).map_err(err)
+    })
+    .await
+}
+
+/// Bulk PI entry: one changeset, one `set_value` per row.
+#[tauri::command]
+pub async fn set_pi(
+    app: AppHandle,
+    entity: String,
+    ids: Vec<String>,
+    text: String,
+) -> CmdResult<BulkOutcome> {
+    let entity = entity_type(&entity)?;
+    with_queue(app, true, move |conn, snap, _, queue| {
+        Editor::new(conn, queue, snap.seq)
+            .set_pi(entity, &ids, &text)
+            .map_err(err)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn pi_suggestion_list(
+    app: AppHandle,
+    entity: String,
+    input: String,
+) -> CmdResult<Vec<PiSuggestion>> {
+    let entity = entity_type(&entity)?;
+    with_queue(app, false, move |conn, _, _, queue| {
+        pi_suggestions(conn, entity, Some(queue), &input, 8).map_err(err)
+    })
+    .await
+}
+
+// ----------------------------------------------------------------------------- conflicts
+
+#[tauri::command]
+pub async fn list_conflicts(app: AppHandle) -> CmdResult<Vec<ConflictView>> {
+    with_queue(app, false, |conn, _, _, queue| {
+        conflict_views(conn, queue).map_err(err)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn resolve_pending_conflict(
+    app: AppHandle,
+    entry_id: String,
+    action: ConflictAction,
+) -> CmdResult<Resolution> {
+    with_queue(app, true, move |conn, snap, _, queue| {
+        resolve_conflict(conn, queue, &entry_id, action, snap.seq).map_err(err)
+    })
+    .await
+}
+
+// ----------------------------------------------------------------------------- fields
+
+#[tauri::command]
+pub async fn list_fields(app: AppHandle) -> CmdResult<Vec<FieldDef>> {
+    with_queue(app, false, |conn, _, _, queue| {
+        editing_view::field_catalogue(conn, queue).map_err(err)
+    })
+    .await
+}
+
+/// "Add field" (D13: everyone may). `entities` has `proposals`, `projects` or both; the call is
+/// all or nothing. Archiving is deliberately not offered here.
+#[tauri::command]
+pub async fn define_field(
+    app: AppHandle,
+    entities: Vec<String>,
+    key: String,
+    label: String,
+    field_type: FieldType,
+    choices: Option<Vec<String>>,
+) -> CmdResult<Vec<String>> {
+    let entities = entities
+        .iter()
+        .map(|e| entity_type(e))
+        .collect::<CmdResult<Vec<_>>>()?;
+    with_queue(app, true, move |conn, snap, _, queue| {
+        let mut editor = Editor::new(conn, queue, snap.seq);
+        editing_view::create_fields(&mut editor, &entities, &key, &label, field_type, choices)
+            .map_err(err)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn add_choices(
+    app: AppHandle,
+    field_id: String,
+    values: Vec<String>,
+) -> CmdResult<Vec<String>> {
+    with_queue(app, true, move |conn, snap, _, queue| {
+        Editor::new(conn, queue, snap.seq)
+            .add_choices(&field_id, &values)
+            .map_err(err)
+    })
+    .await
+}
+
+// ----------------------------------------------------------------------------- matches
+
+#[tauri::command]
+pub async fn list_candidates(app: AppHandle) -> CmdResult<Vec<CandidateGroupEntry>> {
+    with_queue(app, false, |conn, _, _, queue| {
+        editing_view::candidate_list(conn, Some(queue)).map_err(err)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn decide_candidate(
+    app: AppHandle,
+    candidate_id: String,
+    decision: Decision,
+) -> CmdResult<String> {
+    with_queue(app, true, move |conn, snap, _, queue| {
+        Editor::new(conn, queue, snap.seq)
+            .decide_match(&candidate_id, decision)
+            .map_err(err)
+    })
+    .await
+}
+
+/// Other open candidates that a manual merge of this pair would supersede.
+#[tauri::command]
+pub async fn pair_overlaps(
+    app: AppHandle,
+    kind: MatchKind,
+    left_id: String,
+    right_id: String,
+) -> CmdResult<Vec<Overlap>> {
+    with_queue(app, false, move |conn, _, _, queue| {
+        editing_view::overlaps_for_pair(conn, Some(queue), kind, &left_id, &right_id).map_err(err)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn create_manual_match(
+    app: AppHandle,
+    kind: MatchKind,
+    left_id: String,
+    right_id: String,
+    note: Option<String>,
+) -> CmdResult<String> {
+    with_queue(app, true, move |conn, snap, _, queue| {
+        Editor::new(conn, queue, snap.seq)
+            .create_match(kind, &left_id, &right_id, note.as_deref())
+            .map_err(err)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn merge_history(app: AppHandle, include_undone: bool) -> CmdResult<Vec<MergeView>> {
+    with_queue(app, false, move |conn, _, _, _| {
+        list_merges(conn, include_undone).map_err(err)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn undo_merge(app: AppHandle, merge_id: String) -> CmdResult<String> {
+    with_queue(app, true, move |conn, snap, _, queue| {
+        Editor::new(conn, queue, snap.seq)
+            .undo_merge(&merge_id)
+            .map_err(err)
+    })
+    .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use explorer_core::testkit::{ids::*, mini_snapshot};
+
+    fn queue(dir: &std::path::Path) -> (Connection, PendingQueue) {
+        drop(mini_snapshot(&dir.join("snap.sqlite3")));
+        let conn = open_readonly(&dir.join("snap.sqlite3")).unwrap();
+        (conn, PendingQueue::open(&dir.join("q"), "alice").unwrap())
+    }
+
+    #[test]
+    fn an_unreachable_shared_folder_keeps_the_queue_and_is_not_an_error() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (conn, mut q) = queue(tmp.path());
+        Editor::new(&conn, &mut q, 1)
+            .set_value_from_input(EntityType::Proposal, P1, F_NOTES, "x")
+            .unwrap();
+        let out = send(&mut q, Some(tmp.path().join("not-mounted")), "0.0.1").unwrap();
+        assert!(
+            out.offline && out.files == 0 && out.remaining == 1,
+            "{:?}",
+            out.message
+        );
+        assert!(out.message.is_some());
+        let none = send(&mut q, None, "0.0.1").unwrap();
+        assert!(none.offline && none.remaining == 1);
+        // the folder comes back: the same entry is written, only below inbox/<user>/
+        let shared = tmp.path().join("shared");
+        std::fs::create_dir_all(&shared).unwrap();
+        let out = send(&mut q, Some(shared.clone()), "0.0.1").unwrap();
+        assert!(!out.offline && out.files == 1 && out.operations == 1 && out.remaining == 0);
+        let inbox = shared.join("EU-Data-Explorer").join("inbox").join("alice");
+        assert_eq!(std::fs::read_dir(inbox).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn json_of_the_commands_of_this_crate_has_the_keys_the_ui_expects() {
+        let shapes: serde_json::Value = serde_json::from_slice(
+            &std::fs::read(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../ui/src/lib/ipc-shapes.json"),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let check = |name: &str, value: serde_json::Value| {
+            let mut got: Vec<String> = value.as_object().unwrap().keys().cloned().collect();
+            got.sort();
+            let mut want: Vec<String> = shapes[name]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_str().unwrap().to_string())
+                .collect();
+            want.sort();
+            assert_eq!(got, want, "shape {name}");
+        };
+        check(
+            "SendOutcome",
+            serde_json::to_value(SendOutcome {
+                files: 0,
+                operations: 0,
+                offline: false,
+                message: None,
+                remaining: 0,
+            })
+            .unwrap(),
+        );
+        let answer = crate::browse::QueryAnswer {
+            view: explorer_core::query::view::ViewResult {
+                total: 0,
+                unfiltered_total: 0,
+                page: 1,
+                page_size: 200,
+                rows: Vec::new(),
+                columns: Vec::new(),
+                facets: None,
+                chips: Vec::new(),
+                summary: String::new(),
+            },
+            pending: vec![crate::browse::PendingCellMark {
+                row: "r".into(),
+                column: "field:pi".into(),
+                entry_id: "e".into(),
+                state: explorer_core::overlay::MarkState::Queued,
+                value: None,
+            }],
+        };
+        let value = serde_json::to_value(&answer).unwrap();
+        check("QueryAnswer", value.clone());
+        check("PendingCellMark", value["pending"][0].clone());
+    }
+}

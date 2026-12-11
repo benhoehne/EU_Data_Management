@@ -6,6 +6,8 @@ use std::path::PathBuf;
 
 use explorer_core::db::open_readonly;
 use explorer_core::export::ExportMeta;
+use explorer_core::overlay::overlay_page;
+use explorer_core::pending::PendingQueue;
 use explorer_core::query::detail::{record_detail, RecordDetail};
 use explorer_core::query::view::{
     build_export, check_export_target, counts, run_view, view_meta, Counts, ExportFormat,
@@ -67,14 +69,77 @@ pub async fn view_columns(app: AppHandle, entity: String) -> CmdResult<ViewMeta>
     .await
 }
 
+/// A pending value shown in a cell of the list (`state`: queued, sent or conflict).
+#[derive(Serialize)]
+pub struct PendingCellMark {
+    pub row: String,
+    pub column: String,
+    pub entry_id: String,
+    pub state: explorer_core::overlay::MarkState,
+    pub value: Option<String>,
+}
+
+/// `ViewResult` plus the pending marks of the rows. Rows already carry the pending values.
+#[derive(Serialize)]
+pub struct QueryAnswer {
+    #[serde(flatten)]
+    pub view: ViewResult,
+    pub pending: Vec<PendingCellMark>,
+}
+
+/// With `pi_missing`, only records without a PI (pending PI edits counted, inherited PIs of
+/// projects counted) are listed; facets, chips and the summary still describe the plain filter.
 #[tauri::command]
 pub async fn run_query(
     app: AppHandle,
     request: QueryRequest,
     with_facets: bool,
-) -> CmdResult<ViewResult> {
-    with_snapshot(app, move |conn, snap, _| {
-        run_view(conn, &request, &snap.organisation_key, with_facets).map_err(err)
+    pi_missing: Option<bool>,
+) -> CmdResult<QueryAnswer> {
+    with_snapshot(app, move |conn, snap, state| {
+        let mut view =
+            run_view(conn, &request, &snap.organisation_key, with_facets).map_err(err)?;
+        let entity = request.entity().map_err(err)?;
+        let ctx =
+            Context::load(conn, entity, &snap.organisation_key, DISPLAY_TIMEZONE).map_err(err)?;
+        // a queue that cannot be read must not hide the list; the status line reports it
+        let mut slot = state.queue.lock().expect("queue lock");
+        let _ = state.ensure_queue(&mut slot);
+        let queue: Option<&PendingQueue> = slot.as_ref();
+        if pi_missing == Some(true) {
+            let query = ctx.parse_query(&request.params(), 200).map_err(err)?;
+            let page = explorer_core::editing_view::pi_missing_page(conn, &query, &ctx, queue)
+                .map_err(err)?;
+            view.total = page.total;
+            view.rows = page.rows;
+        }
+        let mut pending = Vec::new();
+        if let Some(queue) = queue {
+            let page = explorer_core::query::Page {
+                total: view.total,
+                rows: std::mem::take(&mut view.rows),
+                page: view.page,
+                page_size: view.page_size,
+                columns: view.columns.clone(),
+            };
+            let overlaid = overlay_page(&ctx, &page, queue);
+            for row in overlaid.rows {
+                for cell in row.pending {
+                    pending.push(PendingCellMark {
+                        row: row.id.clone(),
+                        column: cell.column,
+                        entry_id: cell.mark.entry_id,
+                        state: cell.mark.state,
+                        value: cell.mark.value,
+                    });
+                }
+                view.rows.push(explorer_core::query::Row {
+                    id: row.id,
+                    cells: row.cells,
+                });
+            }
+        }
+        Ok(QueryAnswer { view, pending })
     })
     .await
 }

@@ -158,12 +158,30 @@ pub async fn load_snapshot(app: tauri::AppHandle) -> CmdResult<LoadedSnapshot> {
             published_at: loaded.published_at.clone(),
             organisation_key,
         });
+        // what became of the unsent changes (applied, conflicts, overtaken): runs for every load,
+        // the main window's and the Settings window's, and on the first load after a start
+        reconcile_queue(&state, &loaded.path);
         // the main window refreshes when the Settings window loaded the snapshot
         let _ = app.emit("snapshot-loaded", loaded.seq);
         Ok(loaded)
     })
     .await
     .map_err(|e| format!("loading the snapshot failed to run: {e}"))?
+}
+
+/// `reconcile` the user's queue with a new snapshot. A queue that cannot be read is reported by
+/// the next `pending_summary`; loading the snapshot must not fail because of it.
+fn reconcile_queue(state: &AppState, snapshot: &std::path::Path) {
+    let Ok(conn) = explorer_core::db::open_readonly(snapshot) else {
+        return;
+    };
+    let mut slot = state.queue.lock().expect("queue lock");
+    if state.ensure_queue(&mut slot).is_err() {
+        return;
+    }
+    if let Some(queue) = slot.as_mut() {
+        let _ = explorer_core::reconcile::reconcile(&conn, queue);
+    }
 }
 
 fn organisation_for(state: &AppState, path: &std::path::Path) -> CmdResult<String> {
