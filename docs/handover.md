@@ -64,8 +64,10 @@ empty in the app).
 - `recover` refuses snapshots published before G3 (no `proposal_links`) – only relevant if a pilot
   snapshot exists.
 - `typescript` pinned to 6.x (svelte-check 4.7.9 crashes on TS 7).
-- `sync/runtime/cycle.lock` (empty, 12:37) appeared on the Mac during the agent run – check it is
-  stale before deleting; the Mac does not run `portal-sync cycle`.
+- `sync/runtime/cycle.lock` (empty, 11:37 UTC) and `sync/config.toml` were created by the owner's
+  own setup before the agents started; the test suite does not touch `sync/runtime/` (mtime
+  unchanged after four full runs). Open: does the owner run `portal-sync` on the Mac (one-writer
+  rule, D9)? If not, the lock is stale.
 - Windows: clean up old `.claude/worktrees/`, `agent/*`, `worktree-agent-*` there.
 
 ## 5. Machine notes
