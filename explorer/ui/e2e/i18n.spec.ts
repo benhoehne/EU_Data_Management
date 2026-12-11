@@ -76,7 +76,7 @@ test.describe("German at 700 px", () => {
 
   test("match suggestions, conflicts and the add-field sheet", async ({ page }) => {
     await readyIn(page, "de");
-    await page.getByRole("button", { name: /^Zuordnungsvorschläge/ }).click();
+    await page.getByRole("button", { name: /^Vorschläge/ }).click();
     await expect(page.getByRole("heading", { level: 2, name: "Zuordnungsvorschläge" })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Annehmen:/ }).first()).toBeVisible();
     await expectNoClippedText(page, page.getByRole("main"), "Zuordnungsvorschläge");
@@ -126,7 +126,7 @@ test.describe("axe in German (light and dark, 1280 and 700 px)", () => {
     await page.getByRole("button", { name: "Exportieren" }).click();
     await expectNoSeriousViolationsEverywhere(page, "Export (de)");
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: /^Zuordnungsvorschläge/ }).click();
+    await page.getByRole("button", { name: /^Vorschläge/ }).click();
     await expect(page.getByRole("heading", { level: 2, name: "Zuordnungsvorschläge" })).toBeVisible();
     await expectNoSeriousViolationsEverywhere(page, "Zuordnungsvorschläge (de)");
     await page.goto("/?window=settings&mockLang=de");
