@@ -160,22 +160,27 @@ def test_invalid_partner_structure_aborts_before_dry_run(session):
 
 
 def test_annotation_preserved(session):
-    from portal_sync.persistence.models import ProposalAnnotation
+    from portal_sync.persistence.models import EntityFieldValue, FieldDefinition
 
     records = proposal_records()
     import_records(session, EntityType.PROPOSALS, records, ORG)
     proposal = session.scalars(select(Proposal)).first()
     session.add(
-        ProposalAnnotation(
-            proposal_id=proposal.id, key="owner", value="alice",
-            created_at="2024-01-01T00:00:00+00:00",
+        EntityFieldValue(
+            entity_type="proposal", entity_id=proposal.id,
+            field_id=session.scalars(
+                select(FieldDefinition.id).where(
+                    FieldDefinition.entity_type == "proposal", FieldDefinition.key == "pi"
+                )
+            ).one(),
+            value="alice", updated_by="t", updated_at="2024-01-01T00:00:00+00:00",
         )
     )
     session.commit()
 
     outcome = import_records(session, EntityType.PROPOSALS, records, ORG)
     assert outcome.changed == 0
-    annotations = session.scalars(select(ProposalAnnotation)).all()
+    annotations = session.scalars(select(EntityFieldValue)).all()
     assert len(annotations) == 1
     assert annotations[0].value == "alice"
 

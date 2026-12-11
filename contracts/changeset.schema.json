@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eu-data-management.invalid/contracts/changeset.schema.json",
+  "title": "Changeset (contract format_version 1, DRAFT until gateway G3)",
+  "description": "One file written by the Explorer app to inbox/<user>/ and applied idempotently by the operator ingest (portal-sync). Operations are applied in order. A changeset never contains portal data.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["changeset_id", "format_version", "author", "created_at", "app_version", "base_snapshot_seq", "operations"],
+  "properties": {
+    "changeset_id": {
+      "description": "UUIDv7 (time-ordered, lower case). Ingest is idempotent on this id.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "format_version": { "const": 1 },
+    "author": {
+      "description": "User name; at most 40 characters (path-length budget, plan D16).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "pattern": "^[^\\\\/:*?\"<>|\\u0000-\\u001f]+$"
+    },
+    "created_at": { "$ref": "#/$defs/utc_timestamp" },
+    "app_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"
+    },
+    "base_snapshot_seq": {
+      "description": "Manifest seq of the snapshot the user looked at when creating the changeset.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5000,
+      "items": { "$ref": "#/$defs/operation" }
+    }
+  },
+  "$defs": {
+    "utc_timestamp": {
+      "description": "ISO-8601 UTC with trailing Z.",
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$"
+    },
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "entity_type": { "enum": ["proposal", "project"] },
+    "match_kind": { "enum": ["same_proposal", "duplicate", "resubmission", "proposal_project"] },
+    "operation": {
+      "oneOf": [
+        { "$ref": "#/$defs/set_value" },
+        { "$ref": "#/$defs/define_field" },
+        { "$ref": "#/$defs/archive_field" },
+        { "$ref": "#/$defs/decide_match" },
+        { "$ref": "#/$defs/create_match" },
+        { "$ref": "#/$defs/undo_merge" }
+      ]
+    },
+    "set_value": {
+      "description": "Set (or clear with null) one user-field value. Conflict if the stored value_version differs from base_value_version (0 = no value stored yet). Values are stored as text; the field type decides the accepted JSON type: text/choice/user/date string (date = YYYY-MM-DD), number JSON number, bool JSON boolean.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "entity_type", "entity_id", "field_id", "base_value_version", "value"],
+      "properties": {
+        "op": { "const": "set_value" },
+        "entity_type": { "$ref": "#/$defs/entity_type" },
+        "entity_id": { "$ref": "#/$defs/uuid" },
+        "field_id": { "$ref": "#/$defs/uuid" },
+        "base_value_version": { "type": "integer", "minimum": 0 },
+        "value": { "type": ["string", "number", "boolean", "null"] }
+      }
+    },
+    "define_field": {
+      "description": "Create a user field (plan D13). field_id is chosen by the client (UUID) so that later operations of the same changeset can use it. Key is unique per entity_type; a duplicate key conflicts. is_match_key fields are used by the matcher.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "field_id", "entity_type", "key", "label", "type"],
+      "properties": {
+        "op": { "const": "define_field" },
+        "field_id": { "$ref": "#/$defs/uuid" },
+        "entity_type": { "$ref": "#/$defs/entity_type" },
+        "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "type": { "enum": ["text", "number", "date", "bool", "choice", "user"] },
+        "is_match_key": { "type": "boolean", "default": false },
+        "choices": {
+          "description": "Required for type choice, forbidden otherwise.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "if": { "properties": { "type": { "const": "choice" } } },
+      "then": { "required": ["choices"] },
+      "else": { "not": { "required": ["choices"] } }
+    },
+    "archive_field": {
+      "description": "Archive a user field (hidden, values kept). The predefined match key pi cannot be archived.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "field_id"],
+      "properties": {
+        "op": { "const": "archive_field" },
+        "field_id": { "$ref": "#/$defs/uuid" }
+      }
+    },
+    "decide_match": {
+      "description": "Accept or reject an open match candidate. Conflict if the candidate's current status differs from base_status (first ingested decision wins). Accepting same_proposal/duplicate merges; resubmission/proposal_project only links.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "candidate_id", "decision", "base_status"],
+      "properties": {
+        "op": { "const": "decide_match" },
+        "candidate_id": { "$ref": "#/$defs/uuid" },
+        "decision": { "enum": ["accept", "reject"] },
+        "base_status": { "enum": ["open", "accepted", "rejected", "superseded"] }
+      }
+    },
+    "create_match": {
+      "description": "A user found a pair the matcher missed. Creates a candidate and (as the decision of the author) accepts it on ingest.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "kind", "left_id", "right_id"],
+      "properties": {
+        "op": { "const": "create_match" },
+        "kind": { "$ref": "#/$defs/match_kind" },
+        "left_id": { "$ref": "#/$defs/uuid" },
+        "right_id": { "$ref": "#/$defs/uuid" },
+        "note": { "type": "string", "maxLength": 1000 }
+      }
+    },
+    "undo_merge": {
+      "description": "Request to reverse a merge. Conflict if the merge was already undone.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "merge_id"],
+      "properties": {
+        "op": { "const": "undo_merge" },
+        "merge_id": { "$ref": "#/$defs/uuid" }
+      }
+    }
+  }
+}

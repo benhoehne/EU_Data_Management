@@ -1,0 +1,12 @@
+{
+  "format_version": 1,
+  "seq": 8,
+  "snapshot": "explorer-8.sqlite3",
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "size": 7733248,
+  "schema_version": 1,
+  "min_app_version": "0.1.0",
+  "published_at": "2026-03-15T10:00:00Z",
+  "previous_seq": 7,
+  "counts": { "records": 893, "field_values": 120 }
+}

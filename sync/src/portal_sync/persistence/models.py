@@ -5,8 +5,8 @@ Conventions:
 - Timestamps as ISO-8601 UTC strings.
 - Monetary values as decimal TEXT (currency remains subject to clarification §15).
 - Separate business tables ``proposals`` and ``projects`` plus separate
-  annotation tables per entity type; typed foreign keys wherever a real
-  relation exists. ``record_presence``/``record_observations`` use an
+  user-field tables (``field_definitions`` / ``entity_field_values``, migration 0005);
+  typed foreign keys wherever a real relation exists. ``record_presence``/``record_observations`` use an
   explicit ``entity_type`` discriminator (soft reference, not a foreign key).
 """
 from __future__ import annotations
@@ -14,7 +14,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import Boolean, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -62,6 +62,7 @@ class EntityColumns:
     record_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     first_imported_at: Mapped[str] = mapped_column(String(40), nullable=False)
     source_changed_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    merged_into: Mapped[str | None] = mapped_column(String(36), nullable=True)
 
 
 class Proposal(EntityColumns, Base):
@@ -124,30 +125,101 @@ class ProjectPartner(Base):
     requested_ec_contribution: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
-class ProposalAnnotation(Base):
-    __tablename__ = "proposal_annotations"
+class FieldDefinition(Base):
+    """User-defined (or portal-owned) field; ``is_match_key`` fields feed the matcher."""
+
+    __tablename__ = "field_definitions"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
-    proposal_id: Mapped[str] = mapped_column(
-        ForeignKey("proposals.id", ondelete="CASCADE"), nullable=False, index=True
-    )
-    key: Mapped[str] = mapped_column(String(255), nullable=False)
-    value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    entity_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    key: Mapped[str] = mapped_column(String(100), nullable=False)
+    label: Mapped[str] = mapped_column(String(255), nullable=False)
+    type: Mapped[str] = mapped_column(String(20), nullable=False)
+    is_match_key: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    choices_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    owner: Mapped[str] = mapped_column(String(20), nullable=False, default="user")
+    created_by: Mapped[str] = mapped_column(String(100), nullable=False)
     created_at: Mapped[str] = mapped_column(String(40), nullable=False)
-    updated_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    archived_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("entity_type", "key", name="uq_field_definitions_entity_key"),
+    )
 
 
-class ProjectAnnotation(Base):
-    __tablename__ = "project_annotations"
+class EntityFieldValue(Base):
+    __tablename__ = "entity_field_values"
+
+    entity_type: Mapped[str] = mapped_column(String(40), primary_key=True)
+    entity_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    field_id: Mapped[str] = mapped_column(
+        ForeignKey("field_definitions.id"), primary_key=True, index=True
+    )
+    value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    value_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    updated_by: Mapped[str] = mapped_column(String(100), nullable=False)
+    updated_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class EditLog(Base):
+    """Append-only history of user edits (UPDATE/DELETE are blocked by triggers)."""
+
+    __tablename__ = "edit_log"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    changeset_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    op_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    op: Mapped[str] = mapped_column(String(40), nullable=False)
+    author: Mapped[str] = mapped_column(String(100), nullable=False)
+    at: Mapped[str] = mapped_column(String(40), nullable=False)
+    entity_type: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    entity_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    field_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    old_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    new_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    detail_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class AppliedChangeset(Base):
+    __tablename__ = "applied_changesets"
+
+    changeset_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    applied_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    author: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    results_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class MatchCandidate(Base):
+    __tablename__ = "match_candidates"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
-    project_id: Mapped[str] = mapped_column(
-        ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
-    )
-    key: Mapped[str] = mapped_column(String(255), nullable=False)
-    value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    kind: Mapped[str] = mapped_column(String(30), nullable=False)
+    left_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    right_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    score: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    evidence_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="open")
     created_at: Mapped[str] = mapped_column(String(40), nullable=False)
-    updated_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    decided_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    decided_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    decision_changeset_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+
+class MergeLog(Base):
+    __tablename__ = "merge_log"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    entity_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    survivor_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    merged_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    candidate_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    merged_by: Mapped[str] = mapped_column(String(100), nullable=False)
+    merged_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    undone_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    undone_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    detail_json: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class ProposalProjectLink(Base):

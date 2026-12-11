@@ -22,7 +22,7 @@ dependencies = [
 [project.optional-dependencies]
 browser = ["playwright>=1.40"]
 ui = ["fastapi>=0.110", "uvicorn>=0.29", "tzdata>=2024.1"]
-dev = ["pytest>=8", "ruff>=0.4", "fastapi>=0.110", "uvicorn>=0.29", "tzdata>=2024.1"]
+dev = ["pytest>=8", "jsonschema>=4.18", "ruff>=0.4", "fastapi>=0.110", "uvicorn>=0.29", "tzdata>=2024.1"]
 
 [project.scripts]
 portal-sync = "portal_sync.cli:app"

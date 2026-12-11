@@ -248,3 +248,6 @@ Thumbs.db
 !sync/tests/fixtures/*.csv
 !contracts/fixtures/*.csv
 .claude/worktrees/
+
+# generated contract fixture (contracts/fixtures/build_fixture_db.py)
+contracts/fixtures/fixture.sqlite3
