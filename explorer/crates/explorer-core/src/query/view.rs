@@ -16,7 +16,8 @@ use super::{
 };
 use crate::error::{Error, Result};
 use crate::export::{
-    export_csv, export_file_name, export_xlsx, filter_summary_text, CsvOptions, ExportMeta,
+    export_csv_with_headers, export_file_name, export_xlsx_with_headers, filter_summary_text,
+    CsvOptions, ExportMeta, Headers,
 };
 use crate::snapshot::data_root;
 
@@ -291,13 +292,34 @@ pub fn build_export(
     csv: &CsvOptions,
     meta: &ExportMeta,
 ) -> Result<ExportFile> {
+    build_export_with_headers(
+        conn,
+        request,
+        organisation_key,
+        format,
+        csv,
+        meta,
+        &Headers::new(),
+    )
+}
+
+/// [`build_export`] with column headers in another language (by column key, see [`Headers`]).
+pub fn build_export_with_headers(
+    conn: &Connection,
+    request: &QueryRequest,
+    organisation_key: &str,
+    format: ExportFormat,
+    csv: &CsvOptions,
+    meta: &ExportMeta,
+    headers: &Headers,
+) -> Result<ExportFile> {
     let entity = request.entity()?;
     let ctx = Context::load(conn, entity, organisation_key, DISPLAY_TIMEZONE)?;
     let query = ctx.parse_query(&request.params(), 200)?;
     let now: DateTime<Utc> = meta.now;
     match format {
         ExportFormat::Xlsx => {
-            let (bytes, rows) = export_xlsx(conn, &query, &ctx, meta)?;
+            let (bytes, rows) = export_xlsx_with_headers(conn, &query, &ctx, meta, headers)?;
             Ok(ExportFile {
                 file_name: export_file_name(&query, &ctx, rows, now, "xlsx"),
                 bytes,
@@ -306,7 +328,7 @@ pub fn build_export(
             })
         }
         ExportFormat::Csv => {
-            let (bytes, rows) = export_csv(conn, &query, &ctx, csv)?;
+            let (bytes, rows) = export_csv_with_headers(conn, &query, &ctx, csv, headers)?;
             let name = export_file_name(&query, &ctx, rows, now, "csv");
             let companion = (
                 format!("{}.txt", name.trim_end_matches(".csv")),

@@ -21,10 +21,16 @@ pub fn run() {
             std::fs::create_dir_all(&cache_dir)?;
             let version = app.package_info().version.clone();
             app.manage(state::AppState::new(config_dir, cache_dir, version)?);
+            let language = app
+                .state::<state::AppState>()
+                .ui_language
+                .lock()
+                .unwrap()
+                .clone();
+            app.set_menu(menu::build(app.handle(), &language)?)?;
             update::cleanup_after_update();
             Ok(())
         })
-        .menu(menu::build)
         .on_menu_event(|app, event| menu::on_event(app, event.id().as_ref()))
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
@@ -33,6 +39,8 @@ pub fn run() {
             commands::create_subfolder,
             commands::save_settings,
             commands::save_csv_options,
+            commands::save_language,
+            commands::set_ui_language,
             commands::load_snapshot,
             commands::snapshot_info,
             commands::peek_snapshot,

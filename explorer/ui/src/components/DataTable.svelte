@@ -10,6 +10,7 @@
   import Clock from "@lucide/svelte/icons/clock";
   import { browse } from "../lib/browse.svelte";
   import { cellText, columnWidth, count, isNumeric } from "../lib/format";
+  import { columnLabel, t } from "../lib/i18n/index.svelte";
   import { ui } from "../lib/ui.svelte";
 
   const OVERSCAN = 8;
@@ -159,7 +160,7 @@
   role="grid"
   tabindex="0"
   aria-multiselectable="true"
-  aria-label="{browse.entity === 'projects' ? 'Projects' : 'Proposals'} table"
+  aria-label={t(browse.entity === "projects" ? "table.projects" : "table.proposals")}
   aria-rowcount={browse.total + 1}
   aria-colcount={browse.shown.length}
   aria-busy={browse.loading}
@@ -174,8 +175,8 @@
     <div class="grid-row grid-head" role="row" aria-rowindex="1" style:grid-template-columns={template} style:height="{rowH}px">
       {#each browse.shown as column, c (column.key)}
         <div role="columnheader" aria-colindex={c + 1} aria-sort={sortState(column.key)} class:num={isNumeric(column.kind)}>
-          <button type="button" class="sort" onclick={() => browse.sortBy(column.key)} title="Sort by {column.label}">
-            <span>{column.label}</span>
+          <button type="button" class="sort" onclick={() => browse.sortBy(column.key)} title={t("table.sortBy", { column: columnLabel(column.key, column.label) })}>
+            <span>{columnLabel(column.key, column.label)}</span>
             {#if browse.sort?.key === column.key}
               {#if browse.sort.dir === "asc"}<ArrowUp size={12} aria-hidden="true" />{:else}<ArrowDown size={12} aria-hidden="true" />{/if}
             {/if}
@@ -227,13 +228,13 @@
               {@const shown = row ? cellText(column, cell ?? null) : ""}
               {@const mark = row ? browse.marks[`${row.id}|${column.key}`] : undefined}
               <div role="gridcell" aria-colindex={c + 1} class:num={isNumeric(column.kind)} class:cell-pending={mark && mark.state !== "conflict"}
-                title={mark ? (mark.state === "queued" ? "Unsent change" : mark.state === "sent" ? "Sent, waiting for the operator" : "Not applied (see Conflicts)") : (shown ?? undefined)}>
-                {#if c === 0 && row && browse.isMarked(row.id)}<span class="mark-tick"><Check size={12} aria-hidden="true" /><span class="visually-hidden">Selected for bulk action. </span></span>{/if}
-                {#if mark && mark.state !== "conflict"}<Clock size={12} aria-hidden="true" /><span class="visually-hidden">{mark.state === "queued" ? "Unsent change: " : "Sent change: "}</span>{/if}
+                title={mark ? (mark.state === "queued" ? t("cell.queued") : mark.state === "sent" ? t("cell.sent") : t("cell.conflict")) : (shown ?? undefined)}>
+                {#if c === 0 && row && browse.isMarked(row.id)}<span class="mark-tick"><Check size={12} aria-hidden="true" /><span class="visually-hidden">{t("table.selectedForBulk")} </span></span>{/if}
+                {#if mark && mark.state !== "conflict"}<Clock size={12} aria-hidden="true" /><span class="visually-hidden">{mark.state === "queued" ? t("cell.srQueued") : t("cell.srSent")} </span>{/if}
                 {#if !row}
                   <span class="skeleton" aria-hidden="true"></span>
                 {:else if shown === null}
-                  <span class="blank" aria-hidden="true">&ndash;</span><span class="visually-hidden">(blank)</span>
+                  <span class="blank" aria-hidden="true">&ndash;</span><span class="visually-hidden">{t("common.blank")}</span>
                 {:else}
                   {shown}
                 {/if}
@@ -247,6 +248,6 @@
 </div>
 {#if browse.total === 0 && !browse.loading && browse.columnKeys.length}
   <p class="empty" role="status">
-    No rows match{browse.chips.length ? " the filter" : ""}. {count(browse.unfilteredTotal)} rows in this collection.
+    {t(browse.chips.length ? "table.emptyFiltered" : "table.empty", { total: browse.unfilteredTotal })}
   </p>
 {/if}

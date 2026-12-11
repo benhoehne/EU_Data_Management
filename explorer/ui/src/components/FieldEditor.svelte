@@ -14,6 +14,7 @@
   import { parseNumberInput, showNumber } from "../lib/number";
   import type { EditField } from "../lib/types";
   import { brussels } from "../lib/format";
+  import { t } from "../lib/i18n/index.svelte";
   import { ui } from "../lib/ui.svelte";
 
   let { field }: { field: EditField } = $props();
@@ -94,11 +95,11 @@
 
   const stateLabel = $derived(
     field.pending?.state === "queued"
-      ? "Unsent"
+      ? t("field.unsent")
       : field.pending?.state === "sent"
-        ? "Sent, waiting for the operator"
+        ? t("field.sent")
         : field.pending?.state === "conflict"
-          ? "Not applied: see Conflicts"
+          ? t("field.conflict")
           : null,
   );
 </script>
@@ -116,11 +117,11 @@
         onchange={(e) => commit(e.currentTarget.value)}
         {onkeydown}
       >
-        <option value="">(blank)</option>
+        <option value="">{t("common.blank")}</option>
         {#each def.choices ?? [] as choice (choice)}<option value={choice}>{choice}</option>{/each}
         {#if source && !(def.choices ?? []).includes(source)}<option value={source}>{source}</option>{/if}
       </select>
-      <button type="button" class="icon-btn" aria-label="Add choice to {def.label}" title="Add choice…" onclick={() => (ui.addChoiceFor = def.id)}>
+      <button type="button" class="icon-btn" aria-label={t("field.addChoiceAria", { label: def.label })} title={t("field.addChoiceTip")} onclick={() => (ui.addChoiceFor = def.id)}>
         <Plus size={14} aria-hidden="true" />
       </button>
     </div>
@@ -136,9 +137,9 @@
           onchange={(e) => commit(e.currentTarget.checked ? "true" : "false")}
           {onkeydown}
         />
-        {source === "true" ? "Yes" : source === "false" ? "No" : "Not set"}
+        {source === "true" ? t("common.yes") : source === "false" ? t("common.no") : t("common.notSet")}
       </label>
-      {#if source !== null}<button type="button" class="link small" onclick={() => commit("")}>Clear</button>{/if}
+      {#if source !== null}<button type="button" class="link small" onclick={() => commit("")}>{t("common.clear")}</button>{/if}
     </div>
   {:else if type === "date"}
     <input
@@ -183,14 +184,14 @@
     {:else if stateLabel}
       <span class="uf-state" class:uf-conflict={field.pending?.state === "conflict"}>
         {#if field.pending?.state === "sent"}<Send size={14} aria-hidden="true" />{:else if field.pending?.state === "conflict"}<TriangleAlert size={14} aria-hidden="true" />{:else}<Clock size={14} aria-hidden="true" />{/if}
-        {stateLabel}{#if live}{" "}· saved value: {field.value ?? "(blank)"}{/if}
+        {stateLabel}{#if live}{" "}· {t("field.savedValue", { value: field.value ?? t("common.blank") })}{/if}
       </span>
     {:else if inherited}
-      <span class="muted">(from proposal) Typing a value writes this {browse.entity === "projects" ? "project's" : "record's"} own value.</span>
+      <span class="muted">{t(browse.entity === "projects" ? "field.inheritedProject" : "field.inheritedRecord")}</span>
     {:else if def.pending}
-      <span class="muted">New field, not active until the operator publishes it.</span>
+      <span class="muted">{t("field.newField")}</span>
     {:else if field.updated_by}
-      <span class="muted">{field.updated_by}, {brussels(field.updated_at)}</span>
+      <span class="muted">{t("field.updatedBy", { by: field.updated_by, when: brussels(field.updated_at) })}</span>
     {/if}
   </div>
 </div>

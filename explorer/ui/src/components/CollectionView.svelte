@@ -2,6 +2,7 @@
   import FolderOpen from "@lucide/svelte/icons/folder-open";
   import { api } from "../lib/api";
   import { app } from "../lib/app-state.svelte";
+  import { statusText, t } from "../lib/i18n/index.svelte";
   import ConflictsView from "./ConflictsView.svelte";
   import ContextMenu from "./ContextMenu.svelte";
   import DataTable from "./DataTable.svelte";
@@ -15,22 +16,22 @@
 <section aria-labelledby="view-title" class="collection">
   {#if !app.settings?.shared_root}
     <div class="view empty-state">
-      <h2 class="brand-headline">Welcome</h2>
-      <p>Choose the shared folder to see the proposals and projects of your team.</p>
+      <h2 class="brand-headline">{t("welcome.title")}</h2>
+      <p>{t("welcome.text")}</p>
       <button type="button" class="primary" onclick={() => api.openSettings()}>
-        <FolderOpen size={16} aria-hidden="true" /> Open Settings…
+        <FolderOpen size={16} aria-hidden="true" /> {t("welcome.openSettings")}
       </button>
     </div>
   {:else if !app.snapshot}
     <div class="view empty-state">
       {#if app.loadingSnapshot}
-        <p role="status">Loading the snapshot…</p>
+        <p role="status">{t("empty.loading")}</p>
       {:else}
-        <h2>No snapshot loaded</h2>
+        <h2>{t("empty.noSnapshot")}</h2>
         {#if app.snapshotStatus?.kind === "error"}
-          <p class="status status-error" role="alert"><strong>Error:</strong> {app.snapshotStatus.text}</p>
+          <p class="status status-error" role="alert"><strong>{t("status.error")}</strong> {statusText(app.snapshotStatus)}</p>
         {/if}
-        <button type="button" class="primary" onclick={() => app.reload()}>Try again</button>
+        <button type="button" class="primary" onclick={() => app.reload()}>{t("empty.tryAgain")}</button>
       {/if}
     </div>
   {:else if isList}

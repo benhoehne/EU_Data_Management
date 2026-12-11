@@ -6,13 +6,19 @@
   import { api, errorText } from "../lib/api";
   import { app } from "../lib/app-state.svelte";
   import { brussels } from "../lib/format";
+  import {
+    isLanguagePref,
+    LANGUAGE_PREFS,
+    msg,
+    NATIVE_NAMES,
+    t,
+    type Locale,
+  } from "../lib/i18n/index.svelte";
   import type { SnapshotInfo, StatusMessage, UpdateOffer } from "../lib/types";
   import Status from "./Status.svelte";
 
-  const SOURCE_NAMES: Record<string, string> = {
-    github: "GitHub Releases",
-    "shared-folder": "the shared folder",
-  };
+  const sourceName = (source: string) =>
+    source === "github" ? t("settings.sourceGithub") : source === "shared-folder" ? t("settings.sourceFolder") : source;
 
   let user = $state("");
   let folderStatus = $state<StatusMessage | null>(null);
@@ -25,24 +31,26 @@
   let info = $state<SnapshotInfo | null>(null);
   let separator = $state(";");
   let decimal = $state(",");
+  let language = $state("system");
 
   $effect(() => {
     if (app.settings) {
       user = app.settings.user;
       separator = app.settings.csv_separator;
       decimal = app.settings.csv_decimal;
+      language = app.settings.language;
     }
   });
 
   async function describeFolder(path: string) {
     const check = await api.checkFolder(path);
     canCreate = false;
-    if (!check.exists) folderStatus = { kind: "error", text: "this folder does not exist." };
-    else if (check.has_manifest) folderStatus = { kind: "ok", text: "EU-Data-Explorer found with a manifest." };
+    if (!check.exists) folderStatus = msg("error", "settings.folderMissing");
+    else if (check.has_manifest) folderStatus = msg("ok", "settings.folderOk");
     else if (check.has_subfolder)
-      folderStatus = { kind: "warning", text: "EU-Data-Explorer exists but has no manifest yet." };
+      folderStatus = msg("warning", "settings.folderNoManifest");
     else {
-      folderStatus = { kind: "warning", text: "no EU-Data-Explorer folder here." };
+      folderStatus = msg("warning", "settings.folderNone");
       canCreate = true;
     }
   }
@@ -86,13 +94,24 @@
     if (changed === "separator" && separator === "," && decimal === ",") decimal = ".";
     try {
       app.settings = await api.saveCsvOptions(separator, decimal);
-      csvStatus = { kind: "ok", text: "saved; applies to the next CSV export." };
+      csvStatus = msg("ok", "settings.csvSaved");
     } catch (e) {
       csvStatus = { kind: "error", text: errorText(e) };
       if (app.settings) {
         separator = app.settings.csv_separator;
         decimal = app.settings.csv_decimal;
       }
+    }
+  }
+
+  async function saveLanguage() {
+    if (!isLanguagePref(language)) return;
+    try {
+      app.settings = await api.saveLanguage(language);
+      app.applyLanguage();
+    } catch (e) {
+      folderStatus = { kind: "error", text: errorText(e) };
+      if (app.settings) language = app.settings.language;
     }
   }
 
@@ -112,7 +131,7 @@
   async function writeChangeset() {
     try {
       const written = await api.writeTestChangeset(info?.seq ?? 0);
-      changesetStatus = { kind: "ok", text: `written ${written.path}` };
+      changesetStatus = msg("ok", "settings.testWritten", { path: written.path });
     } catch (e) {
       changesetStatus = { kind: "error", text: errorText(e) };
     }
@@ -120,20 +139,18 @@
 
   async function checkForUpdate() {
     offer = null;
-    updateStatus = { kind: "info", text: "checking for updates…" };
+    updateStatus = msg("info", "settings.checking");
     try {
       const result = await api.checkUpdate();
       offer = result.offer;
       if (!offer) {
-        updateStatus = { kind: "ok", text: "you are up to date." };
+        updateStatus = msg("ok", "settings.upToDate");
         return;
       }
-      const from = SOURCE_NAMES[offer.source] ?? offer.source;
-      let text = `version ${offer.version} is available from ${from} (signature verified).`;
-      if (result.github_unreachable) {
-        text += ` GitHub could not be reached, so the shared folder was used (${result.github_unreachable}).`;
-      }
-      updateStatus = { kind: result.github_unreachable ? "warning" : "ok", text };
+      const params = { version: offer.version, source: sourceName(offer.source), reason: result.github_unreachable ?? "" };
+      updateStatus = result.github_unreachable
+        ? msg("warning", "settings.availableFallback", params)
+        : msg("ok", "settings.available", params);
     } catch (e) {
       updateStatus = { kind: "error", text: errorText(e) };
     }
@@ -142,7 +159,7 @@
   async function install() {
     if (!offer || installing) return;
     installing = true;
-    updateStatus = { kind: "info", text: "Downloading and installing the update…" };
+    updateStatus = msg("info", "settings.installing");
     try {
       updateStatus = { kind: "ok", text: (await api.installUpdate(offer)).message };
       // On success the app restarts: keep the buttons disabled until it exits.
@@ -160,89 +177,107 @@
       if (root) await describeFolder(root).catch((e) => (folderStatus = { kind: "error", text: errorText(e) }));
       await checkForUpdate();
     })();
+    let stop: (() => void) | undefined;
+    app.listenSettings().then((off) => (stop = off));
+    return () => stop?.();
   });
 </script>
 
 <main class="settings">
-  <h1>EU Data Explorer Settings</h1>
+  <h1>{t("settings.title")}</h1>
+
+  <section aria-labelledby="h-general">
+    <h2 id="h-general">{t("settings.general")}</h2>
+    <div class="row">
+      <label>
+        {t("settings.language")}
+        <select bind:value={language} onchange={saveLanguage}>
+          {#each LANGUAGE_PREFS as pref (pref)}
+            <option value={pref}>{pref === "system" ? t("settings.languageSystem") : NATIVE_NAMES[pref as Locale]}</option>
+          {/each}
+        </select>
+      </label>
+    </div>
+    <p class="muted small">{t("settings.languageHint")}</p>
+  </section>
 
   <section aria-labelledby="h-folder">
-    <h2 id="h-folder">Shared folder</h2>
-    <p>Folder: <code>{app.settings?.shared_root ?? "not set"}</code></p>
+    <h2 id="h-folder">{t("settings.folder")}</h2>
+    <p>{t("settings.folderLabel")} <code>{app.settings?.shared_root ?? t("settings.notSet")}</code></p>
     <div class="row">
-      <button type="button" class="primary" onclick={pick}>Choose folder…</button>
+      <button type="button" class="primary" onclick={pick}>{t("settings.choose")}</button>
       <label>
-        Your name
+        {t("settings.yourName")}
         <input type="text" autocomplete="off" bind:value={user} onchange={saveUser} />
       </label>
     </div>
     <Status status={folderStatus} />
     {#if canCreate}
-      <button type="button" class="primary" onclick={create}>Create the EU-Data-Explorer folder here</button>
+      <button type="button" class="primary" onclick={create}>{t("settings.create")}</button>
     {/if}
   </section>
 
   <section aria-labelledby="h-csv">
-    <h2 id="h-csv">CSV export</h2>
+    <h2 id="h-csv">{t("settings.csv")}</h2>
     <div class="row">
       <label>
-        Field separator
+        {t("settings.separator")}
         <select bind:value={separator} onchange={() => saveCsv("separator")}>
-          <option value=";">Semicolon ( ; ) - German Excel</option>
-          <option value=",">Comma ( , )</option>
-          <option value={"\t"}>Tab</option>
-          <option value="|">Bar ( | )</option>
+          <option value=";">{t("settings.sepSemicolon")}</option>
+          <option value=",">{t("settings.sepComma")}</option>
+          <option value={"\t"}>{t("settings.sepTab")}</option>
+          <option value="|">{t("settings.sepBar")}</option>
         </select>
       </label>
       <label>
-        Decimal separator
+        {t("settings.decimal")}
         <select bind:value={decimal} onchange={() => saveCsv("decimal")}>
-          <option value="," disabled={separator === ","}>Comma ( , ) - 1234,5</option>
-          <option value=".">Point ( . ) - 1234.5</option>
+          <option value="," disabled={separator === ","}>{t("settings.decComma")}</option>
+          <option value=".">{t("settings.decPoint")}</option>
         </select>
       </label>
     </div>
-    <p class="muted small">Excel (.xlsx) exports always contain real numbers and dates.</p>
+    <p class="muted small">{t("settings.xlsxNote")}</p>
     <Status status={csvStatus} />
   </section>
 
   <section aria-labelledby="h-snapshot">
-    <h2 id="h-snapshot">Snapshot</h2>
-    <div class="row"><button type="button" class="primary" onclick={reloadSnapshot}>Reload snapshot</button></div>
+    <h2 id="h-snapshot">{t("settings.snapshot")}</h2>
+    <div class="row"><button type="button" class="primary" onclick={reloadSnapshot}>{t("settings.reload")}</button></div>
     <Status status={app.snapshotStatus} />
     {#if info}
       <dl>
-        <dt>Sequence</dt><dd>{info.seq}</dd>
-        <dt>Snapshot</dt><dd>{info.snapshot}</dd>
-        <dt>Published</dt><dd>{brussels(info.published_at)} (Europe/Brussels)</dd>
-        <dt>Opened from</dt><dd><code>{info.path}</code></dd>
+        <dt>{t("settings.sequence")}</dt><dd>{info.seq}</dd>
+        <dt>{t("settings.snapshotName")}</dt><dd>{info.snapshot}</dd>
+        <dt>{t("settings.published")}</dt><dd>{t("settings.publishedValue", { when: brussels(info.published_at) })}</dd>
+        <dt>{t("settings.openedFrom")}</dt><dd><code>{info.path}</code></dd>
       </dl>
     {:else}
-      <p class="muted">No snapshot loaded in the main window yet.</p>
+      <p class="muted">{t("settings.noSnapshot")}</p>
     {/if}
   </section>
 
   <section aria-labelledby="h-update">
-    <h2 id="h-update">Update</h2>
-    <p class="muted small">Version {app.settings?.app_version ?? ""}</p>
+    <h2 id="h-update">{t("settings.update")}</h2>
+    <p class="muted small">{t("common.version", { version: app.settings?.app_version ?? "" })}</p>
     <div class="row">
-      <button type="button" class="primary" onclick={checkForUpdate} disabled={installing}>Check for update</button>
-      {#if offer}<button type="button" class="primary" onclick={install} disabled={installing}>Install update</button>{/if}
+      <button type="button" class="primary" onclick={checkForUpdate} disabled={installing}>{t("settings.check")}</button>
+      {#if offer}<button type="button" class="primary" onclick={install} disabled={installing}>{t("settings.install")}</button>{/if}
     </div>
     <Status status={updateStatus} />
   </section>
 
   <details class="advanced">
-    <summary>Advanced</summary>
+    <summary>{t("settings.advanced")}</summary>
     <section aria-labelledby="h-changeset">
-      <h2 id="h-changeset">Test changeset</h2>
-      <p class="muted small">Writes one harmless test file into your inbox folder (installation check).</p>
-      <div class="row"><button type="button" class="primary" onclick={writeChangeset}>Write test changeset</button></div>
+      <h2 id="h-changeset">{t("settings.testChangeset")}</h2>
+      <p class="muted small">{t("settings.testHint")}</p>
+      <div class="row"><button type="button" class="primary" onclick={writeChangeset}>{t("settings.testWrite")}</button></div>
       <Status status={changesetStatus} />
     </section>
     {#if app.settings}
       <p class="muted small paths">
-        Settings: <code>{app.settings.config_dir}</code> · Cache: <code>{app.settings.cache_dir}</code>
+        {t("settings.paths", { config: app.settings.config_dir, cache: app.settings.cache_dir })}
       </p>
     {/if}
   </details>

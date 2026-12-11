@@ -4,6 +4,7 @@
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { api, errorText } from "../lib/api";
   import { edits } from "../lib/edit.svelte";
+  import { msg, t } from "../lib/i18n/index.svelte";
   import { ui } from "../lib/ui.svelte";
   import Sheet from "./Sheet.svelte";
 
@@ -26,11 +27,11 @@
     try {
       const added = await api.addChoices(field.id, text.split("\n"));
       if (!added.length) {
-        problem = "Those values are already in the list.";
+        problem = t("addchoice.exists");
         return;
       }
       ui.addChoiceFor = null;
-      edits.notice = { kind: "info", text: `Added ${added.map((a) => `“${a}”`).join(", ")} to ${name}. Send changes to share it.` };
+      edits.notice = msg("info", "addchoice.added", { values: added.map((a) => `“${a}”`).join(", "), field: name });
       await edits.afterChange();
     } catch (e) {
       problem = errorText(e);
@@ -38,18 +39,18 @@
   }
 </script>
 
-<Sheet open={ui.addChoiceFor !== null} title={field ? `Add choice to ${field.label}` : "Add choice"} id="addchoice" onclose={() => (ui.addChoiceFor = null)}>
+<Sheet open={ui.addChoiceFor !== null} title={field ? t("addchoice.title", { field: field.label }) : t("addchoice.titleBare")} id="addchoice" onclose={() => (ui.addChoiceFor = null)}>
   <form onsubmit={submit} novalidate>
-    <p class="muted">Everyone sees the new value after the operator publishes it. Values cannot be renamed or removed later.</p>
-    <label class="field">New value (one per line)
+    <p class="muted">{t("addchoice.intro")}</p>
+    <label class="field">{t("addchoice.newValue")}
       <textarea rows="3" bind:value={text}></textarea>
     </label>
     {#if problem}
-      <p class="status status-error" role="alert"><TriangleAlert size={16} aria-hidden="true" /> <span><strong>Error:</strong> {problem}</span></p>
+      <p class="status status-error" role="alert"><TriangleAlert size={16} aria-hidden="true" /> <span><strong>{t("status.error")}</strong> {problem}</span></p>
     {/if}
     <div class="sheet-actions">
-      <button type="button" onclick={() => (ui.addChoiceFor = null)}>Cancel</button>
-      <button type="submit" class="primary">Add choice</button>
+      <button type="button" onclick={() => (ui.addChoiceFor = null)}>{t("common.cancel")}</button>
+      <button type="submit" class="primary">{t("addchoice.titleBare")}</button>
     </div>
   </form>
 </Sheet>

@@ -4,11 +4,12 @@
   import CircleX from "@lucide/svelte/icons/circle-x";
   import Info from "@lucide/svelte/icons/info";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
+  import { statusText, t } from "../lib/i18n/index.svelte";
   import type { StatusMessage } from "../lib/types";
 
   let { status }: { status: StatusMessage | null } = $props();
 
-  const WORDS = { ok: "OK", info: "Info", warning: "Warning", error: "Error" } as const;
+  const WORDS = { ok: "status.ok", info: "status.info", warning: "status.warning", error: "status.error" } as const;
   const ICONS = { ok: CircleCheck, info: Info, warning: TriangleAlert, error: CircleX } as const;
   const Icon = $derived(status ? ICONS[status.kind] : null);
 </script>
@@ -18,6 +19,6 @@
     <span class="status-{status.kind}">
       <Icon size={16} aria-hidden="true" />
     </span>
-    <span><strong>{WORDS[status.kind]}:</strong> {status.text}</span>
+    <span><strong>{t(WORDS[status.kind])}</strong> {statusText(status)}</span>
   {/if}
 </p>

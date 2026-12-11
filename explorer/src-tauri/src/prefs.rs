@@ -20,7 +20,13 @@ pub struct Prefs {
     /// Interim: the organisation whose records the app shows. `None` = the most frequent
     /// `organisation_key` of the snapshot (the contract does not define it yet).
     pub organisation_key: Option<String>,
+    /// Interface language: `system` (default: the OS language when it is de/fr/es, else English),
+    /// `en`, `de`, `fr` or `es`. The UI resolves `system`; the native menu gets the result.
+    pub language: String,
 }
+
+/// The values `Prefs::language` may have.
+pub const LANGUAGE_CHOICES: [&str; 5] = ["system", "en", "de", "fr", "es"];
 
 impl Default for Prefs {
     fn default() -> Self {
@@ -28,6 +34,7 @@ impl Default for Prefs {
             csv_separator: ";".into(),
             csv_decimal: ",".into(),
             organisation_key: None,
+            language: "system".into(),
         }
     }
 }
@@ -72,6 +79,20 @@ mod tests {
         let options = Prefs::default().csv_options().unwrap();
         assert_eq!(options, CsvOptions::default());
         assert!(options.decimal_comma && options.separator == b';');
+    }
+
+    #[test]
+    fn language_defaults_to_system_and_old_files_keep_working() {
+        assert_eq!(Prefs::default().language, "system");
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(FILE_NAME), br#"{"csv_decimal": "."}"#).unwrap();
+        assert_eq!(Prefs::load(dir.path()).language, "system");
+        let de = Prefs {
+            language: "de".into(),
+            ..Prefs::default()
+        };
+        de.save(dir.path()).unwrap();
+        assert_eq!(Prefs::load(dir.path()).language, "de");
     }
 
     #[test]

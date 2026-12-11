@@ -7,17 +7,11 @@
   import { edits } from "../lib/edit.svelte";
   import { keyFromLabel, KEY_PATTERN } from "../lib/fieldkey";
   import type { Entity, FieldType } from "../lib/types";
+  import { msg, t } from "../lib/i18n/index.svelte";
   import { ui } from "../lib/ui.svelte";
   import Sheet from "./Sheet.svelte";
 
-  const TYPES: { value: FieldType; label: string; hint: string }[] = [
-    { value: "text", label: "Text", hint: "free text" },
-    { value: "number", label: "Number", hint: "amounts, counts" },
-    { value: "date", label: "Date", hint: "a calendar day" },
-    { value: "bool", label: "Yes / no", hint: "a checkbox" },
-    { value: "choice", label: "Choice", hint: "one value of a list; values can be added later, never removed" },
-    { value: "user", label: "Person", hint: "a name, suggested from earlier entries" },
-  ];
+  const TYPES: FieldType[] = ["text", "number", "date", "bool", "choice", "user"];
 
   let label = $state("");
   let key = $state("");
@@ -40,7 +34,7 @@
     }
   });
 
-  const keyProblem = $derived(key && !KEY_PATTERN.test(key) ? "Start with a letter; then only a-z, 0-9 and _ (64 characters at most)." : null);
+  const keyProblem = $derived(key && !KEY_PATTERN.test(key) ? t("addfield.keyInvalid") : null);
 
   function toggle(e: Entity) {
     entities = entities.includes(e) ? entities.filter((x) => x !== e) : [...entities, e];
@@ -49,16 +43,16 @@
   async function submit(ev: SubmitEvent) {
     ev.preventDefault();
     problem = null;
-    if (!label.trim()) return (problem = "Give the field a name.");
-    if (!KEY_PATTERN.test(key)) return (problem = keyProblem ?? "Give the field a key.");
-    if (!entities.length) return (problem = "Choose proposals, projects or both.");
+    if (!label.trim()) return (problem = t("addfield.needName"));
+    if (!KEY_PATTERN.test(key)) return (problem = keyProblem ?? t("addfield.needKey"));
+    if (!entities.length) return (problem = t("addfield.needEntity"));
     const list = choices.split("\n").map((c) => c.trim()).filter(Boolean);
-    if (type === "choice" && !list.length) return (problem = "A choice field needs at least one value, one per line.");
+    if (type === "choice" && !list.length) return (problem = t("addfield.needValues"));
     busy = true;
     try {
       await api.defineField(entities, key, label.trim(), type, type === "choice" ? list : null);
       ui.addFieldOpen = false;
-      edits.notice = { kind: "info", text: `Field “${label.trim()}” is queued. Send changes to share it; it becomes available to everyone after the operator publishes it.` };
+      edits.notice = msg("info", "addfield.queued", { label: label.trim() });
       await edits.afterChange();
     } catch (e) {
       problem = errorText(e);
@@ -68,13 +62,10 @@
   }
 </script>
 
-<Sheet open={ui.addFieldOpen} title="Add field" id="addfield" onclose={() => (ui.addFieldOpen = false)}>
+<Sheet open={ui.addFieldOpen} title={t("addfield.title")} id="addfield" onclose={() => (ui.addFieldOpen = false)}>
   <form onsubmit={submit} novalidate>
-    <p class="muted">
-      Everyone can add fields. A new field is shared when you send it and active for all after the operator publishes it.
-      Fields cannot be deleted here; ask the operator to archive one.
-    </p>
-    <label class="field">Name
+    <p class="muted">{t("addfield.intro")}</p>
+    <label class="field">{t("addfield.name")}
       <input
         type="text"
         bind:value={label}
@@ -82,7 +73,7 @@
         oninput={() => { if (!keyTouched) key = keyFromLabel(label); }}
       />
     </label>
-    <label class="field">Key
+    <label class="field">{t("addfield.key")}
       <input
         type="text"
         bind:value={key}
@@ -93,28 +84,28 @@
         oninput={() => (keyTouched = true)}
       />
     </label>
-    <p id="addfield-key-hint" class="small muted">{keyProblem ?? "Made from the name. It is the field's technical name in exports and cannot change later."}</p>
-    <label class="field">Type
+    <p id="addfield-key-hint" class="small muted">{keyProblem ?? t("addfield.keyHint")}</p>
+    <label class="field">{t("addfield.type")}
       <select bind:value={type}>
-        {#each TYPES as t (t.value)}<option value={t.value}>{t.label} - {t.hint}</option>{/each}
+        {#each TYPES as ft (ft)}<option value={ft}>{t("addfield.typeOption", { label: t(`addfield.type.${ft}`), hint: t(`addfield.type.${ft}.hint`) })}</option>{/each}
       </select>
     </label>
     {#if type === "choice"}
-      <label class="field">Values, one per line
+      <label class="field">{t("addfield.values")}
         <textarea rows="4" bind:value={choices}></textarea>
       </label>
     {/if}
     <fieldset>
-      <legend>For</legend>
-      <label class="check"><input type="checkbox" checked={entities.includes("proposals")} onchange={() => toggle("proposals")} /> Proposals</label>
-      <label class="check"><input type="checkbox" checked={entities.includes("projects")} onchange={() => toggle("projects")} /> Projects</label>
+      <legend>{t("addfield.for")}</legend>
+      <label class="check"><input type="checkbox" checked={entities.includes("proposals")} onchange={() => toggle("proposals")} /> {t("nav.proposals")}</label>
+      <label class="check"><input type="checkbox" checked={entities.includes("projects")} onchange={() => toggle("projects")} /> {t("nav.projects")}</label>
     </fieldset>
     {#if problem}
-      <p class="status status-error" role="alert"><TriangleAlert size={16} aria-hidden="true" /> <span><strong>Error:</strong> {problem}</span></p>
+      <p class="status status-error" role="alert"><TriangleAlert size={16} aria-hidden="true" /> <span><strong>{t("status.error")}</strong> {problem}</span></p>
     {/if}
     <div class="sheet-actions">
-      <button type="button" onclick={() => (ui.addFieldOpen = false)}>Cancel</button>
-      <button type="submit" class="primary" disabled={busy}>Add field</button>
+      <button type="button" onclick={() => (ui.addFieldOpen = false)}>{t("common.cancel")}</button>
+      <button type="submit" class="primary" disabled={busy}>{t("addfield.title")}</button>
     </div>
   </form>
 </Sheet>

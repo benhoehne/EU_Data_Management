@@ -13,6 +13,8 @@
 //       German "1.234" is 1234 and English "1.234" is 1.234. The message says how to write it.
 //   - sign, optional exponent are NOT accepted (the field is for amounts, not for science)
 
+import { intlTag, t } from "./i18n/index.svelte";
+
 export type NumberParse = { ok: true; text: string } | { ok: false; reason: string };
 
 const GROUPS = /[\s  '’]/g;
@@ -21,12 +23,12 @@ export function parseNumberInput(raw: string): NumberParse {
   const input = raw.replace(GROUPS, "");
   if (input === "") return { ok: true, text: "" };
   const m = /^([+-]?)([0-9.,]+)$/.exec(input);
-  if (!m) return { ok: false, reason: "Not a number. Use digits, for example 1234,56 or 1.234,56." };
+  if (!m) return { ok: false, reason: t("number.invalid") };
   const sign = m[1] === "-" ? "-" : "";
   const body = m[2];
   const commas = (body.match(/,/g) ?? []).length;
   const dots = (body.match(/\./g) ?? []).length;
-  const bad = { ok: false as const, reason: "Not a number. Use digits, for example 1234,56 or 1.234,56." };
+  const bad = { ok: false as const, reason: t("number.invalid") };
   let integer: string;
   let fraction = "";
 
@@ -56,7 +58,7 @@ export function parseNumberInput(raw: string): NumberParse {
       if (/^[0-9]{1,3}$/.test(head) && /^[0-9]{3}$/.test(tail)) {
         return {
           ok: false,
-          reason: `"${raw.trim()}" could mean ${head}${tail} or ${head}.${tail}. Write ${head}${tail} for the first, ${head},${tail} for the second.`,
+          reason: t("number.ambiguous", { raw: raw.trim(), a: `${head}${tail}`, b: `${head}.${tail}`, c: `${head},${tail}` }),
         };
       }
       integer = head || "0";
@@ -75,5 +77,5 @@ export function showNumber(text: string | null, locale?: string): string {
   if (text === null || text === "") return "";
   const n = Number(text);
   if (!Number.isFinite(n)) return text;
-  return n.toLocaleString(locale, { maximumFractionDigits: 10 });
+  return n.toLocaleString(locale ?? intlTag(), { maximumFractionDigits: 10 });
 }

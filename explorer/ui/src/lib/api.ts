@@ -44,6 +44,8 @@ export const api = {
     invoke<SettingsView>("save_settings", { sharedRoot, userName }),
   saveCsvOptions: (separator: string, decimal: string) =>
     invoke<SettingsView>("save_csv_options", { separator, decimal }),
+  saveLanguage: (language: string) => invoke<SettingsView>("save_language", { language }),
+  setUiLanguage: (language: string) => invoke<void>("set_ui_language", { language }),
   loadSnapshot: () => invoke<LoadedSnapshot>("load_snapshot"),
   snapshotInfo: () => invoke<SnapshotInfo | null>("snapshot_info"),
   peekSnapshot: () => invoke<ManifestPeek>("peek_snapshot"),
@@ -52,8 +54,8 @@ export const api = {
   runQuery: (request: QueryRequest, withFacets: boolean, piMissing = false) =>
     invoke<QueryAnswer>("run_query", { request, withFacets, piMissing }),
   getRecord: (entity: Entity, id: string) => invoke<RecordDetail>("get_record", { entity, id }),
-  exportRows: (request: QueryRequest, format: "xlsx" | "csv") =>
-    invoke<ExportOutcome>("export_rows", { request, format }),
+  exportRows: (request: QueryRequest, format: "xlsx" | "csv", headers?: Record<string, string>) =>
+    invoke<ExportOutcome>("export_rows", { request, format, headers }),
   // ---- B6 / B6a ----
   pendingSummary: () => invoke<PendingSummary>("pending_summary"),
   discardPending: (ids: string[]) => invoke<number>("discard_pending", { ids }),

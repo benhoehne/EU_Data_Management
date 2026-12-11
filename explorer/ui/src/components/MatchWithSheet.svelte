@@ -4,8 +4,9 @@
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { api, errorText } from "../lib/api";
   import { browse } from "../lib/browse.svelte";
-  import { briefName, KIND_EFFECT, KIND_LABEL, MERGING } from "../lib/briefs";
+  import { briefName, kindEffect, kindLabel, MERGING } from "../lib/briefs";
   import { edits } from "../lib/edit.svelte";
+  import { msg, t } from "../lib/i18n/index.svelte";
   import type { Entity, MatchKind, Overlap, QueryRequest, Row } from "../lib/types";
   import { ui } from "../lib/ui.svelte";
   import OverlapList from "./OverlapList.svelte";
@@ -94,12 +95,12 @@
 
   async function submit(ev: SubmitEvent) {
     ev.preventDefault();
-    if (!pair) return (problem = "Choose the other record first.");
+    if (!pair) return (problem = t("matchwith.chooseOther"));
     problem = null;
     try {
       await api.createManualMatch(kind, pair.left, pair.right, note.trim() || null);
       ui.matchWithOpen = false;
-      edits.notice = { kind: "info", text: `${KIND_EFFECT[kind]} queued. Send changes to share it; it takes effect with the next snapshot.` };
+      edits.notice = msg("info", "matchwith.queued", { effect: kindEffect(kind) });
       await edits.afterChange();
     } catch (e) {
       problem = errorText(e);
@@ -107,25 +108,25 @@
   }
 </script>
 
-<Sheet open={ui.matchWithOpen} title="Match {baseName} with…" id="matchwith" onclose={() => (ui.matchWithOpen = false)} wide>
+<Sheet open={ui.matchWithOpen} title={t("matchwith.title", { name: baseName })} id="matchwith" onclose={() => (ui.matchWithOpen = false)} wide>
   <form onsubmit={submit} novalidate>
     <fieldset>
-      <legend>What do the two records have to do with each other?</legend>
+      <legend>{t("matchwith.legend")}</legend>
       {#each kinds as k (k)}
         <label class="check">
           <input type="radio" name="kind" value={k} bind:group={kind} />
-          {KIND_LABEL[k]} <span class="muted small">{KIND_EFFECT[k]}</span>
+          {kindLabel(k)} <span class="muted small">{kindEffect(k)}</span>
         </label>
       {/each}
     </fieldset>
 
-    <label class="field">Search the other {otherEntity === "projects" ? "project" : "proposal"} (acronym, title, number)
+    <label class="field">{t(otherEntity === "projects" ? "matchwith.searchProject" : "matchwith.searchProposal")}
       <input type="search" bind:value={search} autocomplete="off" oninput={() => { clearTimeout(timer); timer = setTimeout(() => find(search), 150); }} />
     </label>
-    <div role="status" class="small muted">{search.trim() ? `${results.length} found` : ""}</div>
+    <div role="status" class="small muted">{search.trim() ? t("matchwith.found", { n: results.length }) : ""}</div>
     {#if results.length}
       <fieldset>
-        <legend>Other record</legend>
+        <legend>{t("matchwith.other")}</legend>
         {#each results as r (r.id)}
           <label class="check">
             <input type="radio" name="other" value={r.id} bind:group={other} />
@@ -137,15 +138,15 @@
 
     <OverlapList {overlaps} />
 
-    <label class="field">Note (optional)
+    <label class="field">{t("matchwith.note")}
       <input type="text" bind:value={note} autocomplete="off" />
     </label>
     {#if problem}
-      <p class="status status-error" role="alert"><TriangleAlert size={16} aria-hidden="true" /> <span><strong>Error:</strong> {problem}</span></p>
+      <p class="status status-error" role="alert"><TriangleAlert size={16} aria-hidden="true" /> <span><strong>{t("status.error")}</strong> {problem}</span></p>
     {/if}
     <div class="sheet-actions">
-      <button type="button" onclick={() => (ui.matchWithOpen = false)}>Cancel</button>
-      <button type="submit" class="primary" disabled={!pair}>Queue: {KIND_EFFECT[kind]}</button>
+      <button type="button" onclick={() => (ui.matchWithOpen = false)}>{t("common.cancel")}</button>
+      <button type="submit" class="primary" disabled={!pair}>{t("matchwith.queue", { effect: kindEffect(kind) })}</button>
     </div>
   </form>
 </Sheet>
