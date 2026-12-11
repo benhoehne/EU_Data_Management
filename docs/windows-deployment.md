@@ -89,21 +89,21 @@ to it; Win 11 always has WebView2, so that setting is insurance that cannot be e
 
 | Check | Win 11 | Win 10 | macOS |
 |---|---|---|---|
-| Install without admin prompt | ☐ | ☐ | ☐ (drag to `~/Applications`) |
+| Install without admin prompt | ☐ | ☐ | ◐ 2026-12-11: v0.0.2 `.dmg` installed by drag; done on the owner's **admin** account, standard-user run still open |
 | SmartScreen when the setup is started **from the OneDrive folder** | ☐ | ☐ | – |
 | SmartScreen when the setup is **downloaded via browser** | **Done 2026-12-10 (dev machine, Win 11 24H2): blue SmartScreen warning, can be bypassed, install runs through without issue** (setup taken from the GitHub Actions artifact). Still to note: exact button wording / OS language, whether *More info* had to be clicked first, screenshot | – | – |
 | Smart App Control (may block unsigned apps entirely). Record the state first: `(Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy').VerifiedAndReputablePolicyState` (0 off, 1 on, 2 evaluation) | **Off (0)** on the dev machine (Win 11 24H2, build 26100); owner states all devices here are the same (fleet default). Cannot block on our fleet → **not applicable, not a "pass"**; residual risk: private / freshly reset Windows 11 devices (see G-P0 note) | – | – |
 | AppLocker/WDAC: app starts from `%LOCALAPPDATA%` | ☐ | ☐ | – |
 | Defender: no detection of setup or app | ☐ | ☐ | – |
 | WebView2 installed per user if missing | – | ☐ | – |
-| Gatekeeper: "Open Anyway" path | – | – | ☐ |
-| Shared folder path configurable, manifest + snapshot read | ☐ | ☐ | ☐ |
+| Gatekeeper: "Open Anyway" path | – | – | ✅ 2026-12-11 (v0.0.2, macOS 26): blocked on first start, opened via System Settings › Privacy & Security › *Open Anyway*, then starts normally |
+| Shared folder path configurable, manifest + snapshot read | ☐ | ☐ | ✅ 2026-12-11 (local build with the dialog fix): folder chosen, signature + checksum verified, seq 2 (2040 proposals, 446 projects) opened read-only from the local cache. **v0.0.2 freezes in the folder dialog** (fixed in `bff4526`, ships in 0.0.3) |
 | Real operator-shaped path (umlaut, spaces, > 260 characters) works | ☐ | ☐ | ☐ |
-| Changeset arrives on the operator laptop via OneDrive | ☐ | ☐ | ☐ |
-| Update 0.0.1 → 0.0.2 from **GitHub Releases** without admin (and fallback to `releases/` when GitHub is unreachable) | ☐ | ☐ | ☐ |
+| Changeset arrives on the operator laptop via OneDrive | ☐ | ☐ | ◐ 2026-12-11: test changeset written to `inbox/<user>/` on the Mac; the Mac is also the operator, so the OneDrive round trip to another machine is still open |
+| Update 0.0.1 → 0.0.2 from **GitHub Releases** without admin (and fallback to `releases/` when GitHub is unreachable) | ☐ | ☐ | ◐ 2026-12-11: update check found 0.0.2 on GitHub Releases with verified signature; install step and fallback still open (test 0.0.2 → 0.0.3) |
 | Update while the OneDrive file is "online-only" (Files On-Demand) | ☐ | ☐ | ☐ |
 | Path length: open exported/staged files and the `inbox/` file from the **real** root (Explorer, Excel, OneDrive client, no errors). If this fails → use the short-root fallback (§6) | ☐ | – | ☐ |
-| macOS: record the actual library path pattern (`~/Library/CloudStorage/OneDrive-…`) | – | – | ☐ |
+| macOS: record the actual library path pattern (`~/Library/CloudStorage/OneDrive-…`) | – | – | ✅ `~/Library/CloudStorage/OneDrive-<TenantName>/<folder>` – the tenant name contains an umlaut and no spaces/hyphen between words; worked as shared root |
 
 ### G-P0 decision
 
