@@ -11,7 +11,7 @@
   import { app } from "../lib/app-state.svelte";
   import { browse } from "../lib/browse.svelte";
   import { edits } from "../lib/edit.svelte";
-  import { parseNumberInput, showNumber } from "../lib/number";
+  import { editableNumber, parseNumberInput } from "../lib/number";
   import type { EditField } from "../lib/types";
   import { brussels } from "../lib/format";
   import { t } from "../lib/i18n/index.svelte";
@@ -26,7 +26,7 @@
   const inherited = $derived(own === null && !field.pending && field.inherited_value !== null);
   /** What the field shows when nothing is being typed. */
   const source = $derived<string | null>(inherited ? field.inherited_value : own);
-  const shownText = $derived(type === "number" ? showNumber(source) : (source ?? ""));
+  const shownText = $derived(type === "number" ? editableNumber(source) : (source ?? ""));
 
   let draft = $state<string | null>(null);
   let problem = $state<string | null>(null);
@@ -56,6 +56,7 @@
   }
 
   async function commit(raw: string) {
+    if (draft === null && raw === shownText) return; // untouched: nothing to parse or queue
     let canonical = raw.trim();
     if (type === "number") {
       const parsed = parseNumberInput(raw);

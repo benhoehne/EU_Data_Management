@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import App from "./App.svelte";
 import { brussels, cellText, count } from "./lib/format";
 import { applyLanguagePref } from "./lib/i18n/index.svelte";
-import { parseNumberInput } from "./lib/number";
+import { editableNumber, parseNumberInput } from "./lib/number";
 import { resetState, useMock } from "./test/util";
 
 beforeEach(() => {
@@ -116,5 +116,20 @@ describe("locale formatting", () => {
     applyLanguagePref("de");
     const reason = (parseNumberInput("1.234") as { reason: string }).reason;
     expect(reason).toContain("kann 1234 oder 1.234 bedeuten");
+  });
+
+  it("what a number field shows parses back to the same number in every language (never to another one)", () => {
+    for (const language of ["en", "de", "fr", "es"] as const) {
+      applyLanguagePref(language);
+      for (const stored of ["1234", "12345", "1234.5", "1234567.25", "0.5", "999", "0.123", "100000", "-7.5"]) {
+        const shown = editableNumber(stored);
+        const parsed = parseNumberInput(shown);
+        // the shown text is either read as the same number or refused; "0.123" is refused by the B6 rule
+        if (parsed.ok) expect(Number(parsed.text), `${language}: ${stored} shown as ${shown}`).toBe(Number(stored));
+        else expect(shown, `${language}: ${stored}`).toMatch(/^0[.]123$/);
+      }
+      // the decimal mark is the language's own, and there is no grouping to be mistaken for a decimal comma
+      expect(editableNumber("1234.5")).toBe(language === "en" ? "1234.5" : "1234,5");
+    }
   });
 });

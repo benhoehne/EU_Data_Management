@@ -7,7 +7,7 @@
   import { app } from "../lib/app-state.svelte";
   import { browse } from "../lib/browse.svelte";
   import { brussels, count } from "../lib/format";
-  import { columnLabel, t } from "../lib/i18n/index.svelte";
+  import { columnLabel, i18n, t } from "../lib/i18n/index.svelte";
   import type { FilterChip } from "../lib/types";
   import { ui } from "../lib/ui.svelte";
 
@@ -18,6 +18,7 @@
     return columnLabel(chip.key, chip.label);
   }
   function text(chip: FilterChip): string {
+    if (i18n.locale === "en") return chip.text; // the core's text, identical to the export's filter line (brief section 5)
     if (chip.key in browse.contains) return t("chip.contains", { value: browse.contains[chip.key] });
     const range = browse.ranges[chip.key];
     if (range && (range.min || range.max)) return t("chip.range", { from: range.min || "…", to: range.max || "…" });

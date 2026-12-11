@@ -72,6 +72,18 @@ export function parseNumberInput(raw: string): NumberParse {
   return { ok: true, text: text === "-0" ? "0" : text };
 }
 
+/**
+ * The same number for the **input field**: the app language's decimal mark, no grouping, so that what the
+ * field shows parses back to the same number ("1234.5" -> "1234,5" in de, "1234.5" in en). Grouped text such as
+ * "1,234" would be read as a decimal comma by `parseNumberInput`.
+ */
+export function editableNumber(text: string | null, locale?: string): string {
+  if (text === null || text === "") return "";
+  const n = Number(text);
+  if (!Number.isFinite(n)) return text;
+  return n.toLocaleString(locale ?? intlTag(), { maximumFractionDigits: 10, useGrouping: false });
+}
+
 /** Plain decimal text from the backend for display in the user's locale ("1234.5" -> "1.234,5"). */
 export function showNumber(text: string | null, locale?: string): string {
   if (text === null || text === "") return "";

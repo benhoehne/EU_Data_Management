@@ -45,10 +45,7 @@ fn language(app: &AppHandle) -> String {
 /// Window titles, in the interface language.
 fn title(lang: &str, label: &str) -> String {
     match label {
-        "settings" => format!(
-            "{} - EU Data Explorer",
-            crate::menu::text(lang, "settings_title")
-        ),
+        "settings" => crate::menu::text(lang, "settings_title").to_string(),
         _ => crate::menu::text(lang, "about").to_string(),
     }
 }
