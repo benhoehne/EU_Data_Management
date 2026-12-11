@@ -25,6 +25,11 @@ Done on 2026-12-11 (Mac session; reports in `docs/status/`):
 | Identity backlog | deterministic survivor, PI dedupe on merge (undo-safe), absorbed records keep their own portal updates (owner decision) |
 | Query backlog | umlaut search, acronym history, typed number/date user fields, CSV decimal `,` default, merged records hidden in web UI (Python + Rust, 132 parity cases) |
 
+Later still: **ops backlog** (`portal-sync release mirror`, status shows hand-over state, readable run
+report), **B6-core** merged (`docs/status/B6-core.md`; open points 1–8 there are inputs for the B6 UI),
+**v0.0.3 tagged** (folder-dialog fix; waits for owner approval), owner's existing EU list analysed
+(decisions pending in git-ignored `tmp/field-decisions.md`; real CSV in `tmp/`, never commit).
+
 Later the same day: operator handover (`0008`, movable single writer, owner decision D9), brand
 follow-up (squircle icon, negative logo), flaky Windows ingest test fixed (negative file age).
 
@@ -50,7 +55,12 @@ empty in the app).
    srcset, **negative logo in dark mode**, no plate); move "Setup" into a settings window (⌘,); range filter inputs for
    `number`/`date` user fields (`Kind` gained `number`, `day`); CSV decimal separator setting passed
    to `CsvOptions`; Playwright + axe + screenshots; generated TS types instead of hand-copied.
-3. **B6 / B6a** after B5 (editing, PI entry, match review).
+3. **B6 / B6a UI** after B5: core is merged; build the screens on its API. Warn about overlapping
+   candidates before a merge decision (B6-core open point 1).
+4. **Fields from the owner's list**: once `tmp/field-decisions.md` is filled in, build an operator
+   command that defines fields from a local file (no names in the repo) and, if approved, an additive
+   `add_choices` operation (contract v1.2). Later: import of the 554 list rows with a review list
+   (counts: 343 unique acronym match, 77 ambiguous, 134 none).
 
 ## 3. Open owner decisions / questions
 
@@ -67,7 +77,6 @@ empty in the app).
 
 ## 4. Technical backlog (no owner needed)
 
-- `portal-sync release`: mirror a GitHub release into the shared `releases/` (D7 fallback channel).
 - Merges recorded before 2026-12-11 moved aliases to the survivor; alias-only portal matches for
   those absorbed records still go to the survivor. Only relevant if real merges exist (data
   migration `0008` would fix it).
@@ -88,7 +97,7 @@ empty in the app).
 - **Agent worktree traps** (put into every brief): the root `.venv` editable install points at the
   main checkout → run Python with `PYTHONPATH=<worktree>/sync/src` and check `portal_sync.__file__`;
   run `git submodule update --init` in each worktree; only one agent may add an Alembic revision
-  (next: `0008`); after merging, check `git status --ignored` in the worktree for files `.gitignore`
+  (next: `0009`); after merging, check `git status --ignored` in the worktree for files `.gitignore`
   swallowed.
 - `pytest -q` sometimes prints no summary line; judge by exit code and `-rfE`.
 - The master database has exactly one writer (Windows operator machine).

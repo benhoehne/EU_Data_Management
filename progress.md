@@ -460,7 +460,11 @@ Handover / next session: `docs/handover.md`.
 | Operator handover (`0008`) | ✅ 2026-12-11 (`docs/status/operator-handover.md`) | **owner decision: operator role on Mac or Windows, never in parallel** (D9); `portal-sync handover export/import`, stale-master guard (exit 35), handed-over machine refuses writes (36) |
 | Operator on the Mac | ⏳ 2026-12-11 | fresh master on the Mac: first live `fetch --auto` worked (2040 proposals, 446 projects), `retain_raw_exports = true`; `cycle` published seq 1; candidate generation fixed from ~5 min to 1.8 s (blocking by call). Plan: test the Explorer, later move to Windows via `handover` |
 | Brand follow-up | ✅ 2026-12-11 (`docs/status/brand-followup.md`) | app icon = seal on sand squircle; negative logo derived per CD manual p. 6 |
-| B5–B8 (UI, packaging) | ⬜ | Mac |
+| Ops backlog | ✅ 2026-12-11 (`docs/status/ops-backlog.md`) | `portal-sync release mirror <version>` (D7 fallback; verifies signature, sha256, size before copying to `releases/`; exit 38); `status` shows the hand-over state; run report details under their phase |
+| B6 / B6a core | ✅ 2026-12-11 (`docs/status/B6-core.md`) | `explorer-core`: pending queue (offline, retry with same changeset id), typed edits, define/archive field, bulk PI, overlay, reconcile + conflict views, match review (decide/create/undo), PI autocomplete; changesets validated against the JSON schema; parity with the Python ingest. UI part comes with B5/B6 screens |
+| v0.0.3 | ⏳ 2026-12-11 | tag `v0.0.3` on `6a19b24` (owner approved the release); fixes the macOS folder-dialog freeze (async Tauri commands + CI guard); waits for owner approval in Actions |
+| Lists fields (owner's existing EU list) | ⏳ 2026-12-11 | field mapping drafted; owner decides in the git-ignored `tmp/field-decisions.md` (keep/drop, dropdown values, 6 decisions incl. "add values" op = contract v1.2, D13) |
+| B5–B8 (UI, packaging) | ⏳ B5 running (agent) | Mac |
 | Phase C (Microsoft Lists) | ⏸ deferred | decided last (C0), may be dropped |
 
 ### Step 0.1 result (2026-12-10, Windows, Python 3.11 `.venv`)
