@@ -182,6 +182,38 @@ def test_no_pi_only_low_score_missing_pi_suggestion(session):
     assert 0 < cand.score <= 0.3 and cand.status == "open"
 
 
+def test_missing_pi_pairs_only_compared_within_a_call_same_result_as_all_pairs(session):
+    """Blocking by call (performance) yields exactly the candidates of the all-pairs scan."""
+    from itertools import combinations
+
+    from portal_sync.config import MatchingConfig
+    from portal_sync.services import matching as m
+
+    acronyms = ["ALPHA", "BETA", "GAMMA"]
+    n = 0
+    for call in ("CALL-A", "CALL-B", None, ""):
+        for i in range(12):
+            n += 1
+            add_proposal(session, f"p{n:03d}", acronym=acronyms[i % 3],
+                         title=f"Title {i % 4} about soil", number=str(n), call=call)
+    set_value(session, "proposal", "p001", "Anna Muster")  # one side with PI, one without
+    generate_candidates(session)
+    got = {(c.left_id, c.right_id) for c in cands(session)}
+
+    cfg = MatchingConfig()
+    recs = m._load(session, "proposal", "proposals",
+                   {"proposal": field_id(session, "proposal")},
+                   {field_id(session, "proposal"): "pi"})
+    expected = set()
+    for a, b in combinations(recs, 2):
+        left, right = sorted((a, b), key=lambda r: r.id)
+        res = m._proposal_pair(left, right, set(), set(), cfg)
+        floor = cfg.missing_pi_min_score if res and res[2].get("pi_missing") else 0.5
+        if res and res[1] >= floor:
+            expected.add((left.id, right.id))
+    assert got == expected and got  # same set, and the case produces candidates at all
+
+
 def test_two_drafts_same_pi_and_call_suggested_not_applied(session):
     add_proposal(session, "d1", acronym="ALPHA", title="Quantum sensing")
     add_proposal(session, "d2", acronym="ALPHA 2", title="Quantum sensing")

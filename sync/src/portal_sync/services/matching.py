@@ -220,7 +220,16 @@ def generate_candidates(
         (by_pi[rec.pi] if rec.pi else no_pi).append(rec)
     pairs = [c for group in by_pi.values() for c in combinations(group, 2)]
     no_pi_ids = {r.id for r in no_pi}
-    pairs += [(a, b) for a in no_pi for b in proposals
+    # A pair with a missing PI can only become a candidate within the same call (see
+    # ``_proposal_pair``), so compare only inside the same ``call_identifier``. Comparing every
+    # record with every other one was quadratic: ~2 million fuzzy comparisons for 2,000
+    # proposals before anyone had entered a PI.
+    by_call: dict[Any, list[_Rec]] = defaultdict(list)
+    for rec in proposals:
+        call = rec.row.get("call_identifier")
+        if call not in (None, ""):
+            by_call[call].append(rec)
+    pairs += [(a, b) for a in no_pi for b in by_call.get(a.row.get("call_identifier"), [])
               if a.id != b.id and not (b.id in no_pi_ids and b.id < a.id)]
     for a, b in pairs:
         left, right = sorted((a, b), key=lambda r: r.id)
