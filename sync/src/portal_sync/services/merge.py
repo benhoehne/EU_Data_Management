@@ -52,12 +52,23 @@ def resolve(session: Session, entity_type: str, entity_id: str) -> str | None:
 
 
 def choose_survivor(session: Session, entity_type: str, a: str, b: str) -> tuple[str, str]:
-    """(survivor, absorbed): the record with a portal number, else the most recently seen."""
+    """(survivor, absorbed), deterministic and independent of argument order.
+
+    Precedence (first difference decides):
+    1. the record with a portal number;
+    2. the record seen most recently in an import (latest ``record_presence`` with seen=1);
+    3. the older record (earlier ``first_imported_at``);
+    4. the lower ``source_key`` (stable portal key, never the random local id);
+    5. the lower ``id`` (only if everything else is equal, e.g. across organisations).
+    """
     table = _table(entity_type)
 
-    def rank(entity_id: str) -> tuple:
+    def facts(entity_id: str) -> dict[str, Any]:
         row = session.execute(
-            text(f"SELECT source_number, first_imported_at FROM {table} WHERE id = :i"),
+            text(
+                f"SELECT source_number, first_imported_at, source_key FROM {table} "
+                "WHERE id = :i"
+            ),
             {"i": entity_id},
         ).one()
         seen = session.execute(
@@ -67,12 +78,21 @@ def choose_survivor(session: Session, entity_type: str, a: str, b: str) -> tuple
             ),
             {"i": entity_id, "t": table},
         ).scalar()
-        has_number = 1 if (row[0] or "").strip() else 0
-        return (has_number, seen or row[1] or "", entity_id)
+        return {
+            "id": entity_id,
+            "number": 1 if (row[0] or "").strip() else 0,
+            "seen": seen or row[1] or "",
+            "first": row[1] or "",
+            "key": row[2] or "",
+        }
 
-    ranked = sorted([a, b], key=rank, reverse=True)
-    # ties on id are impossible (distinct ids); reverse order keeps the larger rank first
-    return ranked[0], ranked[1]
+    fa, fb = facts(a), facts(b)
+    for name, higher_wins in (("number", True), ("seen", True), ("first", False),
+                              ("key", False), ("id", False)):
+        if fa[name] != fb[name]:
+            a_wins = (fa[name] > fb[name]) == higher_wins
+            return (a, b) if a_wins else (b, a)
+    return (a, b)  # identical ids cannot happen (checked by the caller)
 
 
 def _has_table(session: Session, name: str) -> bool:
@@ -82,7 +102,7 @@ def _has_table(session: Session, name: str) -> bool:
 
 
 def _move_values(session: Session, etype: str, survivor: str, merged: str, detail: dict) -> None:
-    detail.update(moved_values=[], filled_values=[], conflicts=[])
+    detail.update(moved_values=[], filled_values=[], conflicts=[], deduped_values=[])
     for row in _rows(
         session,
         f"SELECT field_id, {_VALUE_COLS} FROM entity_field_values "
@@ -104,6 +124,15 @@ def _move_values(session: Session, etype: str, survivor: str, merged: str, detai
                 {"s": survivor, "t": etype, "m": merged, "f": row["field_id"]},
             )
             detail["moved_values"].append(row)
+        elif existing[0]["value"] == row["value"]:
+            # identical value on both records: the survivor holds it, the absorbed duplicate row
+            # is removed; the complete row is kept in the merge log so undo restores it exactly
+            session.execute(
+                text("DELETE FROM entity_field_values "
+                     "WHERE entity_type = :t AND entity_id = :m AND field_id = :f"),
+                {"t": etype, "m": merged, "f": row["field_id"]},
+            )
+            detail["deduped_values"].append(row)
         elif existing[0]["value"] is None and row["value"] is not None:
             new_version = existing[0]["value_version"] + 1
             session.execute(
@@ -205,23 +234,13 @@ def _move_sync_links(session: Session, etype: str, survivor: str, merged: str, d
 
 
 def _move_aliases(session: Session, etype: str, survivor: str, merged: str, detail: dict) -> None:
-    """Aliases (table from step A2) follow the survivor, so re-imports resolve to it."""
-    if not _has_table(session, "entity_aliases"):
-        detail["aliases"] = None
-        return
-    # the importer's alias table uses the plural entity type ("proposals"), see A2
-    plural = etype if etype.endswith("s") else etype + "s"
-    ids = [
-        r[0]
-        for r in session.execute(
-            text("SELECT rowid FROM entity_aliases WHERE entity_type = :t AND entity_id = :m"),
-            {"t": plural, "m": merged},
-        )
-    ]
-    for rowid in ids:
-        session.execute(text("UPDATE entity_aliases SET entity_id = :s WHERE rowid = :r"),
-                        {"s": survivor, "r": rowid})
-    detail["aliases"] = ids
+    """Aliases stay with the absorbed record (owner decision 2026-12-11).
+
+    The absorbed record keeps receiving its own portal updates, so re-imports must still resolve
+    its portal identifiers to *it*, not to the survivor.  ``detail["aliases"]`` stays empty for
+    new merges; merge logs written earlier (A3) list moved alias rows and are still undone.
+    """
+    detail["aliases"] = []
 
 
 def apply_merge(
@@ -353,6 +372,14 @@ def undo_merge(
                 {"t": etype, "m": merged, "f": row["field_id"], "v": row["value"],
                  "n": row["value_version"], "b": row["updated_by"], "a": row["updated_at"]},
             )
+    for row in detail.get("deduped_values", []):
+        session.execute(
+            text("INSERT OR IGNORE INTO entity_field_values (entity_type, entity_id, "
+                 "field_id, value, value_version, updated_by, updated_at) "
+                 "VALUES (:t, :m, :f, :v, :n, :b, :a)"),
+            {"t": etype, "m": merged, "f": row["field_id"], "v": row["value"],
+             "n": row["value_version"], "b": row["updated_by"], "a": row["updated_at"]},
+        )
     for fill in detail.get("filled_values", []):
         prev = fill["prev"]
         session.execute(

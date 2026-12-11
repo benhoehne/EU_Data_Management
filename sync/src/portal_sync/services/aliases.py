@@ -57,7 +57,7 @@ def resolve_records(
     entities_by_source_key = {e.source_key: e for e in entities_by_id.values()}
 
     def visible(entity_id: str) -> str:
-        """Follow ``merged_into`` (step A3): aliases of an absorbed record point at the survivor."""
+        """Follow ``merged_into`` (step A3): group records of one merge so they do not conflict."""
         seen: set[str] = set()
         while entity_id not in seen:
             seen.add(entity_id)
@@ -70,21 +70,31 @@ def resolve_records(
     resolutions: list[Resolution] = []
     blocked: list[tuple[dict, str]] = []
     for identity, record in records:
-        hits: dict[str, list[str]] = defaultdict(list)
+        hits: dict[str, list[str]] = defaultdict(list)  # visible record -> alias kinds
+        direct: dict[str, set[str]] = defaultdict(set)  # visible record -> records hit itself
         for kind, value in lookup_aliases(identity, link_by_draft_id=link_by_draft_id):
             row = alias_rows.get((kind, value))
             if row is not None:
                 hits[visible(row.entity_id)].append(kind)
+                direct[visible(row.entity_id)].add(row.entity_id)
         by_source = entities_by_source_key.get(identity.source_key)
         if by_source is not None:
             hits[visible(by_source.id)].append("source_key")
+            direct[visible(by_source.id)].add(by_source.id)
         if len(hits) > 1:
             kinds = "; ".join(f"{'+'.join(sorted(set(k)))}" for k in hits.values())
             blocked.append((record, f"conflicting_aliases ({kinds} point at different records)"))
             continue
         # a hidden (merged-away) record keeps receiving its own portal data: the survivor's
         # portal fields are never overwritten by it, and an undo restores both exactly
-        entity_id = by_source.id if by_source is not None else next(iter(hits), None)
+        entity_id = None
+        if by_source is not None:
+            entity_id = by_source.id
+        elif hits:
+            group = direct[next(iter(hits))]
+            # the record that owns the alias itself (an absorbed one stays addressable); if the
+            # aliases name several records of one merge group, fall back to the visible one
+            entity_id = next(iter(group)) if len(group) == 1 else next(iter(hits))
         linked = False
         if entity_id is not None:
             owner = entities_by_id.get(entity_id)
