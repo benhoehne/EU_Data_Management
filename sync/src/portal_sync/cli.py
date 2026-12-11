@@ -12,7 +12,7 @@ from .acquisition.json_file import acquire_from_file
 from .adapters.excel import export_excel
 from .config import AppConfig, load_config, resolve_local_path
 from .domain.entities import ALL_ENTITY_TYPES, entity_type_from
-from .errors import PortalSyncError, SourceSchemaChangedError
+from .errors import PortalSyncError, SourceSchemaChangedError, StaleMasterError
 from .matches_cli import matches_app
 from .persistence import database
 from .services.ingest import ingest_payload
@@ -43,6 +43,16 @@ def _load_config(path: str | None) -> AppConfig:
         return load_config(path)
     except PortalSyncError as exc:
         typer.echo(f"configuration error: {exc}", err=True)
+        raise typer.Exit(code=exc.exit_code) from exc
+
+
+def _refuse_if_handed_over(cfg: AppConfig) -> None:
+    from .ops.handover import ensure_not_handed_over
+
+    try:
+        ensure_not_handed_over(cfg.database_path())
+    except PortalSyncError as exc:
+        typer.echo(f"error [{exc.code}]: {exc}", err=True)
         raise typer.Exit(code=exc.exit_code) from exc
 
 
@@ -88,6 +98,7 @@ def import_json(
 ) -> None:
     """Import an offline JSON export into the staging/delta pipeline."""
     cfg = _load_config(config)
+    _refuse_if_handed_over(cfg)
     try:
         entity_type = entity_type_from(entity)
         acquired = acquire_from_file(file, entity_type)
@@ -353,6 +364,7 @@ def fetch(
 ) -> None:
     """Capture the portal export(s) in a live browser and import them."""
     cfg = _load_config(config)
+    _refuse_if_handed_over(cfg)
     try:
         entities = (
             list(ALL_ENTITY_TYPES) if entity.strip().lower() == "all" else [entity_type_from(entity)]
@@ -504,6 +516,49 @@ def recover(
         typer.echo(f"  {table}: {count}")
     for note in result.notes:
         typer.echo(f"note: {note}")
+
+
+handover_app = typer.Typer(
+    help="Move the operator role (master database) to the other machine", no_args_is_help=True)
+app.add_typer(handover_app, name="handover")
+
+
+@handover_app.command("export")
+def handover_export(file: Path, config: ConfigOpt = None) -> None:
+    """Old machine: write the hand-over file and mark this master as handed over."""
+    from .ops.handover import export_handover
+
+    cfg = _load_config(config)
+    try:
+        result = export_handover(cfg, file)
+    except PortalSyncError as exc:
+        typer.echo(f"error [{exc.code}]: {exc}", err=True)
+        raise typer.Exit(code=exc.exit_code) from exc
+    for line in result.lines:
+        typer.echo(line)
+
+
+@handover_app.command("import")
+def handover_import(
+    file: Path,
+    replace_local: Annotated[
+        bool, typer.Option("--replace-local", help="Replace a local master that is not marked "
+                           "handed over (the old file is kept as a timestamped backup)")] = False,
+    config: ConfigOpt = None,
+) -> None:
+    """New machine: verify and install the hand-over file as this machine's master."""
+    from .ops.handover import import_handover
+
+    cfg = _load_config(config)
+    try:
+        result = import_handover(cfg, file, replace_local=replace_local)
+    except PortalSyncError as exc:
+        typer.echo(f"error [{exc.code}]: {exc}", err=True)
+        raise typer.Exit(code=exc.exit_code) from exc
+    for line in result.lines:
+        typer.echo(line)
+    if result.comparison is not None and result.comparison.kind == "shared_ahead":
+        raise typer.Exit(code=StaleMasterError.exit_code)
 
 
 @app.command()

@@ -210,6 +210,20 @@ class PublishLog(Base):
     published_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
 
+class HandoverLog(Base):
+    """Append-only operator hand-over bookkeeping (local; never part of the published snapshot)."""
+
+    __tablename__ = "handover_log"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    event: Mapped[str] = mapped_column(String(20), nullable=False)  # export|export_aborted|import
+    at: Mapped[str] = mapped_column(String(40), nullable=False)
+    host: Mapped[str] = mapped_column(String(255), nullable=False)
+    operator: Mapped[str] = mapped_column(String(255), nullable=False)
+    last_seq: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
 class MatchCandidate(Base):
     __tablename__ = "match_candidates"
 

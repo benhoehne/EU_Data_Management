@@ -93,6 +93,61 @@ Files arrive in `inbox/<user>/`. Rules (details in `docs/entwicklungsplan_v2.md`
 - match operations (`decide_match`, `create_match`, `undo_merge`) need the matching module (A3);
   until it exists, such changesets stay in `inbox/` as "pending".
 
+## Moving the operator role to the other machine
+
+The operator role (master database, `cycle [--fetch]`, publish) may run on the owner's Mac **or**
+the Windows machine (owner decision 2026-12-11), **never in parallel**: exactly one machine is the
+writer, and the writer can move. The same steps work in both directions (Windows -> Mac and back).
+
+**Before the first move, once per machine:** `config.toml` with the machine's *own* `[shared] root`
+(the path differs per machine) and `runtime/keys/minisign.key` (already on both machines; never
+copy it via the shared folder, Git, mail or chat).
+
+**Old machine (current writer)**
+1. Finish the work: `portal-sync cycle` (or `publish`) so that everything is published and no
+   interrupted publish is pending. Make sure no other run is active (export refuses while the cycle
+   lock is held).
+2. `portal-sync handover export <file>`: online backup with integrity check into `<file>`, plus an
+   entry in the master's `handover_log` (who, when, host, last published seq). Afterwards this master
+   is marked **handed over**: `cycle`, `publish`, `import-json`, `fetch` and `matches ...` refuse
+   with exit code 36. Nothing is deleted. The file must not exist yet and must not lie in the shared
+   folder.
+3. Carry `<file>` to the new machine by **USB stick or a private folder**. Never put it in the
+   shared folder or in Git: it holds the business data.
+
+**New machine (becomes the writer)**
+4. `portal-sync auth login` (the browser profile is never copied; log in to EU Login once). Only
+   needed for `cycle --fetch`.
+5. `portal-sync handover import <file>`: checks the file (integrity, schema revision known to this
+   tool, then `db upgrade` if it is older), installs it atomically as this machine's master, clears
+   the handed-over mark (appends an `import` row) and compares its last published seq with the
+   shared folder's manifest:
+   - equal: you are in step, continue;
+   - shared folder **ahead** (exit 35): the file is older than the last publication, someone published
+     in between. Do not run a cycle; get a fresh export from the machine that published last;
+   - shared root not configured/unreachable: imported anyway, with a warning; the guard checks on the
+     first cycle.
+   If a local master already exists, import refuses unless it is itself marked handed over or you pass
+   `--replace-local`; either way the old file is kept next to the master as
+   `portal.sqlite3.before-import-<timestamp>` (delete it by hand later, never automatically).
+6. `portal-sync cycle` (and `cycle --fetch` when it is time for the portal export).
+
+**The stale-master guard.** `cycle` and `publish` start by comparing the master's last published seq
+(`publish_log`) with the seq of the manifest in the shared folder, before the inbox or the master
+are touched. Shared folder ahead -> exit 35 "this master is behind ... take over with `portal-sync
+handover import`". Equal -> go on. First run (empty `publish_log`, no manifest) -> go on. Master
+ahead of the shared folder, manifest missing after a publication, or a manifest this master never
+published -> the existing preflight refuses (exit 30, see above and Recovery); decide by hand, a
+restored shared folder is never silently overwritten.
+
+**Never both.** If both machines ran a cycle on their own copy, the second publish is refused by the
+guard, but unpublished inbox/fetch work on the stale side would still have to be redone. When in
+doubt, export on the machine that published last and import on the other.
+
+**If the old machine is gone** (never exported): `portal-sync recover --from-snapshot <newest
+snapshot>` on the new machine (section below); unpublished master-only data (e.g. not yet fetched
+portal data) is re-fetched.
+
 ## Recovery: master lost or damaged
 
 1. Find the newest published snapshot (`<root>/EU-Data-Explorer/snapshots/explorer-<seq>.sqlite3`,
@@ -129,5 +184,8 @@ The shared-folder fallback channel (`releases/` with a signed `latest.json`) exi
 | 32 | publish failed (checksum mismatch after writing; old manifest untouched) |
 | 33 | another run holds the lock |
 | 34 | recovery refused or failed |
+| 35 | stale master: the shared folder is ahead of this master (nothing was touched) |
+| 36 | this master was handed over to another machine (writing commands refuse) |
+| 37 | `handover export/import` refused (nothing was changed) |
 
 A fetch error code is returned after a run that still published.

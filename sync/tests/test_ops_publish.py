@@ -6,7 +6,7 @@ import sqlite3
 import pytest
 from ops_support import file_sha, make_env, tree_digest
 
-from portal_sync.errors import SourceUnavailableError
+from portal_sync.errors import SourceUnavailableError, StaleMasterError
 from portal_sync.ops import cycle as cycle_mod
 from portal_sync.ops.cycle import run_cycle
 from portal_sync.ops.layout import read_current
@@ -306,8 +306,15 @@ def test_manually_edited_manifest_stops(env):
 
 def test_manifest_published_by_someone_else_stops(env):
     cycle(env)
-    fixture.publish_snapshot(env.layout.root, env.pair, 2)  # valid signature, other content
+    fixture.publish_snapshot(env.layout.root, env.pair, 1)  # same seq, other content
     stop(cycle(env), "differs from the one recorded")
+
+
+def test_foreign_manifest_ahead_is_the_stale_master_guard(env):
+    cycle(env)
+    fixture.publish_snapshot(env.layout.root, env.pair, 2)  # valid signature, newer seq
+    with pytest.raises(StaleMasterError, match="shared folder has seq 2"):
+        cycle(env)
 
 
 def test_foreign_first_manifest_stops_and_points_to_recover(env):

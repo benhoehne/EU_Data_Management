@@ -32,6 +32,13 @@ def _open(config: str | None) -> tuple[AppConfig, Any]:
     except PortalSyncError as exc:
         typer.echo(f"configuration error: {exc}", err=True)
         raise typer.Exit(code=exc.exit_code) from exc
+    from .ops.handover import ensure_not_handed_over
+
+    try:
+        ensure_not_handed_over(cfg.database_path())
+    except PortalSyncError as exc:
+        typer.echo(f"error [{exc.code}]: {exc}", err=True)
+        raise typer.Exit(code=exc.exit_code) from exc
     engine = database.make_engine(cfg.database_path())
     database.upgrade_db(engine)
     return cfg, database.make_session_factory(engine)
