@@ -6,13 +6,20 @@
 
 pub mod changeset;
 pub mod db;
+pub mod edit;
 pub mod error;
 pub mod export;
+pub mod fields;
 pub mod fsutil;
 pub mod github;
 pub mod http;
 pub mod manifest;
+pub mod matches;
+pub mod overlay;
+pub mod pending;
+pub mod pi;
 pub mod query;
+pub mod reconcile;
 pub mod release;
 pub mod settings;
 pub mod signing;
