@@ -156,7 +156,7 @@ jobs:
                "release/EU-Data-Explorer_${APP_VERSION}_universal.dmg"
           fi
           ls -l release
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: eu-data-explorer-${{ runner.os }}-${{ inputs.version || '0.0.1' }}
           if-no-files-found: error
