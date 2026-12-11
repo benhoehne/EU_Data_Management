@@ -65,7 +65,7 @@ empty in the app).
    - Package a merged: `add_choices` (contract v1.2) + `portal-sync fields apply` (`docs/status/fields-v1.2.md`).
      The owner applies `sync/runtime/fields.toml` after `git pull`. Open: UI "Add choice" action and
      `ConflictKind::AddChoices` display (B6 UI); `fields apply` relabels system fields like `pi` if listed.
-   - Package b (agent `derived-columns`, running): portal-derived columns in Python explore + Rust query with parity:
+   - Package b merged (`docs/status/derived-columns.md`; open label/visibility points there): portal-derived columns in Python explore + Rust query with parity:
      own organisation's role, own requested EU contribution ("Antragssumme"), call year
      ("Ausschreibungsjahr"), own EU contribution of the linked project ("Bewilligungssumme"); acronym
      and title as separate columns. Own row = partner `source_key` == `organisation_key` (no PIC in the
