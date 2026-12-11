@@ -4,7 +4,7 @@
 // merge history. It is never part of the production bundle (see main.ts).
 import type {
   BulkOutcome,
-  CandidateEntry,
+  CandidateEntry, CandidateView,
   CandidateGroupEntry,
   ConflictView,
   EditField,
@@ -318,6 +318,12 @@ export function createEditing(opts: { data: Data; me: string; calls: { cmd: stri
       });
   }
 
+  // the reconcile view carries the plain candidate: no merges / effect / overlaps
+  function plainCandidate(c: CandidateEntry): CandidateView {
+    const { merges: _m, effect: _e, overlaps: _o, ...plain } = c;
+    return plain;
+  }
+
   function candidates(): CandidateGroupEntry[] {
     return KINDS.map((kind) => ({
       kind,
@@ -446,7 +452,7 @@ export function createEditing(opts: { data: Data; me: string; calls: { cmd: stri
           base: e.from ?? null,
           yours: e.to ?? null,
           current: e.current ?? null,
-          candidate: cand ? entry(cand) : null,
+          candidate: cand ? plainCandidate(entry(cand)) : null,
           decision: e.decision ?? null,
           actions: e.op === "set_value" ? ["reapply_on_current", "discard"] : ["discard"],
         };

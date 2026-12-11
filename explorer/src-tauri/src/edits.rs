@@ -77,7 +77,17 @@ pub async fn pending_summary(app: AppHandle) -> CmdResult<PendingSummary> {
     })
     .await
     {
-        Ok(summary) => Ok(summary),
+        Ok(mut summary) => {
+            if summary.queue_error.is_none() {
+                let state = fallback.state::<AppState>();
+                summary.queue_error = state
+                    .reconcile_error
+                    .lock()
+                    .expect("reconcile lock")
+                    .clone();
+            }
+            Ok(summary)
+        }
         Err(message) => {
             // no snapshot yet is not an error of the queue
             let state = fallback.state::<AppState>();
@@ -461,7 +471,7 @@ mod tests {
             })
             .unwrap(),
         );
-        let answer = crate::browse::QueryAnswer {
+        let answer = explorer_core::editing_view::QueryAnswer {
             view: explorer_core::query::view::ViewResult {
                 total: 0,
                 unfiltered_total: 0,
@@ -473,7 +483,7 @@ mod tests {
                 chips: Vec::new(),
                 summary: String::new(),
             },
-            pending: vec![crate::browse::PendingCellMark {
+            pending: vec![explorer_core::editing_view::PendingCellMark {
                 row: "r".into(),
                 column: "field:pi".into(),
                 entry_id: "e".into(),

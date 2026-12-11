@@ -2,7 +2,7 @@
 // bulk PI, match accept with the overlap warning; keyboard-only paths; axe scans in light and dark at
 // 1280 and 700 px; screenshots for the design review (explorer/design/reviews/B6).
 import { expect, test } from "@playwright/test";
-import { calls, entries, expectNoSeriousViolations, mock, modifier, openInspector, ready, SHOTS_B6, tabTo } from "./helpers";
+import { calls, entries, expectNoSeriousViolations, expectNoSeriousViolationsEverywhere, mock, modifier, openInspector, ready, SHOTS_B6, tabTo } from "./helpers";
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -22,7 +22,7 @@ test("edit -> pending -> send, with the unsent count, the pending marker and the
   await page.getByRole("button", { name: "1 unsent", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Unsent changes" });
   await expect(sheet.getByText(/PI of .*Zora Neu/)).toBeVisible();
-  await expectNoSeriousViolations(page, "pending sheet");
+  await expectNoSeriousViolationsEverywhere(page, "pending sheet");
   await page.screenshot({ path: `${SHOTS_B6}/pending-sheet-light.png` });
   await sheet.getByRole("button", { name: "Close" }).click();
 
@@ -49,7 +49,7 @@ test("offline: the queue is kept and the status line says so", async ({ page }) 
   const status = page.getByRole("contentinfo");
   await expect(status.getByText(/shared folder is not reachable. 1 change is kept on this computer/)).toBeVisible();
   expect((await entries(page)).map((e) => e.state)).toEqual(["queued"]);
-  await expectNoSeriousViolations(page, "offline status");
+  await expectNoSeriousViolationsEverywhere(page, "offline status");
   await page.screenshot({ path: `${SHOTS_B6}/offline-light.png` });
 });
 
@@ -69,7 +69,7 @@ test("conflict: re-apply on the current value", async ({ page }) => {
   await expect(table.getByRole("columnheader")).toHaveText(["Base (what you saw)", "Yours", "Current"]);
   await expect(table.getByText("Zora Neu")).toBeVisible();
   await expect(table.getByText(/Changed by Bob/)).toBeVisible();
-  await expectNoSeriousViolations(page, "conflicts");
+  await expectNoSeriousViolationsEverywhere(page, "conflicts");
   await page.screenshot({ path: `${SHOTS_B6}/conflicts-wide-light.png` });
   await page.getByRole("button", { name: "Re-apply on current" }).click();
   await expect(page.getByText(/No conflicts/)).toBeVisible();
@@ -87,7 +87,7 @@ test("add field: key from the label, a choice field for both entity types", asyn
   await sheet.getByRole("combobox", { name: "Type" }).selectOption("choice");
   await sheet.getByLabel(/Values, one per line/).fill("early\nlate");
   await sheet.getByRole("checkbox", { name: "Projects" }).check();
-  await expectNoSeriousViolations(page, "add field sheet");
+  await expectNoSeriousViolationsEverywhere(page, "add field sheet");
   await page.screenshot({ path: `${SHOTS_B6}/add-field-light.png` });
   await sheet.getByRole("button", { name: "Add field" }).click();
   await expect(sheet).toBeHidden();
@@ -113,7 +113,7 @@ test("bulk PI: PI missing filter, select all rows of the filter, one set_pi call
   const sheet = page.getByRole("dialog", { name: `Set PI for ${total} rows` });
   await expect(sheet).toBeVisible();
   await sheet.getByLabel("PI").fill("Aaron Example");
-  await expectNoSeriousViolations(page, "PI sheet");
+  await expectNoSeriousViolationsEverywhere(page, "PI sheet");
   await page.screenshot({ path: `${SHOTS_B6}/pi-sheet-light.png` });
   await page.keyboard.press("Enter");
   await expect(sheet).toBeHidden();
@@ -129,14 +129,14 @@ test("match accept shows the overlap warning first; undo merge explains the cons
   await ready(page);
   await page.getByRole("button", { name: /^Match suggestions/ }).click();
   await expect(page.getByRole("heading", { name: /Same proposal \(6\)/ })).toBeVisible();
-  await expectNoSeriousViolations(page, "match view");
+  await expectNoSeriousViolationsEverywhere(page, "match view");
   await page.screenshot({ path: `${SHOTS_B6}/matches-wide-light.png` });
   const first = page.getByRole("article").first();
   await expect(first.getByText(/Accepting also supersedes 2 other suggestions/)).toBeVisible();
   await first.getByRole("button", { name: /Accept: Merge into one record/ }).click();
   const sheet = page.getByRole("dialog", { name: "Accept this merge?" });
   await expect(sheet.getByText(/2 other open suggestions involve one of these records/)).toBeVisible();
-  await expectNoSeriousViolations(page, "accept merge sheet");
+  await expectNoSeriousViolationsEverywhere(page, "accept merge sheet");
   await page.screenshot({ path: `${SHOTS_B6}/accept-merge-light.png` });
   expect(await calls(page, "decide_candidate")).toHaveLength(0);
   await sheet.getByRole("button", { name: "Accept and merge" }).click();
@@ -161,7 +161,7 @@ test("match with…: context menu on a row, keyboard only", async ({ page }) => 
   await sheet.getByRole("searchbox").fill("QUAN");
   const radio = sheet.getByRole("radio", { name: /QUAN/ }).first();
   await radio.check();
-  await expectNoSeriousViolations(page, "match with sheet");
+  await expectNoSeriousViolationsEverywhere(page, "match with sheet");
   await page.screenshot({ path: `${SHOTS_B6}/match-with-light.png` });
   await sheet.getByRole("button", { name: /^Queue:/ }).click();
   expect((await calls(page, "create_manual_match")).length).toBe(1);

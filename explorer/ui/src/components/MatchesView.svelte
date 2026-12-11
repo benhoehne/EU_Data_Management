@@ -144,8 +144,11 @@
         {#if c.merges && c.overlaps.length && !c.pending}
           <p class="small muted"><TriangleAlert size={14} aria-hidden="true" /> Accepting also supersedes {c.overlaps.length} other suggestion{c.overlaps.length === 1 ? "" : "s"}.</p>
         {/if}
+        {#if c.already_merged}
+          <p class="small muted"><TriangleAlert size={14} aria-hidden="true" /> These records already resolve to one record, so there is nothing left to accept. You can reject the suggestion.</p>
+        {/if}
         <div class="candidate-actions">
-          <button type="button" class="primary" disabled={c.pending?.sent} onclick={() => accept(c)}>Accept: {c.effect}</button>
+          <button type="button" class="primary" disabled={c.pending?.sent || c.already_merged} onclick={() => accept(c)}>Accept: {c.effect}</button>
           <button type="button" disabled={c.pending?.sent} onclick={() => decide(c, "reject")}>Reject</button>
           {#if !c.pending}<button type="button" onclick={() => skip(c)}>Skip</button>{/if}
         </div>

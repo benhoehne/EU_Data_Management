@@ -353,7 +353,7 @@ export interface Overlap {
   accept_queued: boolean;
 }
 
-export interface CandidateEntry {
+export interface CandidateView {
   id: string;
   kind: MatchKind;
   status: string;
@@ -366,6 +366,10 @@ export interface CandidateEntry {
   decided_by: string | null;
   pending: PendingDecision | null;
   created_by_user: boolean;
+}
+
+/** The list entry adds what the editing view derives. */
+export interface CandidateEntry extends CandidateView {
   merges: boolean;
   effect: string;
   overlaps: Overlap[];
@@ -388,7 +392,7 @@ export interface ConflictView {
   base: string | null;
   yours: string | null;
   current: CurrentValue | null;
-  candidate: CandidateEntry | null;
+  candidate: CandidateView | null;
   decision: "accept" | "reject" | null;
   actions: ConflictAction[];
 }

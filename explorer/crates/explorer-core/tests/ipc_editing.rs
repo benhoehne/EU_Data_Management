@@ -99,13 +99,67 @@ fn the_editing_json_has_the_keys_the_ui_expects() {
             [F_NOTES, P1],
         )
         .unwrap();
+    Connection::open(&path)
+        .unwrap()
+        .execute(
+            "UPDATE match_candidates SET status = 'accepted', decided_by = 'bob' WHERE id = ?1",
+            [C_PROJ],
+        )
+        .unwrap();
     let newer = open_readonly(&path).unwrap();
     reconcile(&newer, &mut queue).unwrap();
     let conflicts = serde_json::to_value(conflict_views(&newer, &queue).unwrap()).unwrap();
-    same(&shapes, "ConflictView", &conflicts[0]);
-    same(&shapes, "CurrentValue", &conflicts[0]["current"]);
+    let value_conflict = conflicts
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["kind"] == "set_value")
+        .unwrap();
+    same(&shapes, "ConflictView", value_conflict);
+    same(&shapes, "CurrentValue", &value_conflict["current"]);
     assert_eq!(
-        conflicts[0]["actions"],
+        value_conflict["actions"],
         serde_json::json!(["reapply_on_current", "discard"])
     );
+    // a match decision: the candidate is the plain view (no merges / effect / overlaps)
+    let decision = conflicts
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["kind"] == "decide_match")
+        .unwrap();
+    same(&shapes, "CandidateView", &decision["candidate"]);
+    assert_eq!(decision["actions"], serde_json::json!(["discard"]));
+
+    // a bool is stored and shown as the text "true" / "false" (the checkbox relies on it)
+    {
+        use explorer_core::changeset::FieldType;
+        use explorer_core::edit::NewField;
+        let mut e = Editor::new(&newer, &mut queue, 2);
+        let id = e
+            .define_field(NewField {
+                entity_type: EntityType::Proposal,
+                key: "ok_flag".into(),
+                label: "OK flag".into(),
+                field_type: FieldType::Bool,
+                is_match_key: false,
+                choices: None,
+            })
+            .unwrap();
+        e.set_value_from_input(EntityType::Proposal, P1, &id, "true")
+            .unwrap();
+        let state = serde_json::to_value(
+            edit_record(&newer, EntityType::Proposal, P1, &queue)
+                .unwrap()
+                .unwrap(),
+        )
+        .unwrap();
+        let f = state["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["field"]["id"] == id.as_str())
+            .unwrap();
+        assert_eq!(f["pending"]["value"], "true");
+    }
 }

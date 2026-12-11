@@ -374,3 +374,33 @@ describe("match review", () => {
     expect(backend.calls.find((c) => c.cmd === "create_manual_match")!.args.kind).toBe("resubmission");
   });
 });
+
+describe("conflicts of other kinds", () => {
+  it("shows a match decision with the plain candidate of the reconcile view and an add_choices without values", async () => {
+    const { default: ConflictsView } = await import("./components/ConflictsView.svelte");
+    const { edits } = await import("./lib/edit.svelte");
+    const brief = (id: string, acronym: string) => ({ id, entity_type: "proposal", acronym, source_number: null, title: null }) as never;
+    const base = { origin: "ingest", changeset_id: null, detected_at: "2026-12-11T10:30:00Z", record: null, base: null, yours: null, current: null } as const;
+    edits.conflicts = [
+      {
+        ...base,
+        entry_id: "e1",
+        kind: "decide_match",
+        reason: "the candidate was already accepted by bob",
+        field: null,
+        decision: "accept",
+        // no merges / effect / overlaps here: that is what reconcile::ConflictView carries
+        candidate: { id: "c1", kind: "same_proposal", status: "accepted", score: 0.9, evidence: null, signals: [], left: brief("a", "ALPHA"), right: brief("b", "BETA"), already_merged: false, decided_by: "bob", pending: null, created_by_user: false },
+        actions: ["discard"],
+      },
+      { ...base, entry_id: "e2", kind: "add_choices", reason: "the field was archived", field: { label: "Priority" } as never, decision: null, candidate: null, actions: ["discard"] },
+    ];
+    render(ConflictsView);
+    expect(screen.getByRole("heading", { name: /ALPHA and BETA/ })).toBeTruthy();
+    expect(screen.getByText(/merge into one record/i)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /New choices: Priority/ })).toBeTruthy();
+    expect(screen.queryByText(/Values you wanted to add/)).toBeNull();
+    expect(screen.queryByText(/unknown record/)).toBeNull();
+    edits.conflicts = [];
+  });
+});

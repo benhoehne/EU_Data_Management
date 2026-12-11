@@ -42,6 +42,21 @@ export async function expectNoSeriousViolations(page: Page, label: string) {
   ).toEqual([]);
 }
 
+/** The same scan in light and dark at 1280 and 700 px wide; restores the page afterwards. */
+export async function expectNoSeriousViolationsEverywhere(page: Page, label: string) {
+  const before = page.viewportSize();
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(400); // colour transitions must have finished before axe reads the colours
+    for (const width of [1280, 700]) {
+      await page.setViewportSize({ width, height: before?.height ?? 800 });
+      await expectNoSeriousViolations(page, `${label} (${scheme}, ${width}px)`);
+    }
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+  if (before) await page.setViewportSize(before);
+}
+
 /** Run a function on the mock backend in the page (`window.__mock`). */
 export async function mock<T>(page: Page, fn: string, arg?: unknown): Promise<T> {
   return page.evaluate(([f, a]) => (window as any).__mock[f as string](a), [fn, arg] as const) as Promise<T>;

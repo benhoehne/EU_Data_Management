@@ -3,6 +3,15 @@
 Branch `agent/B6-ui`, not pushed. `progress.md` and `docs/handover.md` not edited. Synthetic data only (mini snapshot in the Rust
 tests, `explorer/ui/src/mock/` in the UI tests); `sync/runtime/` and `tmp/` never opened. No contract, Python or migration change.
 
+> Review round after the first commits: fixed a render crash in the conflicts view for a match-decision conflict
+> (`ConflictView.candidate` is the plain `CandidateView`, now typed and tested against a real `decide_match`
+> conflict in Rust), moved the list assembly (`answer_query`, `QueryAnswer`, `PendingCellMark`) into
+> `explorer-core::editing_view` and tested it on the contract fixture (pending PI in the cell + mark, PI-missing total,
+> paging, the "select all" request `columns: []`, `page_size: 500`), asserted the bool text form (`"true"`/`"false"`),
+> disabled Accept for `already_merged` candidates, kept a failing `reconcile` visible in the status line
+> (`AppState.reconcile_error`), and widened the axe matrix (below). `explorer/design/brief.md` was edited (the new shortcuts
+> are marked "proposed, pending owner approval").
+
 ## What was done
 **Core (additive, `explorer-core`):** one new module `editing_view.rs` (+ `lib.rs` line). It needed crate-private helpers of `edit`
 (pending choices, pending field definitions, cell entries), so the UI-facing assembly lives in the core with tests and the Tauri layer stays thin:
@@ -73,12 +82,12 @@ edit mode: the brief says "edit Enter" and the form is short), commit on leaving
   `tests/ipc_editing.rs` (the keys of every editing JSON against `ipc-shapes.json`, incl. a real conflict), `src-tauri`: offline send keeps the queue and later writes only `inbox/alice/`,
   queue follows the user / damaged file refused and untouched, `SendOutcome`/`QueryAnswer`/`PendingCellMark` shapes.
 - `python3 scripts/check_bundle_config.py` OK (no blocking call in a sync command); `python3 -I design/contrast.py` all pairs pass (tokens untouched).
-- `npm run check` 0 errors; `npm test` 88 passed (new: number/key tables, typed fields, pending, inherited, send, offline, discard, conflict re-apply and discard-only, add field, add choice,
+- `npm run check` 0 errors; `npm test` 89 passed (new: number/key tables, typed fields, pending, inherited, send, offline, discard, conflict re-apply and discard-only, add field, add choice,
   PI missing, bulk PI, suggestions, overlap warning, undo merge, match with, mock-vs-IPC shapes for the editing commands, and a **registry test**: `generate_handler!`, `api.ts` and the
   mock list the same commands and every backend command is `async`); `npm run build` ok (no mock strings in `dist/`); `npm run test:e2e` 36 passed (20 B5 + 16 new).
 - Playwright e2e (mock backend): edit -> pending -> send (Cmd+S); offline; conflict re-apply; add field (keyboard shortcut); bulk PI (PI missing, Cmd+A, Cmd+Shift+P, one `set_pi` with all ids);
   match accept with the overlap warning; undo merge; match with... from the context menu; keyboard only Enter -> type -> Escape -> type -> Tab. Axe (WCAG 2.0/2.1 A+AA): **no serious or critical findings**
-  on the editing inspector (with an inline error), pending sheet, offline status, conflicts, add-field, PI, match-with, matches, accept sheet, empty conflicts - light and dark at 1280 and 700 px.
+  on the editing inspector (with an inline error), pending sheet, offline status, conflicts, add-field, PI, match-with, matches, accept sheet, empty conflicts - light and dark at 1280 and 700 px (all of them, via `expectNoSeriousViolationsEverywhere`).
 - `pytest` (`sync/`, `PYTHONPATH=<worktree>/sync/src`) and `ruff check .` clean.
 - Screenshots: `explorer/design/reviews/B6/*.png` (23 files). The B5 PNGs were rewritten by the e2e run and reverted with `git checkout` (not committed).
 

@@ -3,7 +3,7 @@
   // the user saw, yours = what the user entered, current = the value now. "Re-apply on current"
   // exists for value edits only; everything else can be discarded (re-decide afterwards).
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
-  import { briefName, KIND_LABEL } from "../lib/briefs";
+  import { briefName, KIND_EFFECT, KIND_LABEL } from "../lib/briefs";
   import { edits } from "../lib/edit.svelte";
   import { brussels } from "../lib/format";
   import type { ConflictView } from "../lib/types";
@@ -46,8 +46,10 @@
         {KIND_TEXT[c.kind] ?? c.kind}:
         {#if c.kind === "decide_match" && c.candidate}
           {briefName(c.candidate.left)} and {briefName(c.candidate.right)}
-        {:else}
+        {:else if c.record}
           {briefName(c.record)}{c.field ? `, ${c.field.label}` : ""}
+        {:else if c.field}
+          {c.field.label}
         {/if}
       </h3>
       <p class="conflict-reason"><TriangleAlert size={14} aria-hidden="true" /> <strong>Why:</strong> {c.reason}
@@ -69,11 +71,11 @@
           </tbody>
         </table>
       {:else if c.kind === "add_choices"}
-        <p>Values you wanted to add: <strong>{shown(c.yours)}</strong></p>
+        {#if c.yours}<p>Values you wanted to add: <strong>{c.yours}</strong></p>{/if}
       {:else if c.kind === "decide_match" && c.candidate}
         <p>
           You chose to <strong>{c.decision === "accept" ? "accept" : "reject"}</strong> this {KIND_LABEL[c.candidate.kind].toLowerCase()} suggestion
-          ({c.candidate.effect.toLowerCase()}).
+          ({KIND_EFFECT[c.candidate.kind].toLowerCase()}).
         </p>
       {/if}
 

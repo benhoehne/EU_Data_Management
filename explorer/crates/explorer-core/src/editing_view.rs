@@ -27,8 +27,9 @@ use crate::matches::{
     kind_merges, list_open_candidates, record_brief, resolve_record, CandidateGroup, CandidateView,
     RecordBrief,
 };
-use crate::overlay::{record_detail, FieldValue};
+use crate::overlay::{overlay_page, record_detail, FieldValue, MarkState};
 use crate::pending::{EntryState, PendingEntry, PendingQueue};
+use crate::query::view::{run_view, QueryRequest, ViewResult, DISPLAY_TIMEZONE};
 use crate::query::{inherited_source, Context, Page, Query};
 
 fn fail<T>(message: impl Into<String>) -> Result<T> {
@@ -652,4 +653,72 @@ pub fn set_input_bulk(
     }
     let value = crate::fields::parse_input(def.field_type, def.choices.as_deref(), input)?;
     editor.set_values(entity, entity_ids, field_id, value)
+}
+
+// ----------------------------------------------------------------------------- the list
+
+/// A pending value shown in a cell of the list (`state`: queued, sent or conflict).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PendingCellMark {
+    pub row: String,
+    pub column: String,
+    pub entry_id: String,
+    pub state: MarkState,
+    pub value: Option<String>,
+}
+
+/// `ViewResult` plus the pending marks of the rows. Rows already carry the pending values.
+#[derive(Debug, Serialize)]
+pub struct QueryAnswer {
+    #[serde(flatten)]
+    pub view: ViewResult,
+    pub pending: Vec<PendingCellMark>,
+}
+
+/// One page of a list. With `pi_missing`, only records without a PI (pending PI edits counted,
+/// inherited PIs of projects counted) are listed; facets, chips and the summary still describe
+/// the plain filter. Pending values are laid over the rows.
+pub fn answer_query(
+    conn: &Connection,
+    request: &QueryRequest,
+    organisation_key: &str,
+    with_facets: bool,
+    pi_missing: bool,
+    queue: Option<&PendingQueue>,
+) -> Result<QueryAnswer> {
+    let mut view = run_view(conn, request, organisation_key, with_facets)?;
+    let entity = request.entity()?;
+    let ctx = Context::load(conn, entity, organisation_key, DISPLAY_TIMEZONE)?;
+    if pi_missing {
+        let query = ctx.parse_query(&request.params(), 200)?;
+        let page = pi_missing_page(conn, &query, &ctx, queue)?;
+        view.total = page.total;
+        view.rows = page.rows;
+    }
+    let mut pending = Vec::new();
+    if let Some(queue) = queue {
+        let page = Page {
+            total: view.total,
+            rows: std::mem::take(&mut view.rows),
+            page: view.page,
+            page_size: view.page_size,
+            columns: view.columns.clone(),
+        };
+        for row in overlay_page(&ctx, &page, queue).rows {
+            for cell in row.pending {
+                pending.push(PendingCellMark {
+                    row: row.id.clone(),
+                    column: cell.column,
+                    entry_id: cell.mark.entry_id,
+                    state: cell.mark.state,
+                    value: cell.mark.value,
+                });
+            }
+            view.rows.push(crate::query::Row {
+                id: row.id,
+                cells: row.cells,
+            });
+        }
+    }
+    Ok(QueryAnswer { view, pending })
 }

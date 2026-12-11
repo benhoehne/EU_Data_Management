@@ -275,5 +275,19 @@
     "count",
     "value",
     "variants"
+  ],
+  "CandidateView": [
+    "already_merged",
+    "created_by_user",
+    "decided_by",
+    "evidence",
+    "id",
+    "kind",
+    "left",
+    "pending",
+    "right",
+    "score",
+    "signals",
+    "status"
   ]
 }

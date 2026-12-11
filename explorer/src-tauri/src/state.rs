@@ -38,6 +38,8 @@ pub struct AppState {
     pub current: Mutex<Option<CurrentSnapshot>>,
     /// The signed-in user's unsent changes (re-opened when the user name changes).
     pub queue: Mutex<Option<PendingQueue>>,
+    /// Why the last `reconcile` against a new snapshot failed (shown in the status line).
+    pub reconcile_error: Mutex<Option<String>>,
     pub http: HttpClient,
     pub github: GithubChannel,
 }
@@ -62,6 +64,7 @@ impl AppState {
             prefs: Mutex::new(prefs),
             current: Mutex::new(None),
             queue: Mutex::new(None),
+            reconcile_error: Mutex::new(None),
             http,
             github: GithubChannel::official(),
             version,

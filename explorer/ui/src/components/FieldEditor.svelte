@@ -1,6 +1,6 @@
 <script lang="ts">
   // One user field of the record in the inspector, typed (HIG text-fields.md > Best practices,
-  // pop-up-buttons.md, checkboxes.md, date-pickers.md, combo-boxes.md). Edits are committed on Enter
+  // pop-up-buttons.md, toggles.md, pickers.md, combo-boxes.md). Edits are committed on Enter
   // / leaving the field / choosing; Escape puts the old value back. The value on screen is the
   // pending one until a snapshot confirms it, marked with icon + words (never colour alone).
   import Clock from "@lucide/svelte/icons/clock";
