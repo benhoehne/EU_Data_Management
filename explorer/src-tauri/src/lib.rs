@@ -20,6 +20,7 @@ pub fn run() {
             std::fs::create_dir_all(&cache_dir)?;
             let version = app.package_info().version.clone();
             app.manage(state::AppState::new(config_dir, cache_dir, version)?);
+            update::cleanup_after_update();
             Ok(())
         })
         .menu(menu::build)

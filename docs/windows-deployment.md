@@ -71,6 +71,21 @@ must be reinstalled once (the embedded public key no longer matches anything the
 sign). Keep a copy in the password manager. The production key (id 8F30257548BD49F1) replaced the P0 test key on 2026-12-11; apps built with the
 test key must be reinstalled once.
 
+### How the in-app update installs (per OS)
+
+| OS | What *Install update* does |
+|---|---|
+| Windows | runs the verified NSIS setup passively (`/S /UPDATE /R`), which closes the app, replaces the files and relaunches it |
+| macOS | unpacks the verified `EU-Data-Explorer_<v>_universal.app.tar.gz` into a hidden folder next to the app, checks bundle id and version, renames the old app to `.<name>.old-<id>`, renames the new one into place (rollback if that fails), removes any quarantine flag and relaunches. The new app deletes the leftovers at startup |
+
+macOS preconditions: the app must run from a folder the user can write to (for example
+`~/Applications`). If it runs from the disk image or in a Gatekeeper-translocated location, the
+update stops with "Move EU Data Explorer to Applications first". For that reason, after a first
+install from the browser: move the app to `~/Applications`, start it once from there (this
+clears the translocation), and later updates need no Finder work and no "Open Anyway" (the
+archive is downloaded by the app, so it has no quarantine flag). Folders that need admin rights
+(`/Applications` of a standard user) are not handled: the update shows the message only.
+
 ## 3. Install click-paths (to be completed from the pilot)
 
 | OS | Steps | Notes |

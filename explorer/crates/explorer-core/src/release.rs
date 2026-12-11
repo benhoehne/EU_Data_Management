@@ -11,6 +11,8 @@
 //! Tauri-specific key flow and cannot read a OneDrive folder; keeping one verifier for both
 //! channels is simpler and is what the tests cover.
 
+pub mod swap;
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
