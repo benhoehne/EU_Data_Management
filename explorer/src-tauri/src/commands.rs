@@ -46,9 +46,10 @@ pub fn get_settings(state: State<'_, AppState>) -> SettingsView {
     view(&state)
 }
 
-/// Native folder dialog (blocking on the command thread, which is not the UI thread).
+/// Native folder dialog. Must be an `async` command: Tauri 2 runs synchronous commands on the
+/// main thread, and a blocking dialog there deadlocks the app on macOS (beachball, 2026-12-11).
 #[tauri::command]
-pub fn pick_folder(app: tauri::AppHandle) -> Option<String> {
+pub async fn pick_folder(app: tauri::AppHandle) -> Option<String> {
     app.dialog()
         .file()
         .blocking_pick_folder()
@@ -56,13 +57,14 @@ pub fn pick_folder(app: tauri::AppHandle) -> Option<String> {
         .map(|p| p.to_string_lossy().into_owned())
 }
 
+// async: may touch a OneDrive folder (slow, online-only files) - keep it off the UI thread
 #[tauri::command]
-pub fn check_folder(path: String) -> FolderCheck {
+pub async fn check_folder(path: String) -> FolderCheck {
     settings::check_folder(&PathBuf::from(path))
 }
 
 #[tauri::command]
-pub fn create_subfolder(path: String) -> CmdResult<String> {
+pub async fn create_subfolder(path: String) -> CmdResult<String> {
     settings::create_subfolder(&PathBuf::from(path))
         .map(|p| p.to_string_lossy().into_owned())
         .map_err(err)
@@ -97,8 +99,9 @@ fn shared_root(state: &AppState) -> CmdResult<PathBuf> {
         .ok_or_else(|| explorer_core::Error::NotConfigured.to_string())
 }
 
+// async: copies the snapshot out of the synced folder
 #[tauri::command]
-pub fn load_snapshot(state: State<'_, AppState>) -> CmdResult<LoadedSnapshot> {
+pub async fn load_snapshot(state: State<'_, AppState>) -> CmdResult<LoadedSnapshot> {
     let root = shared_root(&state)?;
     Loader {
         public_key: &state.public_key,
@@ -117,7 +120,7 @@ pub struct WrittenChangeset {
 
 /// Writes one harmless test changeset (sets the field `p0_test` on a fake entity).
 #[tauri::command]
-pub fn write_test_changeset(
+pub async fn write_test_changeset(
     state: State<'_, AppState>,
     base_snapshot_seq: u64,
 ) -> CmdResult<WrittenChangeset> {

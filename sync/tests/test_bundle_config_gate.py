@@ -54,3 +54,18 @@ def test_main_returns_nonzero_for_a_bad_file(tmp_path, capsys):
     assert gate.main(["x", str(bad)]) == 1
     assert "ERROR" in capsys.readouterr().out
     assert gate.main(["x", str(CONFIG)]) == 0
+
+
+def test_committed_commands_have_no_blocking_call_on_the_main_thread():
+    src = CONFIG.parent / "src"
+    for rs in src.glob("*.rs"):
+        assert gate.blocking_in_sync_commands(rs.read_text(encoding="utf-8")) == [], rs.name
+
+
+def test_sync_command_with_blocking_dialog_is_rejected():
+    bad = ("#[tauri::command]\npub fn pick_folder(app: AppHandle) -> Option<String> {\n"
+           "    app.dialog().file().blocking_pick_folder()\n}\n"
+           "#[tauri::command]\npub async fn ok(app: AppHandle) {\n"
+           "    app.dialog().file().blocking_pick_folder();\n}\n")
+    [issue] = gate.blocking_in_sync_commands(bad)
+    assert "pick_folder" in issue
