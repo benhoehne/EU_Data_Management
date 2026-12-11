@@ -267,6 +267,13 @@ dd { margin: 0; }
 .uf-inherited input, .uf-inherited select { color: var(--label-2); font-style: italic; }
 .uf-pending input, .uf-pending select { border-color: var(--info); border-style: dashed; }
 .uf-hint { min-height: 1.2em; }
+.uf-value { overflow-wrap: anywhere; white-space: pre-wrap; }
+.uf-readonly .uf-hint { display: flex; gap: var(--space-1); align-items: baseline; }
+.team-group h4, .column-group { margin: var(--space-3) 0 var(--space-2); font-size: var(--text-footnote); font-weight: 600; color: var(--label-2); text-transform: none; }
+.team-group:first-child h4 { margin-top: 0; }
+.team-others { border-top: 1px solid var(--separator); padding: var(--space-2) 0 0; margin-top: var(--space-2); }
+.team-others summary { cursor: pointer; font-size: var(--text-subhead); font-weight: 600; margin-bottom: var(--space-2); }
+.column-others { margin: var(--space-2) 0 0; }
 .uf-hint svg { vertical-align: -2px; }
 .uf-state { color: var(--info); }
 .uf-conflict, .uf-problem { color: var(--danger); }

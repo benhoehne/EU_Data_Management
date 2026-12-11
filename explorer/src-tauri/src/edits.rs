@@ -16,11 +16,13 @@ use explorer_core::query::Entity;
 use explorer_core::reconcile::{
     conflict_views, resolve_conflict, ConflictAction, ConflictView, Resolution,
 };
+use explorer_core::teams::{team_views, teams_of, Team, TeamView};
 use explorer_core::Error;
 use rusqlite::Connection;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::browse::with_snapshot;
 use crate::state::{AppState, CurrentSnapshot};
 
 type CmdResult<T> = Result<T, String>;
@@ -293,7 +295,8 @@ pub async fn list_fields(app: AppHandle) -> CmdResult<Vec<FieldDef>> {
     .await
 }
 
-/// "Add field" (D13: everyone may). `entities` has `proposals`, `projects` or both; the call is
+/// "Add field" (D13: everyone may). `team` (contract v1.3) makes it a team field; the user must
+/// be a member of that team (refused here and again by the ingest). `entities` has `proposals`, `projects` or both; the call is
 /// all or nothing. Archiving is deliberately not offered here.
 #[tauri::command]
 pub async fn define_field(
@@ -303,6 +306,7 @@ pub async fn define_field(
     label: String,
     field_type: FieldType,
     choices: Option<Vec<String>>,
+    team: Option<String>,
 ) -> CmdResult<Vec<String>> {
     let entities = entities
         .iter()
@@ -310,8 +314,16 @@ pub async fn define_field(
         .collect::<CmdResult<Vec<_>>>()?;
     with_queue(app, true, move |conn, snap, _, queue| {
         let mut editor = Editor::new(conn, queue, snap.seq);
-        editing_view::create_fields(&mut editor, &entities, &key, &label, field_type, choices)
-            .map_err(err)
+        editing_view::create_fields_for_team(
+            &mut editor,
+            &entities,
+            &key,
+            &label,
+            field_type,
+            choices,
+            team.as_deref(),
+        )
+        .map_err(err)
     })
     .await
 }
@@ -326,6 +338,36 @@ pub async fn add_choices(
         Editor::new(conn, queue, snap.seq)
             .add_choices(&field_id, &values)
             .map_err(err)
+    })
+    .await
+}
+
+// ----------------------------------------------------------------------------- teams
+
+/// All teams of the snapshot with their members (Settings identity picker, field grouping).
+/// `mine` says whether the name in Settings belongs to the team. Empty without a snapshot or
+/// for a snapshot older than contract v1.3.
+#[tauri::command]
+pub async fn list_teams(app: AppHandle) -> CmdResult<Vec<TeamView>> {
+    let state = app.state::<AppState>();
+    if state.current.lock().expect("current lock").is_none() {
+        return Ok(Vec::new());
+    }
+    with_snapshot(app, |conn, _, state| {
+        team_views(conn, &state.user()).map_err(err)
+    })
+    .await
+}
+
+/// The teams the current user (the name in Settings) belongs to.
+#[tauri::command]
+pub async fn my_teams(app: AppHandle) -> CmdResult<Vec<Team>> {
+    let state = app.state::<AppState>();
+    if state.current.lock().expect("current lock").is_none() {
+        return Ok(Vec::new());
+    }
+    with_snapshot(app, |conn, _, state| {
+        teams_of(conn, &state.user()).map_err(err)
     })
     .await
 }

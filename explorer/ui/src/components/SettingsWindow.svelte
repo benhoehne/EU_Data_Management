@@ -14,6 +14,8 @@
     t,
     type Locale,
   } from "../lib/i18n/index.svelte";
+  import { memberChoices, nameKey, teamsOfName } from "../lib/teams";
+  import { teams } from "../lib/teams.svelte";
   import type { SnapshotInfo, StatusMessage, UpdateOffer } from "../lib/types";
   import Status from "./Status.svelte";
 
@@ -70,9 +72,28 @@
     }
   }
 
+  // B9: the name is picked from the published member list; "Other…" keeps a free text for people in no team
+  const OTHER = "__other__";
+  let forceOther = $state(false);
+  const choices = $derived(memberChoices(teams.all));
+  const matched = $derived(choices.find((c) => nameKey(c.name) === nameKey(user)));
+  const picked = $derived(forceOther || !matched ? OTHER : matched.name);
+  const userTeams = $derived(teamsOfName(teams.all, user));
+
+  async function pickName(value: string) {
+    if (value === OTHER) {
+      forceOther = true;
+      return;
+    }
+    forceOther = false;
+    user = value;
+    await saveUser();
+  }
+
   async function saveUser() {
     try {
       await save(app.settings?.shared_root ?? null);
+      await teams.load();
     } catch (e) {
       folderStatus = { kind: "error", text: errorText(e) };
     }
@@ -182,6 +203,7 @@
     void (async () => {
       await app.init();
       await refreshInfo();
+      await teams.load();
       const root = app.settings?.shared_root;
       if (root) await describeFolder(root).catch((e) => (folderStatus = { kind: "error", text: errorText(e) }));
       await checkForUpdate();
@@ -215,11 +237,35 @@
     <p>{t("settings.folderLabel")} <code>{app.settings?.shared_root ?? t("settings.notSet")}</code></p>
     <div class="row">
       <button type="button" class="primary" onclick={pick}>{t("settings.choose")}</button>
-      <label>
-        {t("settings.yourName")}
-        <input type="text" autocomplete="off" bind:value={user} onchange={saveUser} />
-      </label>
+      {#if choices.length}
+        <label>
+          {t("settings.yourName")}
+          <select value={picked} onchange={(e) => pickName(e.currentTarget.value)} aria-describedby="name-hint">
+            {#each choices as c (c.name)}
+              <option value={c.name}>{t("settings.nameMember", { name: c.name, teams: c.teams.map((x) => x.label).join(", ") })}</option>
+            {/each}
+            <option value={OTHER}>{t("settings.nameOther")}</option>
+          </select>
+        </label>
+        {#if picked === OTHER}
+          <label>
+            {t("settings.nameOtherLabel")}
+            <input type="text" autocomplete="off" bind:value={user} onchange={saveUser} aria-describedby="name-hint" />
+          </label>
+        {/if}
+      {:else}
+        <label>
+          {t("settings.yourName")}
+          <input type="text" autocomplete="off" bind:value={user} onchange={saveUser} aria-describedby="name-hint" />
+        </label>
+      {/if}
     </div>
+    <p id="name-hint" class="muted small">{t("settings.nameHint")}</p>
+    {#if teams.all.length}
+      <p class="small" role="status">
+        {userTeams.length ? t("settings.nameTeams", { teams: userTeams.map((x) => x.label).join(", ") }) : t("settings.nameNoTeam")}
+      </p>
+    {/if}
     <Status status={folderStatus} />
     {#if canCreate}
       <button type="button" class="primary" onclick={create}>{t("settings.create")}</button>

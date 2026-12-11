@@ -8,6 +8,8 @@
   import { keyFromLabel, KEY_PATTERN } from "../lib/fieldkey";
   import type { Entity, FieldType } from "../lib/types";
   import { msg, t } from "../lib/i18n/index.svelte";
+  import { defaultFieldTeam } from "../lib/teams";
+  import { teams } from "../lib/teams.svelte";
   import { ui } from "../lib/ui.svelte";
   import Sheet from "./Sheet.svelte";
 
@@ -19,6 +21,8 @@
   let type = $state<FieldType>("text");
   let choices = $state("");
   let entities = $state<Entity[]>(["proposals"]);
+  /** "" = shared (all); else the key of one of the user's own teams. */
+  let team = $state("");
   let problem = $state<string | null>(null);
   let busy = $state(false);
 
@@ -30,6 +34,7 @@
       type = "text";
       choices = "";
       entities = [browse.entity];
+      team = defaultFieldTeam(teams.mine) ?? "";
       problem = null;
     }
   });
@@ -50,7 +55,7 @@
     if (type === "choice" && !list.length) return (problem = t("addfield.needValues"));
     busy = true;
     try {
-      await api.defineField(entities, key, label.trim(), type, type === "choice" ? list : null);
+      await api.defineField(entities, key, label.trim(), type, type === "choice" ? list : null, team || null);
       ui.addFieldOpen = false;
       edits.notice = msg("info", "addfield.queued", { label: label.trim() });
       await edits.afterChange();
@@ -94,6 +99,17 @@
       <label class="field">{t("addfield.values")}
         <textarea rows="4" bind:value={choices}></textarea>
       </label>
+    {/if}
+    {#if teams.all.length}
+      <label class="field">{t("addfield.team")}
+        <select bind:value={team} aria-describedby="addfield-team-hint">
+          {#each teams.mine as own (own.key)}<option value={own.key}>{own.label}</option>{/each}
+          <option value="">{t("addfield.teamShared")}</option>
+        </select>
+      </label>
+      <p id="addfield-team-hint" class="small muted">
+        {team ? t("addfield.teamHint", { team: teams.label(team) }) : teams.mine.length ? t("addfield.sharedHint") : t("addfield.noTeamHint")}
+      </p>
     {/if}
     <fieldset>
       <legend>{t("addfield.for")}</legend>

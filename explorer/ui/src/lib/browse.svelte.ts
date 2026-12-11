@@ -11,6 +11,7 @@ import type {
   ViewMeta,
   QueryAnswer,
 } from "./types";
+import { teams } from "./teams.svelte";
 import { ui } from "./ui.svelte";
 
 export const PAGE = 200; // rows per request (the backend allows up to 500)
@@ -69,6 +70,21 @@ class Browse {
     return this.columnKeys.map((k) => all.find((c) => c.key === k)).filter((c): c is Column => !!c);
   });
 
+  /**
+   * The columns the table asks for: `visible` without the columns of other teams while "show other
+   * teams' fields" is off. `visible` itself is kept, so switching the preference back loses nothing.
+   */
+  effective = $derived.by<string[]>(() => {
+    const all = this.meta?.columns ?? [];
+    return this.visible.filter((k) => {
+      const column = all.find((c) => c.key === k);
+      return !column || !teams.isHidden(column);
+    });
+  });
+
+  /** Columns the chooser and the filters list (other teams' only while they are shown). */
+  listed = $derived.by<Column[]>(() => (this.meta?.columns ?? []).filter((c) => !teams.isHidden(c)));
+
   /** Filters other than the search (badge on the Filters button). */
   filterCount = $derived(this.chips.filter((c) => c.key !== "q").length);
 
@@ -93,7 +109,7 @@ class Browse {
       direction: this.sort?.dir ?? null,
       page,
       page_size: PAGE,
-      columns: this.visible,
+      columns: this.effective,
     };
   }
 
@@ -277,6 +293,12 @@ class Browse {
     await this.refresh(false, false);
   }
 
+  /** "Show other teams' fields" was switched: the table asks for other columns now. */
+  async setShowOtherTeams(on: boolean) {
+    teams.setShowOthers(on);
+    await this.refresh(false, false);
+  }
+
   // ---- selection and the inspector record ----
   selectIndex(index: number | null) {
     this.selectedIndex = index;
@@ -364,3 +386,4 @@ class Browse {
 }
 
 export const browse = new Browse();
+

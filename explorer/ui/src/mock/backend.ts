@@ -5,7 +5,7 @@
 // good enough to exercise the screens. It is never part of the production bundle (see main.ts).
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
-import { createEditing } from "./editing";
+import { createEditing, MOCK_TEAMS, teamsOfUser } from "./editing";
 import type {
   Cell,
   Column,
@@ -72,6 +72,9 @@ const COLUMNS: Column[] = [
   { key: "field:pi", label: "PI", kind: "text", filter: "contains", default: false },
   { key: "field:amount", label: "Amount (user)", kind: "number", filter: "range", default: false },
   { key: "field:due_date", label: "Due date (user)", kind: "day", filter: "range", default: false },
+  // B9: team fields (the columns carry `team_key`, like the real `Column`)
+  { key: "field:review_state", label: "Review state", kind: "enum", filter: "multi", default: false, team_key: "team_alpha" },
+  { key: "field:budget_note", label: "Budget note", kind: "text", filter: "contains", default: false, team_key: "team_beta" },
 ];
 
 interface Rec {
@@ -109,6 +112,9 @@ function makeRecords(entity: Entity, n: number): Rec[] {
         "field:pi": PIS[Math.floor(rnd() * PIS.length)] || null,
         "field:amount": amount,
         "field:due_date": rnd() < 0.5 ? null : `${year}-${pad(month)}-${pad(day)}`,
+        // team fields: derived from the index, not from the PRNG, so the older data stays as it was
+        "field:review_state": i % 4 === 0 ? null : ["Draft", "In review", "Approved"][i % 3],
+        "field:budget_note": i % 5 === 0 ? "Cap agreed" : null,
       },
     });
   }
@@ -187,7 +193,7 @@ export function createBackend(options: MockOptions = {}) {
     loads: 0,
   };
 
-  const editing = createEditing({ data, me: state.settings.user, calls });
+  const editing = createEditing({ data, me: state.settings.user, user: () => state.settings.user, calls });
   editing.sim.offline = options.offline ?? false;
 
   const snapshot = () => ({
@@ -285,6 +291,23 @@ export function createBackend(options: MockOptions = {}) {
         { id: "f-pi", key: "pi", label: "PI", type: "text", value: (r.v["field:pi"] as string) ?? null, value_version: 2, updated_by: "anna", updated_at: "2026-03-02T09:12:00Z", inherited_from: null },
         { id: "f-amount", key: "amount", label: "Amount (user)", type: "number", value: r.v["field:amount"] === null ? null : String(r.v["field:amount"]), value_version: 0, updated_by: null, updated_at: null, inherited_from: null },
         { id: "f-due", key: "due_date", label: "Due date (user)", type: "date", value: (r.v["field:due_date"] as string) ?? null, value_version: 0, updated_by: null, updated_at: null, inherited_from: null },
+        ...MOCK_TEAMS.map((team, n) => {
+          const key = n === 0 ? "review_state" : "budget_note";
+          return {
+            id: `f-${n === 0 ? "rst" : "bud"}-${entity === "proposals" ? "p" : "q"}`,
+            key,
+            label: n === 0 ? "Review state" : "Budget note",
+            type: n === 0 ? "choice" : "text",
+            value: (r.v[`field:${key}`] as string) ?? null,
+            value_version: 0,
+            updated_by: null,
+            updated_at: null,
+            inherited_from: null,
+            team_key: team.key,
+            team_label: team.label,
+            editable_by_me: teamsOfUser(state.settings.user).some((t) => t.key === team.key),
+          };
+        }),
       ],
     };
   }
@@ -345,6 +368,8 @@ export function createBackend(options: MockOptions = {}) {
             { id: "f-pi", key: "pi", label: "PI", type: "text" },
             { id: "f-amount", key: "amount", label: "Amount (user)", type: "number" },
             { id: "f-due", key: "due_date", label: "Due date (user)", type: "date" },
+            { id: "f-rst", key: "review_state", label: "Review state", type: "choice", team_key: "team_alpha" },
+            { id: "f-bud", key: "budget_note", label: "Budget note", type: "text", team_key: "team_beta" },
           ],
           total: data[args.entity as Entity].length,
         };

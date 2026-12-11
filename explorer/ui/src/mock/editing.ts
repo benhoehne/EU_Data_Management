@@ -22,6 +22,8 @@ import type {
   PendingSummary,
   RecordBrief,
   SendOutcome,
+  Team,
+  TeamView,
 } from "../lib/types";
 
 export interface MockRecord {
@@ -59,9 +61,22 @@ const ENTITY_OF: Record<EntityType, Entity> = { proposal: "proposals", project: 
 
 const PRIORITIES = ["low", "medium", "high"];
 
-function def(id: string, entity: EntityType, key: string, label: string, type: FieldType, choices: string[] | null = null): FieldDef {
-  return { id, entity_type: entity, key, label, field_type: type, is_match_key: key === "pi", choices, owner: "user", archived: false, pending: false };
+function def(id: string, entity: EntityType, key: string, label: string, type: FieldType, choices: string[] | null = null, team?: string): FieldDef {
+  return { id, entity_type: entity, key, label, field_type: type, is_match_key: key === "pi", choices, owner: "user", archived: false, pending: false, ...(team ? { team_key: team } : {}) };
 }
+
+// B9: two synthetic teams. "Bob Sample" is in both; the default mock user ("tester") is in none.
+export const MOCK_TEAMS: { key: string; label: string; members: string[] }[] = [
+  { key: "team_alpha", label: "Team Alpha", members: ["Alice Example", "Bob Sample"] },
+  { key: "team_beta", label: "Team Beta", members: ["Bob Sample", "Carol Demo"] },
+];
+
+/** Twin of `explorer_core::teams::user_key`. */
+const userKey = (name: string) => (name.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 40).replace(/^_+|_+$/g, "") || "user").toLowerCase();
+export const teamsOfUser = (user: string): Team[] =>
+  MOCK_TEAMS.filter((t) => t.members.some((m) => userKey(m) === userKey(user))).map(({ key, label }) => ({ key, label }));
+export const mockTeamViews = (user: string): TeamView[] =>
+  MOCK_TEAMS.map((t) => ({ ...t, mine: t.members.some((m) => userKey(m) === userKey(user)) }));
 
 export function baseFields(): FieldDef[] {
   const out: FieldDef[] = [];
@@ -73,13 +88,15 @@ export function baseFields(): FieldDef[] {
     out.push(def(`f-prio-${s}`, e, "priority", "Priority", "choice", [...PRIORITIES]));
     out.push(def(`f-rev-${s}`, e, "reviewed", "Reviewed", "bool"));
     out.push(def(`f-contact-${s}`, e, "contact", "Contact person", "user"));
+    out.push(def(`f-rst-${s}`, e, "review_state", "Review state", "choice", ["Draft", "In review", "Approved"], "team_alpha"));
+    out.push(def(`f-bud-${s}`, e, "budget_note", "Budget note", "text", null, "team_beta"));
   }
   return out;
 }
 
-const COLUMN_OF: Record<string, string> = { pi: "field:pi", amount: "field:amount", due_date: "field:due_date" };
+const COLUMN_OF: Record<string, string> = { pi: "field:pi", amount: "field:amount", due_date: "field:due_date", review_state: "field:review_state", budget_note: "field:budget_note" };
 
-export function createEditing(opts: { data: Data; me: string; calls: { cmd: string; args: unknown }[] }) {
+export function createEditing(opts: { data: Data; me: string; user?: () => string; calls: { cmd: string; args: unknown }[] }) {
   const { data } = opts;
   const fields = baseFields();
   const entries: Entry[] = [];
@@ -91,6 +108,15 @@ export function createEditing(opts: { data: Data; me: string; calls: { cmd: stri
   let nextId = 1;
   const id = () => `e-${nextId++}`;
   const sim = { offline: false, applyNext: "applied" as "applied" | "conflict", userFolderError: null as string | null, pickConflict: 0 };
+
+  /** The name in Settings (can change while the mock runs). */
+  const user = () => opts.user?.() ?? opts.me;
+  const isMember = (teamKey: string) => teamsOfUser(user()).some((t) => t.key === teamKey);
+  const teamLabel = (teamKey: string) => MOCK_TEAMS.find((t) => t.key === teamKey)?.label ?? teamKey;
+  /** Same wording as the core (`Editor`) and the ingest. */
+  function refuseUnlessMember(d: FieldDef) {
+    if (d.team_key && !isMember(d.team_key)) throw `only members of ${teamLabel(d.team_key)} can change this field`;
+  }
 
   const recOf = (entity: Entity, rid: string) => data[entity].find((r) => r.id === rid);
   const brief = (entity: EntityType, rid: string): RecordBrief | null => {
@@ -209,6 +235,7 @@ export function createEditing(opts: { data: Data; me: string; calls: { cmd: stri
           inherited_from: inheritedFrom,
           inherited_value: inheritedValue,
           suggestions,
+          ...(d.team_key ? { team_label: teamLabel(d.team_key), editable_by_me: isMember(d.team_key) } : {}),
         };
       });
     return { id: rid, entity_type: et, redirected_from: null, fields: list };
@@ -219,6 +246,7 @@ export function createEditing(opts: { data: Data; me: string; calls: { cmd: stri
     const d = fieldById(fid);
     if (!d) throw "unknown field";
     if (d.archived || d.owner !== "user") throw "this field cannot be edited";
+    refuseUnlessMember(d);
     const to = parse(d, input);
     const existing = liveCell(rid, fid).filter((e) => e.state === "queued");
     const base = d.pending ? null : stored(entity, rid, d);
@@ -422,7 +450,7 @@ export function createEditing(opts: { data: Data; me: string; calls: { cmd: stri
         c.status = e.decision === "accept" ? "accepted" : "rejected";
         if (e.decision === "accept" && merging(c.kind)) {
           candidateDefs.filter((o) => o.status === "open" && [o.l, o.r].some((x) => x === c.l || x === c.r)).forEach((o) => (o.status = "superseded"));
-          merges.unshift({ id: `m-${merges.length + 1}`, survivor: c.l, merged: c.r, by: opts.me, at: "2026-12-11T11:30:00Z", undone: false, candidate: c.id });
+          merges.unshift({ id: `m-${merges.length + 1}`, survivor: c.l, merged: c.r, by: user(), at: "2026-12-11T11:30:00Z", undone: false, candidate: c.id });
         }
       }
       if (e.op === "undo_merge") {
@@ -454,7 +482,8 @@ export function createEditing(opts: { data: Data; me: string; calls: { cmd: stri
           current: e.current ?? null,
           candidate: cand ? plainCandidate(entry(cand)) : null,
           decision: e.decision ?? null,
-          actions: e.op === "set_value" ? ["reapply_on_current", "discard"] : ["discard"],
+          // a team refusal can only be discarded (the core does not offer "re-apply" to a non-member)
+          actions: e.op === "set_value" && !(fieldById(e.field!)?.team_key && !isMember(fieldById(e.field!)!.team_key!)) ? ["reapply_on_current", "discard"] : ["discard"],
         };
       });
   }
@@ -548,10 +577,18 @@ export function createEditing(opts: { data: Data; me: string; calls: { cmd: stri
         e.willConflict = false;
         return "requeued";
       }
+      case "list_teams":
+        return mockTeamViews(user());
+      case "my_teams":
+        return teamsOfUser(user());
       case "list_fields":
         return allFields().map(withChoices);
       case "define_field": {
         const ets = (args.entities as Entity[]).map((e) => SINGULAR[e]);
+        if (args.team) {
+          if (!MOCK_TEAMS.some((t) => t.key === args.team)) throw `unknown team '${args.team}'`;
+          if (!isMember(args.team)) throw `only members of ${teamLabel(args.team)} can change this field`;
+        }
         if (!ets.length) throw "choose proposals, projects or both";
         if (!/^[a-z][a-z0-9_]{0,63}$/.test(args.key)) throw "the key must start with a letter and use a-z, 0-9 and _ (64 characters at most)";
         for (const et of ets) if (allFields().some((f) => f.entity_type === et && f.key === args.key)) throw `a field with the key '${args.key}' already exists`;
@@ -562,7 +599,7 @@ export function createEditing(opts: { data: Data; me: string; calls: { cmd: stri
             id: id(),
             op: "define_field",
             state: "queued",
-            fieldDef: { ...def(fid, et, args.key, args.label, args.fieldType, args.fieldType === "choice" ? (args.choices as string[]).map((c) => c.trim()).filter(Boolean) : null), pending: true },
+            fieldDef: { ...def(fid, et, args.key, args.label, args.fieldType, args.fieldType === "choice" ? (args.choices as string[]).map((c) => c.trim()).filter(Boolean) : null, args.team ?? undefined), pending: true },
           });
           return fid;
         });
@@ -570,6 +607,7 @@ export function createEditing(opts: { data: Data; me: string; calls: { cmd: stri
       case "add_choices": {
         const d = fieldById(args.fieldId);
         if (!d || d.field_type !== "choice") throw "only choice fields have choices";
+        refuseUnlessMember(d);
         const fresh = [...new Set((args.values as string[]).map((v) => v.trim()).filter((v) => v && !d.choices?.includes(v)))];
         if (!(args.values as string[]).some((v) => v.trim())) throw "enter at least one value";
         if (fresh.length) entries.push({ id: id(), op: "add_choices", state: "queued", field: args.fieldId, choices: fresh });

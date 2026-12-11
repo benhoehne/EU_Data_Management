@@ -3,6 +3,7 @@
   // pop-up-buttons.md, toggles.md, pickers.md, combo-boxes.md). Edits are committed on Enter
   // / leaving the field / choosing; Escape puts the old value back. The value on screen is the
   // pending one until a snapshot confirms it, marked with icon + words (never colour alone).
+  import Lock from "@lucide/svelte/icons/lock";
   import Clock from "@lucide/svelte/icons/clock";
   import Plus from "@lucide/svelte/icons/plus";
   import Send from "@lucide/svelte/icons/send";
@@ -94,6 +95,22 @@
     }
   }
 
+  // B9: a team field of another team is shown, not edited (the core refuses the edit anyway). Plain
+  // text, not a disabled input that looks editable. There are no logins, so the note says who can.
+  const readOnly = $derived(field.editable_by_me === false);
+  const teamName = $derived(field.team_label ?? def.team_key ?? "");
+  const readText = $derived(
+    source === null
+      ? null
+      : type === "bool"
+        ? source === "true"
+          ? t("common.yes")
+          : t("common.no")
+        : type === "number"
+          ? editableNumber(source)
+          : source,
+  );
+
   const stateLabel = $derived(
     field.pending?.state === "queued"
       ? t("field.unsent")
@@ -105,7 +122,14 @@
   );
 </script>
 
-<div class="uf" class:uf-pending={live} class:uf-inherited={inherited}>
+{#if readOnly}
+  <div class="uf uf-readonly" data-key={def.key} role="group" aria-labelledby="{inputId}-label">
+    <div class="uf-label" id="{inputId}-label">{def.label}</div>
+    <div class="uf-value" aria-describedby={hintId}>{#if readText === null}<span class="muted">{t("common.blank")}</span>{:else}{readText}{/if}</div>
+    <div id={hintId} class="uf-hint small muted"><Lock size={14} aria-hidden="true" /> {t("teams.readonly", { team: teamName })}</div>
+  </div>
+{:else}
+<div class="uf" class:uf-pending={live} class:uf-inherited={inherited} data-key={def.key}>
   <label for={inputId} class="uf-label">{def.label}</label>
 
   {#if type === "choice"}
@@ -196,3 +220,4 @@
     {/if}
   </div>
 </div>
+{/if}

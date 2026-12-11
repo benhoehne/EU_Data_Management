@@ -12,7 +12,7 @@
   const LIMIT = 12;
   let expanded = $state<Record<string, boolean>>({});
 
-  const filterable = $derived((browse.meta?.columns ?? []).filter((c) => c.filter !== "none"));
+  const filterable = $derived(browse.listed.filter((c) => c.filter !== "none"));
 
   function items(column: Column) {
     const facet = browse.facets.find((f) => f.key === column.key)?.items ?? [];
