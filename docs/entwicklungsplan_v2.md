@@ -163,7 +163,7 @@ progress.md   stays at the root
 | D12 | CSV dialect | proposed | UTF-8 with BOM, separator configurable, default `;`; decimal separator default `,` (owner 2026-12-11) |
 | D13 | Who may create new fields | **decided 2026-12-11 (owner)** | Everyone may create; field definitions become active on ingest; operator can archive. The operator predefines fields from a local, git-ignored file (`portal-sync fields apply`); dropdown values can be added later (`add_choices`, contract v1.2), never removed or renamed. Optional admin list in the manifest. Field type `match_key` reserved for fields used by matching (PI is the first, predefined by the operator) |
 | D14 | Notification on failed cycle | proposed | Console report only (runs are manual and attended) |
-| D18 | Teams (groups) and shared field sets | **decided 2026-12-11 (owner)** | **Option B** (step B9): teams organise fields and views; editing a team's fields limited to its members, checked by the app and at ingest; no real access control. Membership maintained by the operator in a local file (`portal-sync teams apply`). The owner's list fields (Status, Fachgebiet, Berater, Institut, …) become the owner's team fields |
+| D18 | Teams (groups) and shared field sets | **decided 2026-12-11 (owner)** | **Option B** (step B9): teams organise fields and views; editing a team's fields limited to its members, checked by the app and at ingest; no real access control. Membership maintained by the operator in a local file (`portal-sync teams apply`). The owner's list fields (Status, Fachgebiet, Berater, Institut, …) become the owner's team fields. **Plus personal fields** (B9a): editable only by their creator, hidden for others by default |
 
 ---
 
@@ -732,6 +732,14 @@ permissions (option C).
 **Decided 2026-12-11 (owner):** option **B**; other teams can see a team's fields (hidden by
 default, one click); membership maintained by the **operator** via a local file; the owner's
 existing list fields become the owner's team fields.
+
+**Added 2026-12-11 (owner): personal fields (step B9a).** Users who are in no team can only
+create shared fields (as built). In addition, every user can create **personal fields**: only the
+creator can edit them (values, dropdown values, archive); others do not see them by default and
+can show them read-only, like another team's fields. They go through the operator like every
+other change, so they are backed up. Not real privacy (the snapshot is readable by everyone).
+Contract v1.4 (owner of a field definition), new migration, guard in app core and ingest; UI after
+G-D2 fixes.
 
 ### ⛩ G6 – Core parity
 All parity tests (query, export) green on Windows and macOS.
