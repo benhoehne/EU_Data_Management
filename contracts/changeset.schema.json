@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://eu-data-management.invalid/contracts/changeset.schema.json",
-  "title": "Changeset (contract format_version 1, frozen G3 2026-12-11; add_choices added in contract v1.2, team on define_field in v1.3)",
+  "title": "Changeset (contract format_version 1, frozen G3 2026-12-11; add_choices added in contract v1.2, team on define_field in v1.3, personal on define_field in v1.4)",
   "description": "One file written by the Explorer app to inbox/<user>/ and applied idempotently by the operator ingest (portal-sync). Operations are applied in order. A changeset never contains portal data.",
   "type": "object",
   "additionalProperties": false,
@@ -61,7 +61,7 @@
       ]
     },
     "set_value": {
-      "description": "Set (or clear with null) one user-field value. Contract v1.3: conflict if the field is a team field and the author is not a member of its team. Conflict if the stored value_version differs from base_value_version (0 = no value stored yet). Values are stored as text; the field type decides the accepted JSON type: text/choice/user/date string (date = YYYY-MM-DD), number JSON number, bool JSON boolean.",
+      "description": "Set (or clear with null) one user-field value. Contract v1.3: conflict if the field is a team field and the author is not a member of its team; contract v1.4: or a personal field of another user. Conflict if the stored value_version differs from base_value_version (0 = no value stored yet). Values are stored as text; the field type decides the accepted JSON type: text/choice/user/date string (date = YYYY-MM-DD), number JSON number, bool JSON boolean.",
       "type": "object",
       "additionalProperties": false,
       "required": ["op", "entity_type", "entity_id", "field_id", "base_value_version", "value"],
@@ -98,14 +98,30 @@
           "description": "Contract v1.3, optional: key of a team (published in teams). Makes the field a team field; only members of that team can change it. The author must be a member of the team, otherwise the operation conflicts. Absent = global field.",
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        "personal": {
+          "description": "Contract v1.4, optional: true makes it a personal field. The owner is the changeset author (never a free-text value); only the owner can set values, add dropdown values or archive it (others conflict at ingest). Exclusive with team and is_match_key. Absent or false = not personal.",
+          "type": "boolean",
+          "default": false
         }
       },
-      "if": { "properties": { "type": { "const": "choice" } } },
-      "then": { "required": ["choices"] },
-      "else": { "not": { "required": ["choices"] } }
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "choice" } } },
+          "then": { "required": ["choices"] },
+          "else": { "not": { "required": ["choices"] } }
+        },
+        {
+          "if": { "properties": { "personal": { "const": true } }, "required": ["personal"] },
+          "then": {
+            "not": { "required": ["team"] },
+            "properties": { "is_match_key": { "const": false } }
+          }
+        }
+      ]
     },
     "archive_field": {
-      "description": "Archive a user field (hidden, values kept). The predefined match key pi cannot be archived. Contract v1.3: conflict if the field is a team field and the author is not a member of its team.",
+      "description": "Archive a user field (hidden, values kept). The predefined match key pi cannot be archived. Contract v1.3: conflict if the field is a team field and the author is not a member of its team; contract v1.4: or a personal field of another user.",
       "type": "object",
       "additionalProperties": false,
       "required": ["op", "field_id"],
@@ -115,7 +131,7 @@
       }
     },
     "add_choices": {
-      "description": "Append values to an existing choice field (contract v1.2, additive; plan D13). Never removes or renames a value. Values already present are ignored (idempotent; if all are present the result is applied with no change). Conflict if the field is unknown, archived or not of type choice. The field may be defined by an earlier operation of the same changeset. Contract v1.3: also a conflict if the field is a team field and the author is not a member of its team.",
+      "description": "Append values to an existing choice field (contract v1.2, additive; plan D13). Never removes or renames a value. Values already present are ignored (idempotent; if all are present the result is applied with no change). Conflict if the field is unknown, archived or not of type choice. The field may be defined by an earlier operation of the same changeset. Contract v1.3: also a conflict if the field is a team field and the author is not a member of its team; contract v1.4: or a personal field of another user.",
       "type": "object",
       "additionalProperties": false,
       "required": ["op", "field_id", "choices"],

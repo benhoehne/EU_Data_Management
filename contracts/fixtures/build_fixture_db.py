@@ -11,7 +11,8 @@ Content (enough for Python and Rust tests of every contract feature):
   * 4 proposals, 3 projects (+ partners, one proposal->project link)
   * user fields: ``pi`` (match key, predefined), ``notes`` (text), ``priority`` (choice),
     one archived field; teams ``team_a`` (alice, bob) and ``team_b`` (carol) with the team
-    field ``review_state`` (team_a); all other fields are global (contract v1.3)
+    field ``review_state`` (team_a); a personal text field ``alice_todo`` of alice (contract v1.4);
+    all other fields are global (contract v1.3)
   * entity_field_values with versions > 1, edit_log, applied_changesets (one per status)
   * match_candidates in every status/kind, one merge (``merged_into`` set) and one undone merge
 """
@@ -342,6 +343,18 @@ def populate(con: sqlite3.Connection) -> None:
         "team_key": "team_a",
     })
     value("proposal", "p1", f_review, "in review", 1, "alice", T1)
+
+    # personal field (contract v1.4): only alice (also a team_a member) can change it; bob (same
+    # team, not the owner), carol and dave cannot.
+    f_todo = uid("f:alice_todo")
+    insert(con, "field_definitions", {
+        "id": f_todo, "entity_type": "proposal", "key": "alice_todo",
+        "label": "Alice's to-do", "type": "text",
+        "is_match_key": 0, "choices_json": None,
+        "owner": "user", "created_by": "alice", "created_at": T1, "archived_at": None,
+        "team_key": None, "owner_user": "alice",
+    })
+    value("proposal", "p1", f_todo, "call the partner", 1, "alice", T1)
 
     # earlier acronyms (``acronym_history``; entity_type is the plural name)
     for etype, eid, acronym in (

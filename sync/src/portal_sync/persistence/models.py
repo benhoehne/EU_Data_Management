@@ -143,6 +143,8 @@ class FieldDefinition(Base):
     archived_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
     # contract v1.3 (migration 0009): NULL = global field, else the key of a team
     team_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # contract v1.4 (migration 0010): NULL = not personal, else the sanitised name of the creator
+    owner_user: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
     __table_args__ = (
         UniqueConstraint("entity_type", "key", name="uq_field_definitions_entity_key"),

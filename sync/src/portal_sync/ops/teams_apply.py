@@ -153,7 +153,7 @@ def apply_teams(
                 lines.append(f"{tag}: member '{member}' is not in the file "
                              "(kept; --remove-missing removes)")
         rows = session.execute(
-            text("SELECT id, entity_type, key, owner, created_by, archived_at, is_match_key, team_key "
+            text("SELECT id, entity_type, key, owner, created_by, archived_at, is_match_key, team_key, owner_user "
                  "FROM field_definitions WHERE key IN :keys ORDER BY key, entity_type")
             .bindparams(bindparam("keys", expanding=True)),
             {"keys": list(spec.fields)},
@@ -170,6 +170,9 @@ def apply_teams(
                     errors.append(f"{tag}: {name} is a portal field and cannot be assigned")
                 elif row["archived_at"]:
                     errors.append(f"{tag}: {name} is archived; the operator must decide")
+                elif row["owner_user"]:
+                    errors.append(f"{tag}: {name} is a personal field of {row['owner_user']} "
+                                  "and cannot be assigned to a team")
                 elif row["is_match_key"]:
                     errors.append(f"{tag}: {name} is a match key and stays global")
                 elif row["created_by"] == "system":

@@ -176,6 +176,10 @@ def _mutations():
         "define_field team not a key": mutate(lambda d: ops(d)[0].update(team="Team A")),
         "define_field team empty": mutate(lambda d: ops(d)[0].update(team="")),
         "define_field team not a string": mutate(lambda d: ops(d)[0].update(team=["team_a"])),
+        "define_field personal and team": mutate(lambda d: ops(d)[8].update(team="team_a")),
+        "define_field personal not a boolean": mutate(lambda d: ops(d)[8].update(personal="yes")),
+        "define_field personal match key": mutate(lambda d: ops(d)[8].update(is_match_key=True)),
+        "define_field personal with an owner": mutate(lambda d: ops(d)[8].update(owner="bob")),
         "naive timestamp": mutate(lambda d: d.update(created_at="2026-03-15T09:30:00")),
     }
 

@@ -12090,12 +12090,30 @@
  ],
  "column_team_keys": {
   "proposals": {
+   "field:alice_todo": null,
    "field:amount": null,
    "field:due_date": null,
    "field:notes": null,
    "field:pi": null,
    "field:priority": null,
    "field:review_state": "team_a"
+  },
+  "projects": {
+   "field:amount": null,
+   "field:notes": null,
+   "field:pi": null,
+   "field:priority": null
+  }
+ },
+ "column_owner_users": {
+  "proposals": {
+   "field:alice_todo": "alice",
+   "field:amount": null,
+   "field:due_date": null,
+   "field:notes": null,
+   "field:pi": null,
+   "field:priority": null,
+   "field:review_state": null
   },
   "projects": {
    "field:amount": null,

@@ -33,7 +33,8 @@ OPERATOR = "operator"
 KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 FIELD_TYPES = ("text", "number", "date", "bool", "choice", "user")
 ENTITY_TYPES = ("proposal", "project")
-ALLOWED_KEYS = {"key", "label", "type", "entity_types", "choices"}
+ALLOWED_KEYS = {"key", "label", "type", "entity_types", "choices", "personal_for"}
+BAD_NAME_CHARS = set('\\/:*?"<>|')
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,7 @@ class FieldSpec:
     type: str
     entity_types: tuple[str, ...]
     choices: tuple[str, ...] | None = None
+    personal_for: str | None = None  # contract v1.4: user name; the field is that user's personal field
 
 
 def parse_fields(raw: str) -> list[FieldSpec]:
@@ -96,10 +98,19 @@ def parse_fields(raw: str) -> list[FieldSpec]:
         elif "choices" in entry:
             problems.append("choices is only allowed for type choice")
             choices = None
+        personal = entry.get("personal_for")
+        if "personal_for" in entry:
+            if (not isinstance(personal, str) or not personal.strip() or len(personal.strip()) > 40
+                    or any(c in BAD_NAME_CHARS or ord(c) < 32 for c in personal)):
+                problems.append("personal_for must be a user name (1-40 characters, none of "
+                                '\\ / : * ? " < > | or control characters)')
+                personal = None
+            else:
+                personal = personal.strip()
         errors.extend(f"{where}: {p}" for p in problems)
         if not problems:
             specs.append(FieldSpec(key, label, ftype, tuple(etypes),
-                                   tuple(choices) if choices is not None else None))
+                                   tuple(choices) if choices is not None else None, personal))
     if errors:
         raise ConfigurationError("fields file invalid: " + "; ".join(errors))
     return specs
@@ -140,12 +151,14 @@ def apply_fields(session: Session, specs: list[FieldSpec], *, at: str | None = N
                     session, field_id=user_fields.deterministic_field_id(etype, spec.key),
                     entity_type=etype, key=spec.key, label=spec.label, type=spec.type,
                     choices=list(spec.choices) if spec.choices is not None else None,
-                    created_by=OPERATOR, at=at)
+                    created_by=OPERATOR, at=at, personal_for=spec.personal_for)
                 if out.status != "applied" or out.alias_of:
                     errors.append(f"{name}: {out.reason or out.status}")
                     continue
                 _log(session, "define_field", etype, user_fields.deterministic_field_id(
-                    etype, spec.key), at, {"key": spec.key, "type": spec.type})
+                    etype, spec.key), at, {"key": spec.key, "type": spec.type,
+                                       **({"personal_for": user_fields.sanitize_name(
+                                           spec.personal_for)} if spec.personal_for else {})})
                 lines.append(f"{name}: defined")
                 continue
             if existing["created_by"] == "system":
@@ -157,6 +170,17 @@ def apply_fields(session: Session, specs: list[FieldSpec], *, at: str | None = N
             if existing["archived_at"]:
                 errors.append(f"{name}: field is archived; the operator must decide (nothing "
                               "is un-archived by this command)")
+                continue
+            owner = existing["owner_user"]
+            if not user_fields._same("owner_user", owner, user_fields.sanitize_name(
+                    spec.personal_for) if spec.personal_for else None):
+                errors.append(
+                    f"{name}: exists "
+                    + (f"as a personal field of {owner}" if owner else "as a shared/team field")
+                    + "; the file says "
+                    + (f"personal_for = {spec.personal_for!r}" if spec.personal_for
+                       else "no personal_for")
+                    + " (personal ownership is never changed by this command)")
                 continue
             if existing["type"] != spec.type:
                 errors.append(f"{name}: exists with type {existing['type']}, file says {spec.type}")

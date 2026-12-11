@@ -162,6 +162,7 @@ class Column:
     filter: str | None = None  # None | multi | contains | range
     default: bool = True
     team_key: str | None = None  # user-field columns of a team field (contract v1.3); else None
+    owner_user: str | None = None  # user-field columns of a personal field (contract v1.4)
 
 
 def _c(key, label, kind, attr="same", filter=None, default=True):
@@ -240,12 +241,14 @@ class UserField:
     label: str
     type: str
     team_key: str | None = None  # contract v1.3: NULL = global field
+    owner_user: str | None = None  # contract v1.4: creator of a personal field
 
 
 def load_user_fields(session: Session, entity: EntityType) -> tuple[UserField, ...]:
     rows = session.execute(
         select(FieldDefinition.id, FieldDefinition.key, FieldDefinition.label,
-               FieldDefinition.type, FieldDefinition.team_key)
+               FieldDefinition.type, FieldDefinition.team_key,
+               FieldDefinition.owner_user)
         .where(FieldDefinition.entity_type == SINGULAR[entity], FieldDefinition.archived_at.is_(None))
         .order_by(FieldDefinition.key)
     )
@@ -263,7 +266,7 @@ def user_field_column(field_: UserField) -> Column:
     else:
         kind, filter_ = "text", "contains"
     return Column(USER_FIELD_PREFIX + field_.key, field_.label, kind, field_.id, filter_, False,
-                  field_.team_key)
+                  field_.team_key, field_.owner_user)
 
 
 def columns_for(entity: EntityType, user_fields: tuple[UserField, ...] = ()) -> tuple[Column, ...]:

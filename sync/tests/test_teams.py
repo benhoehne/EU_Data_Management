@@ -52,11 +52,12 @@ def test_migration_0009_on_a_copy_keeps_fields_and_values(tmp_path):
 
     assert live.read_bytes() == original
     con = sqlite3.connect(copy_path)
-    assert con.execute("SELECT version_num FROM alembic_version").fetchone() == ("0009",)
+    assert con.execute("SELECT version_num FROM alembic_version").fetchone() == ("0010",)
     assert con.execute("PRAGMA user_version").fetchone()[0] == 1
     after_fields = con.execute("SELECT * FROM field_definitions ORDER BY id").fetchall()
-    assert [r[:-1] for r in after_fields] == before_fields  # nothing lost ...
-    assert {r[-1] for r in after_fields} == {None}  # ... every existing field stays global
+    assert [r[:-2] for r in after_fields] == before_fields  # nothing lost ...
+    # ... every existing field stays global (team_key, and owner_user of 0010, are NULL)
+    assert {r[-2:] for r in after_fields} == {(None, None)}
     assert con.execute("SELECT * FROM entity_field_values").fetchall() == before_values
     assert con.execute("SELECT COUNT(*) FROM teams").fetchone() == (0,)
     assert con.execute("SELECT COUNT(*) FROM team_members").fetchone() == (0,)

@@ -182,7 +182,7 @@ def _op_set_value(session, cs, idx, op, aliases) -> OpResult:
         return OpResult("conflict", "field is archived")
     if definition["entity_type"] != op["entity_type"]:
         return OpResult("conflict", "field belongs to another entity type")
-    reason = user_fields.team_edit_conflict(session, definition, cs["author"])
+    reason = user_fields.edit_conflict(session, definition, cs["author"])
     if reason:
         return OpResult("conflict", reason)
     target, redirected, error = _resolve_entity(session, op["entity_type"], op["entity_id"])
@@ -239,6 +239,8 @@ def _op_define_field(session, cs, idx, op, aliases) -> OpResult:
         session, field_id=op["field_id"], entity_type=etype, key=key, label=op["label"],
         type=op["type"], is_match_key=bool(op.get("is_match_key")), choices=op.get("choices"),
         created_by=cs["author"], at=cs["created_at"], team=op.get("team"), check_member=True,
+        # contract v1.4: the owner is the author, never a free-text value
+        personal_for=cs["author"] if op.get("personal") else None,
     )
     if out.alias_of:
         aliases[op["field_id"]] = out.alias_of
@@ -247,7 +249,8 @@ def _op_define_field(session, cs, idx, op, aliases) -> OpResult:
     elif out.status == "applied":
         _log(session, cs, idx, "define_field", etype, None, op["field_id"], None, None,
              {"key": key, "type": op["type"],
-              **({"team": op["team"]} if op.get("team") else {})})
+              **({"team": op["team"]} if op.get("team") else {}),
+              **({"personal": True} if op.get("personal") else {})})
     return OpResult(out.status, out.reason)
 
 
@@ -255,7 +258,7 @@ def _op_add_choices(session, cs, idx, op, aliases) -> OpResult:
     definition = _field(session, op["field_id"], aliases)
     if definition is None:
         return OpResult("conflict", "unknown field")
-    reason = user_fields.team_edit_conflict(session, definition, cs["author"])
+    reason = user_fields.edit_conflict(session, definition, cs["author"])
     if reason:
         return OpResult("conflict", reason)
     out = user_fields.add_choices(session, definition, op["choices"])
@@ -271,7 +274,7 @@ def _op_archive_field(session, cs, idx, op, aliases) -> OpResult:
         return OpResult("conflict", "unknown field")
     if definition["archived_at"]:
         return OpResult("noop", "already archived")
-    reason = user_fields.team_edit_conflict(session, definition, cs["author"])
+    reason = user_fields.edit_conflict(session, definition, cs["author"])
     if reason:
         return OpResult("conflict", reason)
     if definition["created_by"] == "system" or (
