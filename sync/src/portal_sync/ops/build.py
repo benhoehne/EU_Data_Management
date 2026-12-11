@@ -7,6 +7,7 @@ shared-folder path).
 """
 from __future__ import annotations
 
+import hashlib
 import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,6 +29,29 @@ class BuildResult:
     size: int
     records: int
     field_values: int
+    content_hash: str = ""
+
+
+def content_hash(path: Path) -> str:
+    """Deterministic hash of what a snapshot *says*: user_version, and per table (sorted by name)
+    its columns and all rows in a total order.  File bytes (page layout, free pages, rowid
+    history) do not matter, so a master rebuilt by ``recover`` hashes like the one it replaced."""
+    con = sqlite3.connect(f"file:{Path(path).resolve().as_posix()}?mode=ro", uri=True)
+    try:
+        digest = hashlib.sha256()
+        digest.update(f"user_version={con.execute('PRAGMA user_version').fetchone()[0]}\n".encode())
+        for (name,) in con.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' "
+            "ORDER BY name"
+        ).fetchall():
+            columns = [(r[1], r[2], r[5]) for r in con.execute(f'PRAGMA table_info("{name}")')]
+            digest.update(f"table {name} {columns!r}\n".encode())
+            order = ", ".join(f'"{c[0]}"' for c in columns)
+            for row in con.execute(f'SELECT * FROM "{name}" ORDER BY {order}'):
+                digest.update(repr(row).encode("utf-8", "surrogatepass") + b"\n")
+        return digest.hexdigest()
+    finally:
+        con.close()
 
 
 def published_table_names(existing: set[str]) -> set[str]:
@@ -84,4 +108,4 @@ def build_snapshot(master: Path, dest: Path) -> BuildResult:
     finally:
         con.close()
     digest, size = _hash_file(dest)
-    return BuildResult(dest, digest, size, records, field_values)
+    return BuildResult(dest, digest, size, records, field_values, content_hash(dest))

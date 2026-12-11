@@ -153,7 +153,7 @@ def apply_teams(
                 lines.append(f"{tag}: member '{member}' is not in the file "
                              "(kept; --remove-missing removes)")
         rows = session.execute(
-            text("SELECT id, entity_type, key, owner, archived_at, is_match_key, team_key "
+            text("SELECT id, entity_type, key, owner, created_by, archived_at, is_match_key, team_key "
                  "FROM field_definitions WHERE key IN :keys ORDER BY key, entity_type")
             .bindparams(bindparam("keys", expanding=True)),
             {"keys": list(spec.fields)},
@@ -172,6 +172,8 @@ def apply_teams(
                     errors.append(f"{tag}: {name} is archived; the operator must decide")
                 elif row["is_match_key"]:
                     errors.append(f"{tag}: {name} is a match key and stays global")
+                elif row["created_by"] == "system":
+                    errors.append(f"{tag}: {name} is a system field and cannot be assigned")
                 elif row["team_key"] == spec.key:
                     lines.append(f"{tag}: field {name} unchanged")
                 elif row["team_key"] is not None and not move_fields:
@@ -199,11 +201,13 @@ def apply_teams(
 def run_teams_apply(
     cfg: AppConfig, path: Path, *, dry_run: bool = False, remove_missing: bool = False,
     move_fields: bool = False, lock_path: Path | None = None, work_root: Path | None = None,
+    notes: list[str] | None = None,
 ) -> list[str]:
     specs = load_teams_file(path)  # an invalid file stops here, before the master is opened
     return run_on_master(
         cfg,
         lambda session: apply_teams(session, specs, remove_missing=remove_missing,
                                     move_fields=move_fields),
-        dry_run=dry_run, lock_path=lock_path, work_root=work_root, tmp_prefix="teams-")
+        dry_run=dry_run, lock_path=lock_path, work_root=work_root, tmp_prefix="teams-",
+        notes=notes)
 

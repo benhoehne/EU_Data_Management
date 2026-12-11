@@ -14,6 +14,12 @@ class ConfigurationError(PortalSyncError):
     exit_code = 2
 
 
+class SchemaBehindError(ConfigurationError):
+    """The master's schema is not at the code's head revision (behind, or newer than this code)."""
+
+    code = "SCHEMA_BEHIND"
+
+
 class AuthRequiredError(PortalSyncError):
     code = "AUTH_REQUIRED"
     exit_code = 10

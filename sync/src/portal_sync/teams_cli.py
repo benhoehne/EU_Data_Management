@@ -30,11 +30,14 @@ def apply(
 
     try:
         cfg = load_config(config)
+        notes: list[str] = []
         lines = run_teams_apply(cfg, file, dry_run=dry_run, remove_missing=remove_missing,
-                                move_fields=move_fields)
+                                move_fields=move_fields, notes=notes)
     except PortalSyncError as exc:
         typer.echo(f"error [{exc.code}]: {exc}", err=True)
         raise typer.Exit(code=exc.exit_code) from exc
+    for note in notes:
+        typer.echo(note, err=True)
     prefix = "dry-run: " if dry_run else ""
     for line in lines:
         typer.echo(prefix + line)
