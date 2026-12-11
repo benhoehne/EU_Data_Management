@@ -33,7 +33,10 @@ guard; UI after merge), independent report-only G-D2 re-review (`agent/G-D2-inde
    other UI work serial with it.
 3. G-D2: merge the independent re-review; if it agrees, mark G-D2 passed except the on-device
    checks (VoiceOver, NVDA, native menu Select All, WebView2 text scaling, forced colours).
-4. Propose 0.0.5 to the owner (team screens, G-D2 fixes, personal fields if merged).
+4. **0.0.5 approved by the owner (2026-12-11)** once personal fields are merged; also includes resizable
+   table columns and copy value / copy row / "Filter by this value" (added to the B9a UI agent's scope).
+   Tag after full checks and green CI on Mac + Windows; then verify assets and the first automatic
+   in-place update 0.0.4 → 0.0.5.
 5. Leftover polish from the G-D2 report: A5 (F6 pane cycle), C5 (View/Window/Help menu items), C6
    (Discard undo), K4/K5/K7, P3–P5.
 
