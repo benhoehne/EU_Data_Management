@@ -15,6 +15,7 @@ async function boot() {
       offline: p.has("mockOffline"),
       settings: {
         ...(p.get("mockRoot") === "none" ? { shared_root: null } : {}),
+        ...(p.has("mockUser") ? { user: p.get("mockUser")! } : {}),
         ...(p.has("mockLang") ? { language: p.get("mockLang")! } : {}),
       },
     });

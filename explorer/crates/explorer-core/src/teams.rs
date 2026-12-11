@@ -99,6 +99,35 @@ pub fn edit_refusal(conn: &Connection, def: &FieldDef, user: &str) -> Result<Opt
     )))
 }
 
+/// A team with its members, for the Settings identity picker and the UI's team grouping.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TeamView {
+    pub key: String,
+    pub label: String,
+    /// Member names as the operator wrote them, ordered.
+    pub members: Vec<String>,
+    /// Whether `user` (the name in Settings) is a member.
+    pub mine: bool,
+}
+
+/// All teams with their members; `mine` is set for the teams `user` belongs to.
+pub fn team_views(conn: &Connection, user: &str) -> Result<Vec<TeamView>> {
+    let wanted = user_key(user);
+    load_teams(conn)?
+        .into_iter()
+        .map(|team| {
+            let members = members_of(conn, &team.key)?;
+            let mine = members.iter().any(|m| user_key(m) == wanted);
+            Ok(TeamView {
+                key: team.key,
+                label: team.label,
+                members,
+                mine,
+            })
+        })
+        .collect()
+}
+
 /// `(team_label, editable_by_me)` of a field for the UI; `None` for a global field.
 pub fn field_team_info(
     conn: &Connection,
@@ -126,5 +155,24 @@ mod tests {
         assert_eq!(user_key("Jürgen Müller"), "j_rgen_m_ller");
         assert_eq!(user_key("  "), "user");
         assert_eq!(user_key(&"x".repeat(100)).len(), 40);
+    }
+
+    #[test]
+    fn team_views_mark_my_teams_and_an_old_snapshot_has_none() {
+        let conn = Connection::open_in_memory().unwrap();
+        assert!(team_views(&conn, "alice").unwrap().is_empty());
+        conn.execute_batch(
+            "CREATE TABLE teams (key TEXT PRIMARY KEY, label TEXT NOT NULL);
+             CREATE TABLE team_members (team_key TEXT NOT NULL, \"user\" TEXT NOT NULL);
+             INSERT INTO teams VALUES ('team_a', 'Team A'), ('team_b', 'Team B');
+             INSERT INTO team_members VALUES ('team_a', 'Alice Example'), ('team_a', 'Bob'),
+                                             ('team_b', 'Carol');",
+        )
+        .unwrap();
+        let views = team_views(&conn, "Alice_Example").unwrap();
+        assert_eq!(views.len(), 2);
+        assert!(views[0].mine && !views[1].mine);
+        assert_eq!(views[0].members, vec!["Alice Example", "Bob"]);
+        assert!(team_views(&conn, "dave").unwrap().iter().all(|t| !t.mine));
     }
 }

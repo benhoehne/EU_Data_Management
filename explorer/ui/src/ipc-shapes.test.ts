@@ -98,3 +98,49 @@ describe("mock backend editing shapes equal the real IPC shapes (B6)", () => {
     expect(keys(call("pi_suggestion_list", { entity: "proposals", input: "" })[0])).toEqual(shapes.PiSuggestion);
   });
 });
+
+// B9: the optional keys of a team field. They are absent for a global field and present for a team
+// field; both variants are pinned (the same lists are checked against the real serialisation in
+// explorer-core/tests/ipc_teams.rs), so the tests no longer pass only while the first element is global.
+describe("mock backend team shapes equal the real IPC shapes (B9)", () => {
+  const backend = createBackend({ proposals: 30, projects: 5 });
+  const call = (cmd: string, args: object = {}) => backend.handler(cmd, args) as any;
+  const byKey = (list: any[], key: string) => list.find((x) => x.key === key);
+
+  it("columns and field definitions carry team_key only for team fields", () => {
+    const m = call("view_columns", { entity: "proposals" });
+    expect(keys(byKey(m.columns, "field:review_state"))).toEqual(shapes.ColumnTeam);
+    expect(keys(byKey(m.columns, "field:pi"))).toEqual(shapes.Column);
+    expect(keys(byKey(m.user_fields, "review_state"))).toEqual(shapes.UserFieldDefTeam);
+    expect(keys(byKey(m.user_fields, "pi"))).toEqual(shapes.UserFieldDef);
+  });
+
+  it("record detail and edit state, as a member and as a non-member", () => {
+    for (const [user, editable] of [["Alice Example", true], ["tester", false]] as const) {
+      backend.state.settings.user = user;
+      const d = call("get_record", { entity: "proposals", id: "p-00001" });
+      const team = byKey(d.user_fields, "review_state");
+      expect(keys(team)).toEqual(shapes.UserFieldValueTeam);
+      expect(team.editable_by_me).toBe(editable);
+      expect(keys(byKey(d.user_fields, "pi"))).toEqual(shapes.UserFieldValue);
+      const state = call("edit_state", { entity: "proposals", id: "p-00001" });
+      const field = state.fields.find((f: any) => f.field.key === "review_state");
+      expect(keys(field)).toEqual(shapes.EditFieldTeam);
+      expect(keys(field.field)).toEqual(shapes.FieldDefTeam);
+      expect(field.editable_by_me).toBe(editable);
+      const global = state.fields.find((f: any) => f.field.key === "pi");
+      expect(keys(global)).toEqual(shapes.EditField);
+      expect(keys(global.field)).toEqual(shapes.FieldDef);
+    }
+  });
+
+  it("teams and my teams", () => {
+    backend.state.settings.user = "Bob Sample";
+    const all = call("list_teams");
+    expect(keys(all[0])).toEqual(shapes.TeamView);
+    expect(all.map((t: any) => t.mine)).toEqual([true, true]);
+    const mine = call("my_teams");
+    expect(keys(mine[0])).toEqual(shapes.Team);
+    expect(mine).toHaveLength(2);
+  });
+});

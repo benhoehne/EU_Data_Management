@@ -36,7 +36,7 @@ fn current(state: &AppState) -> CmdResult<CurrentSnapshot> {
 }
 
 /// Opens the current snapshot read-only on a worker thread and runs `work` on it.
-async fn with_snapshot<T, F>(app: AppHandle, work: F) -> CmdResult<T>
+pub(crate) async fn with_snapshot<T, F>(app: AppHandle, work: F) -> CmdResult<T>
 where
     T: Send + 'static,
     F: FnOnce(&Connection, &CurrentSnapshot, &AppState) -> CmdResult<T> + Send + 'static,

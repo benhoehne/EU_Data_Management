@@ -138,6 +138,7 @@ The line above the table shows "N of M rows". **PI missing** in the toolbar show
 ### Columns and sorting
 - **Columns** (**⌘⇧C** / **Ctrl+Shift+C**): tick the columns you want to see. At least one stays on.
 - Click a column heading to sort; click again to reverse.
+- Fields of other teams are listed only after **Show other teams' fields** is ticked; see [Teams](#teams).
 
 ### Inspector
 Click a row to see everything about it in the inspector on the right (hide or show it with
@@ -215,8 +216,10 @@ displays the value of its linked proposal. If you type a value into the project,
    cannot be changed later.
 3. Pick the **Type**: Text, Number, Date, Yes / no, Choice or Person. For Choice, enter the allowed
    values, one per line.
-4. Tick **Proposals** and/or **Projects**, then **Add field**.
-5. Send your changes. The field is active for everybody after the operator's next run.
+4. If your snapshot has teams, pick the **Team**: one of *your own* teams, or **Shared (all)**. With
+   exactly one team it is preselected; otherwise the field is shared. See [Teams](#teams).
+5. Tick **Proposals** and/or **Projects**, then **Add field**.
+6. Send your changes. The field is active for everybody after the operator's next run.
 
 Fields cannot be deleted in the app. Ask the operator to archive one.
 
@@ -224,6 +227,25 @@ Fields cannot be deleted in the app. Ask the operator to archive one.
 1. Click the **+** next to the dropdown.
 2. Enter the new value(s), one per line, and click **Add choice**.
 3. Send. Everyone sees the new value after the operator's next run. Values cannot be renamed or removed.
+
+### Teams
+Teams organise the fields. The operator keeps the list of teams and their members; the app shows it from
+the snapshot. A field belongs either to **one team** or to nobody in particular (a **shared** field such
+as PI, which everyone can change).
+
+- In the inspector, **My team: …** comes first (one section for each team you are in), then **Shared
+  fields**, then **Other team: …**. The sections of other teams are folded; open one to read it. Their
+  fields are shown as plain text with the note "Only members of <team> can change this field."
+- In **Columns**, the columns of your teams are listed in groups. The columns of other teams are hidden;
+  tick **Show other teams' fields** to list them. The choice stays on your computer, nothing is deleted
+  or unticked, and the export contains the columns you see.
+- Choose who you are in **Settings** under **Your name**: pick yourself from the member list, or
+  **Other…** to type a name if you are in no team. The name is also how others see your edits.
+- There are **no logins**. The check protects against mistakes, not against someone who types another
+  member's name. If an edit of a team field still reaches the operator from a non-member (for example from an
+  older app version), it appears under **Conflicts** with the reason and can only be discarded.
+
+If you are missing from your team's member list, ask the operator.
 
 <!-- screenshot: inspector with user fields -->
 
@@ -314,7 +336,8 @@ To link them again later, use **Match with…**.
 Open **Settings…** with **⌘,** / **Ctrl+,**. On macOS it is in the **EU Data Explorer** menu, on Windows
 in the **File** menu.
 
-- **Shared folder** and **Your name**: see [3](#3-first-start).
+- **Shared folder** and **Your name**: see [3](#3-first-start). With teams, **Your name** is a list of
+  the published members (plus **Other…**) and shows your team(s); see [Teams](#teams).
 - **CSV export**: see [5](#5-export).
 - **Snapshot**: **Reload snapshot**, and details of the data you are looking at.
 - **Update**: see [2](#updates).

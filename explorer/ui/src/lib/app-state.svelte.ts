@@ -3,6 +3,7 @@ import { api, errorText } from "./api";
 import { browse } from "./browse.svelte";
 import { edits } from "./edit.svelte";
 import { applyLanguagePref, msg } from "./i18n/index.svelte";
+import { teams } from "./teams.svelte";
 import type {
   Counts,
   Entity,
@@ -85,6 +86,7 @@ class AppState {
           ? msg("warning", "snapshot.cached", { reason: snap.source.reason })
           : msg("ok", "snapshot.verified");
       this.counts = await api.collectionCounts();
+      await teams.load(); // before the table asks for columns: other teams' columns are hidden by default
       // the new snapshot was reconciled with the unsent changes by the backend: show the outcome
       await edits.refreshSummary();
       if (this.view === "proposals" || this.view === "projects") {
@@ -172,6 +174,13 @@ class AppState {
     };
   }
 
+  /** The name in Settings changed: teams, columns and the open record follow it. */
+  async refreshForUser() {
+    await teams.load();
+    await edits.afterChange();
+    if (browse.selectedId) await browse.loadDetail(browse.selectedId);
+  }
+
   /** Settings window and About: follow a language chosen in another window (`settings-changed`). */
   async listenSettings(): Promise<() => void> {
     const off = await listen("settings-changed", () => void this.init());
@@ -183,7 +192,10 @@ class AppState {
     const offs = await Promise.all([
       listen("settings-changed", async () => {
         const before = this.settings?.shared_root;
+        const userBefore = this.settings?.user;
         await this.init();
+        // a new name changes which team fields are open to the user (B9)
+        if (this.settings && this.settings.user !== userBefore && this.snapshot) await this.refreshForUser();
         void this.checkUpdateQuietly(); // the automatic check may just have been switched on
         // only a different folder needs a new snapshot; a name or CSV change must not reset the view
         if (this.settings?.shared_root && this.settings.shared_root !== before) await this.reload();

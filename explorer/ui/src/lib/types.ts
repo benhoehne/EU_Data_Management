@@ -80,12 +80,14 @@ export interface Column {
   kind: ColumnKind;
   filter: FilterKind;
   default: boolean;
+  /** B9: the team of a team field's column; absent for every other column. */
+  team_key?: string;
 }
 
 export interface ViewMeta {
   entity: Entity;
   columns: Column[];
-  user_fields: { id: string; key: string; label: string; type: string }[];
+  user_fields: { id: string; key: string; label: string; type: string; team_key?: string }[];
   total: number;
 }
 
@@ -184,6 +186,10 @@ export interface RecordDetail {
     updated_at: string | null;
     /** Projects: no own value, `value` is the one of this (single linked) proposal; shown greyed out. */
     inherited_from: string | null;
+    /** B9, team fields only (all three are absent for a global field; `editable_by_me` also when the user is unknown). */
+    team_key?: string;
+    team_label?: string;
+    editable_by_me?: boolean;
   }[];
 }
 
@@ -227,6 +233,8 @@ export interface FieldDef {
   archived: boolean;
   /** Only defined by an unsent `define_field`. */
   pending: boolean;
+  /** B9: the team that owns the field (only its members can change it); absent = global field. */
+  team_key?: string;
 }
 
 export interface PendingMark {
@@ -248,6 +256,9 @@ export interface EditField {
   inherited_from: string | null;
   inherited_value: string | null;
   suggestions: string[];
+  /** B9, team fields only: the team's label and whether the current user may change the field. */
+  team_label?: string;
+  editable_by_me?: boolean;
 }
 
 export interface EditState {
@@ -421,4 +432,17 @@ export interface PiSuggestion {
   value: string;
   count: number;
   variants: string[];
+}
+
+// ---- B9: teams (contract v1.3) ----
+
+export interface Team {
+  key: string;
+  label: string;
+}
+
+/** A team with its members as the operator wrote them; `mine` = the name in Settings is a member. */
+export interface TeamView extends Team {
+  members: string[];
+  mine: boolean;
 }

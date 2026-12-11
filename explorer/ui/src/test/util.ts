@@ -4,6 +4,7 @@ import { app } from "../lib/app-state.svelte";
 import { browse } from "../lib/browse.svelte";
 import { edits } from "../lib/edit.svelte";
 import { applyLanguagePref } from "../lib/i18n/index.svelte";
+import { teams } from "../lib/teams.svelte";
 import { ui } from "../lib/ui.svelte";
 import { createBackend, type MockOptions } from "../mock/backend";
 
@@ -64,6 +65,7 @@ export function resetState() {
   ui.matchKind = null;
   ui.editRequest = 0;
   edits.reset();
+  teams.reset();
   ui.contextMenu = null;
   localStorage.clear();
 }

@@ -29,6 +29,8 @@ import type {
   RecordDetail,
   SettingsView,
   SnapshotInfo,
+  Team,
+  TeamView,
   UpdateCheck,
   UpdateOffer,
   ViewMeta,
@@ -73,8 +75,16 @@ export const api = {
   resolveConflict: (entryId: string, action: ConflictAction) =>
     invoke<Resolution>("resolve_pending_conflict", { entryId, action }),
   listFields: () => invoke<FieldDef[]>("list_fields"),
-  defineField: (entities: Entity[], key: string, label: string, fieldType: FieldType, choices: string[] | null) =>
-    invoke<string[]>("define_field", { entities, key, label, fieldType, choices }),
+  defineField: (
+    entities: Entity[],
+    key: string,
+    label: string,
+    fieldType: FieldType,
+    choices: string[] | null,
+    team: string | null = null,
+  ) => invoke<string[]>("define_field", { entities, key, label, fieldType, choices, team }),
+  listTeams: () => invoke<TeamView[]>("list_teams"),
+  myTeams: () => invoke<Team[]>("my_teams"),
   addChoices: (fieldId: string, values: string[]) => invoke<string[]>("add_choices", { fieldId, values }),
   listCandidates: () => invoke<CandidateGroupEntry[]>("list_candidates"),
   decideCandidate: (candidateId: string, decision: "accept" | "reject") =>

@@ -289,5 +289,71 @@
     "score",
     "signals",
     "status"
+  ],
+  "Team": [
+    "key",
+    "label"
+  ],
+  "TeamView": [
+    "key",
+    "label",
+    "members",
+    "mine"
+  ],
+  "ColumnTeam": [
+    "default",
+    "filter",
+    "key",
+    "kind",
+    "label",
+    "team_key"
+  ],
+  "UserFieldDefTeam": [
+    "id",
+    "key",
+    "label",
+    "team_key",
+    "type"
+  ],
+  "UserFieldValueTeam": [
+    "editable_by_me",
+    "id",
+    "inherited_from",
+    "key",
+    "label",
+    "team_key",
+    "team_label",
+    "type",
+    "updated_at",
+    "updated_by",
+    "value",
+    "value_version"
+  ],
+  "FieldDefTeam": [
+    "archived",
+    "choices",
+    "entity_type",
+    "field_type",
+    "id",
+    "is_match_key",
+    "key",
+    "label",
+    "owner",
+    "pending",
+    "team_key"
+  ],
+  "EditFieldTeam": [
+    "editable_by_me",
+    "effective",
+    "field",
+    "inherited_from",
+    "inherited_value",
+    "pending",
+    "suggestions",
+    "team_label",
+    "updated_at",
+    "updated_by",
+    "value",
+    "version"
   ]
 }

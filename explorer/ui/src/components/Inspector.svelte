@@ -11,6 +11,8 @@
   import FieldEditor from "./FieldEditor.svelte";
   import { brussels, cellText } from "../lib/format";
   import { columnLabel, t, tOptional } from "../lib/i18n/index.svelte";
+  import { groupFields } from "../lib/teams";
+  import { teams } from "../lib/teams.svelte";
   import { ui } from "../lib/ui.svelte";
 
   const relation = (key: string) => tOptional(`relation.${key}`) ?? key;
@@ -31,6 +33,12 @@
     (detail?.fields ?? []).filter((f) => !["acronym", "title"].includes(f.key)),
   );
 
+  // B9: my team(s) first, then the shared fields, then one collapsed section per other team
+  const groups = $derived(
+    groupFields(edits.state && edits.stateFor === browse.selectedId ? edits.state.fields : [], teams.mineKeys, teams.all),
+  );
+  const hasTeamFields = $derived(groups.mine.length > 0 || groups.others.length > 0);
+
   let panel: HTMLElement;
 
   // the record as an editing form follows the selection
@@ -49,7 +57,9 @@
     if (!wantFocus || !ui.inspectorOpen || !browse.detail || browse.detail.id !== browse.selectedId) return;
     if (!edits.state || edits.stateFor !== browse.selectedId) return;
     void tick().then(() => {
-      const field = panel?.querySelector<HTMLElement>(".uf input, .uf select");
+      const field =
+        panel?.querySelector<HTMLElement>('.uf[data-key="pi"] input, .uf[data-key="pi"] select') ??
+        panel?.querySelector<HTMLElement>(".uf input, .uf select");
       if (!field) return;
       wantFocus = false;
       field.focus();
@@ -120,9 +130,26 @@
       <section aria-labelledby="i-user">
         <h3 id="i-user">{t("inspector.userFields")}</h3>
         {#if edits.state && edits.stateFor === browse.selectedId && edits.state.fields.length}
-          {#each edits.state.fields as f (f.field.id)}
-            <FieldEditor field={f} />
+          {#each groups.mine as group (group.team_key)}
+            <div class="team-group" role="group" aria-labelledby="tg-{group.team_key}">
+              <h4 id="tg-{group.team_key}">{t("teams.myTeam", { team: group.label })}</h4>
+              {#each group.items as f (f.field.id)}<FieldEditor field={f} />{/each}
+            </div>
           {/each}
+          {#if groups.shared.length}
+            <div class="team-group" role="group" aria-labelledby="tg-shared">
+              {#if hasTeamFields}<h4 id="tg-shared">{t("teams.shared")}</h4>{/if}
+              {#each groups.shared as f (f.field.id)}<FieldEditor field={f} />{/each}
+            </div>
+          {/if}
+          {#if groups.others.length}
+            {#each groups.others as group (group.team_key)}
+              <details class="team-others">
+                <summary>{t("teams.otherTeam", { team: group.label })} <span class="muted small">· {t("teams.readOnlyShort")}</span></summary>
+                {#each group.items as f (f.field.id)}<FieldEditor field={f} />{/each}
+              </details>
+            {/each}
+          {/if}
         {:else if edits.state && edits.stateFor === browse.selectedId}
           <p class="muted">{t("inspector.noUserFields")}</p>
         {:else}

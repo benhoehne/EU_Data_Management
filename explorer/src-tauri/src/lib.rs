@@ -63,6 +63,8 @@ pub fn run() {
             edits::list_fields,
             edits::define_field,
             edits::add_choices,
+            edits::list_teams,
+            edits::my_teams,
             edits::list_candidates,
             edits::decide_candidate,
             edits::pair_overlaps,
