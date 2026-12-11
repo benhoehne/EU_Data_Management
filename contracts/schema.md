@@ -119,6 +119,11 @@ at once as the **author's own decision**; no second user is needed.
 `merged_at`, `undone_at`, `undone_by` (non-NULL = merge reversed; `merged_into` is cleared
 again), `detail_json`. `undo_merge.merge_id` refers to `id`.
 
+## Acronym history (v1.1, additive, 2026-12-11)
+`acronym_history` (migration `0004`: `entity_type` (plural), `entity_id`, `acronym`, first/last seen)
+keeps every acronym a record has carried. Published when present; the app's search also matches
+earlier acronyms through it and skips that part when the table is missing (older snapshots).
+
 ## Aliases (published when present, not relied on by the app)
 `entity_aliases` (migration `0004`: older portal keys of a record) is copied into the snapshot so
 that `recover` restores identity resolution. It is not part of the app contract.

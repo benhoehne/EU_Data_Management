@@ -453,6 +453,7 @@ Handover / next session: `docs/handover.md`.
 | A6 / A8 cycle, publish, recover, status | ✅ 2026-12-11 (`0006`, `docs/status/A6.md`, `docs/operator-runbook.md`) | not tried against a real OneDrive; `recover` no longer bumps versions (G3); no `portal-sync release` command yet (still needed: mirrors a release into shared `releases/`, D7 fallback) |
 | B0 Design | ✅ 2026-12-11 (`docs/status/B0.md`, `G-D1.md`) | **⛩ G-D1 passed 2026-12-11**: colours confirmed against the CD manual p. 10; owner: logo bundled, seal as app icon (`explorer/design/brand/`) |
 | B2–B4 Rust alignment, query, export | ✅ 2026-12-11 (`docs/status/B3-B4.md`) | parity tests vs Python (96 query cases); acronym-history search not in Rust yet |
+| Query backlog | ✅ 2026-12-11 (`docs/status/query-backlog.md`) | Python + Rust: umlaut-insensitive search (lower case, `ß`≠`ss`), acronym-history search (table now published, contract v1.1), number/date user fields sort and range-filter by value, CSV decimal comma by default, merged records 404 in the web UI; 132 parity cases. UI still needs range filters and a CSV-decimal setting |
 | End-to-end Python loop (QA) | ✅ 2026-12-11 (`docs/status/e2e.md`) | Python side of G7; fixed alias resolution after merges |
 | B1 Svelte shell | ✅ 2026-12-11 (`docs/status/B1.md`) | Svelte 5 + TS + Vite, Vitest; Node in CI; UI never opened in a real window yet; logo integration per brief §10.2 still to do |
 | Release automation | ⏳ 2026-12-11 | environment `release` + secret set; dry run 0.0.2 started |

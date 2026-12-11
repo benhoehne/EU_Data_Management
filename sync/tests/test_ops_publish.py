@@ -58,6 +58,7 @@ def test_first_cycle_publishes_a_verified_whitelisted_snapshot(env):
         tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert "staging_records" not in tables and "alembic_version" not in tables
         assert "publish_log" not in tables and "sync_outbox" not in tables
+        assert "acronym_history" in tables  # app search over earlier acronyms (contract v1.1)
         for table in ("proposals", "projects"):
             cols = {r[1] for r in db.execute(f"PRAGMA table_info({table})")}
             assert "source_payload_json" not in cols
