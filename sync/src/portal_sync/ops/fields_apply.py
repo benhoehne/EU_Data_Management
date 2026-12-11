@@ -25,8 +25,9 @@ from ..errors import ConfigurationError
 from ..persistence import database
 from ..publishing.files import now_iso
 from ..services import user_fields
-from .handover import ensure_not_handed_over
+from .handover import _shared_pair, ensure_not_handed_over, guard_not_stale
 from .lock import FileLock
+from .schema import ensure_schema_current
 
 OPERATOR = "operator"
 KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
@@ -147,6 +148,9 @@ def apply_fields(session: Session, specs: list[FieldSpec], *, at: str | None = N
                     etype, spec.key), at, {"key": spec.key, "type": spec.type})
                 lines.append(f"{name}: defined")
                 continue
+            if existing["created_by"] == "system":
+                lines.append(f"{name}: system field, unchanged")
+                continue
             if existing["owner"] != "user":
                 errors.append(f"{name}: is a portal field and cannot be changed")
                 continue
@@ -180,16 +184,25 @@ def apply_fields(session: Session, specs: list[FieldSpec], *, at: str | None = N
 
 def run_on_master(
     cfg: AppConfig, action, *, dry_run: bool, lock_path: Path | None, work_root: Path | None,
-    tmp_prefix: str = "fields-",
+    tmp_prefix: str = "fields-", notes: list[str] | None = None,
 ):
     """Run ``action(session)`` on the master the way the operator commands do: under the cycle
-    lock, refused on a handed-over machine (exit 36), one transaction (rolled back on any error
+    lock, refused on a handed-over machine (exit 36), refused when the master's schema is behind the
+    code (exit 2) or the shared folder is ahead of the master (exit 35; skipped with a note in
+    ``notes`` when [shared] or the key is not available or the folder is unreachable), one transaction (rolled back on any error
     and in a dry run, which works on a throw-away copy so the plan is exactly the real run)."""
     master = cfg.database_path()
     if not master.is_file():
         raise ConfigurationError(f"master database not found: {master}")
     with FileLock(lock_path or resolve_local_path("runtime/cycle.lock")):
         ensure_not_handed_over(master)  # exit 36
+        ensure_schema_current(master)  # exit 2: `portal-sync db upgrade` first
+        layout, pair, why = _shared_pair(cfg)
+        if layout is None:
+            if notes is not None:
+                notes.append(f"note: stale-master check skipped ({why})")
+        else:
+            guard_not_stale(master, layout, pair)  # exit 35
         workdir = None
         target = master
         if dry_run:
@@ -220,8 +233,8 @@ def run_on_master(
 
 def run_fields_apply(
     cfg: AppConfig, path: Path, *, dry_run: bool = False, lock_path: Path | None = None,
-    work_root: Path | None = None,
+    work_root: Path | None = None, notes: list[str] | None = None,
 ) -> list[str]:
     specs = load_fields_file(path)  # an invalid file stops here, before the master is opened
     return run_on_master(cfg, lambda session: apply_fields(session, specs), dry_run=dry_run,
-                         lock_path=lock_path, work_root=work_root)
+                         lock_path=lock_path, work_root=work_root, notes=notes)

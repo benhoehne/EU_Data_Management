@@ -23,12 +23,13 @@ from ..publishing.files import atomic_write, now_iso
 from ..publishing.minisign import load_secret_key
 from . import changesets
 from . import publish as pub
-from .build import build_snapshot
+from .build import build_snapshot, content_hash
 from .guards import raise_on_failure, run_guards
 from .handover import ensure_not_handed_over, guard_not_stale
 from .layout import SharedLayout, fetch_local
 from .lock import FileLock
 from .matching_hooks import MatchingHooks, load_hooks
+from .schema import ensure_schema_current
 
 PHASE_NAMES = {
     0: "preflight", 1: "ingest", 2: "fetch", 3: "matching", 4: "lists",
@@ -129,6 +130,7 @@ def run_cycle(
     with FileLock(lock_path or resolve_local_path("runtime/cycle.lock")):
         # Operator-role guards: before anything touches the master, inbox or shared folder.
         ensure_not_handed_over(master)  # exit 36
+        ensure_schema_current(master)  # exit 2: `portal-sync db upgrade` first
         guard_not_stale(master, layout, pair)  # exit 35: shared folder is ahead of this master
         work_root = work_root or resolve_local_path("runtime/tmp")
         work_root.mkdir(parents=True, exist_ok=True)
@@ -168,6 +170,7 @@ def _run(report, cfg, layout, pair, factory, work_db, workdir, wanted, fetch, dr
     state = None
     built = None
     fetch_error: PortalSyncError | None = None
+    previous_local = None
 
     with factory() as session:
         # ---- 0 preflight
@@ -236,7 +239,6 @@ def _run(report, cfg, layout, pair, factory, work_db, workdir, wanted, fetch, dr
             skip(5, "not requested")
         # ---- 6 guards
         if 6 in wanted and built is not None:
-            previous_local = None
             if state is not None and state.ok:
                 previous_local = fetch_local(
                     layout.snapshot_path(state.manifest["snapshot"]), workdir / "previous.sqlite3")
@@ -254,8 +256,9 @@ def _run(report, cfg, layout, pair, factory, work_db, workdir, wanted, fetch, dr
         if 7 in wanted and built is not None:
             if dry_run:
                 skip(7, "dry run")
-            elif (state is not None and state.ok and built.sha256 == state.manifest["sha256"]
-                  and state.manifest.get("min_app_version") == shared.min_app_version):
+            elif (state is not None and state.ok
+                  and state.manifest.get("min_app_version") == shared.min_app_version
+                  and _unchanged(built, state, layout, workdir, previous_local)):
                 skip(7, f"nothing changed since seq {state.manifest['seq']}")
             else:
                 manifest = pub.publish(
@@ -276,6 +279,17 @@ def _run(report, cfg, layout, pair, factory, work_db, workdir, wanted, fetch, dr
     if fetch_error is not None:
         report.exit_code = fetch_error.exit_code
     return report
+
+
+def _unchanged(built, state, layout, workdir, previous_local) -> bool:
+    """Nothing to publish: identical bytes, or identical content (a master rebuilt by ``recover``
+    produces the same tables with different file bytes)."""
+    if built.sha256 == state.manifest["sha256"]:
+        return True
+    if previous_local is None:
+        previous_local = fetch_local(
+            layout.snapshot_path(state.manifest["snapshot"]), workdir / "previous.sqlite3")
+    return built.content_hash == content_hash(previous_local)
 
 
 def tidy(layout: SharedLayout, ingest: changesets.IngestResult, archive: Path) -> int:

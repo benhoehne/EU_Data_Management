@@ -146,6 +146,14 @@ portal-sync fields apply runtime/fields.toml             # apply to the master
   a handed-over master (exit 36) like `cycle`.
 - Dropdown values can also be added by every user in the app (`add_choices`); this command is for the
   values you want in place from the start. Removing or renaming a value is not supported.
+- **System fields** (`created_by = 'system'`, e.g. `pi`) are never changed by the file: they are
+  reported as `system field, unchanged` (no label, choice or type check). `teams apply` refuses to
+  assign one to a team (error, nothing written).
+- **Stale master:** `fields apply` and `teams apply` run the same cheap check as `cycle` (this
+  master's last published seq against the shared `manifest.json`, the comparison `status` shows)
+  and refuse with exit 35 if the shared folder is ahead; it needs the public key from `[shared]`
+  to verify the manifest, not a signature. If `[shared]` or the key is not configured, or the folder
+  is unreachable, the check is skipped (a note on stderr) and `cycle` still refuses later.
 
 ## Teams: `portal-sync teams apply` (contract v1.3)
 
@@ -262,6 +270,18 @@ portal data) is re-fetched.
    record when the portal changes them. Only a snapshot published before G3 (no `source_hash`)
    makes the first fetch bump every record once.
 5. Rehearse this once before relying on it (gateway G7).
+6. The "nothing changed, skip publish" decision compares the **content** of the built snapshot
+   with the published one (a hash over user_version, columns and all rows of the published tables),
+   not the file bytes. A recovered master therefore does not republish an identical snapshot (no
+   new seq); a changed `min_app_version` still republishes.
+
+## Schema behind the code (after updating portal-sync)
+
+`cycle`, `publish`, `fields apply` and `teams apply` check the master's Alembic revision first and
+stop with exit 2 and one line, without migrating anything:
+`database schema is behind; run `portal-sync db upgrade``. Run `portal-sync db upgrade` (take a
+`db backup` first), then repeat the command. A master that is *newer* than the code stops with
+"update portal-sync on this machine".
 
 ## Release routine
 
@@ -287,7 +307,7 @@ when GitHub is unreachable) is filled by **`portal-sync release mirror <version>
 | Code | Meaning |
 |---|---|
 | 0 | ok |
-| 2 | configuration (incl. missing `[shared]`, bad `--until`) |
+| 2 | configuration (incl. missing `[shared]`, bad `--until`, database schema behind/newer than the code) |
 | 10 / 11 | portal login required / access denied |
 | 20-23 | portal export: schema changed / incomplete / unavailable / validation |
 | 30 | shared folder preflight problem (see above) |
