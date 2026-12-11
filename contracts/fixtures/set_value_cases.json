@@ -1,0 +1,1368 @@
+{
+ "description": "Parity cases for the set_value result rule (contract v1.5, contracts/schema.md 'Prediction rule'). Both Python ingest (sync/tests/test_held_conflicts.py) and the Rust prediction run them. Each case: initial cell values, a list of changesets (given unsorted; apply them in the order (created_at, changeset_id) and operations in order), expected per-operation status in that order and the cells (rows) that exist afterwards. 'version' = value_version; a missing row = version 0. Entities are all proposals and unmerged. Synthetic data only.",
+ "entities": [
+  "00000000-0000-4000-8000-000000000001",
+  "00000000-0000-4000-8000-000000000002"
+ ],
+ "teams": {
+  "team_a": [
+   "alice"
+  ]
+ },
+ "fields": [
+  {
+   "id": "00000000-0000-4000-8000-000000000011",
+   "entity_type": "proposal",
+   "key": "note",
+   "type": "text"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000012",
+   "entity_type": "proposal",
+   "key": "prio",
+   "type": "choice",
+   "choices": [
+    "low",
+    "high"
+   ]
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000013",
+   "entity_type": "proposal",
+   "key": "score",
+   "type": "number"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000014",
+   "entity_type": "proposal",
+   "key": "flag",
+   "type": "bool"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000015",
+   "entity_type": "proposal",
+   "key": "old",
+   "type": "text",
+   "archived": true
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000016",
+   "entity_type": "proposal",
+   "key": "alice_todo",
+   "type": "text",
+   "owner_user": "alice"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000017",
+   "entity_type": "proposal",
+   "key": "review",
+   "type": "text",
+   "team": "team_a"
+  }
+ ],
+ "cases": [
+  {
+   "name": "applied_on_empty_cell",
+   "description": "no value stored (version 0), base 0: applied, version becomes 1",
+   "values": [],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000011",
+       "base_value_version": 0,
+       "value": "a"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "applied"
+     }
+    ],
+    "values": [
+     {
+      "entity_id": "00000000-0000-4000-8000-000000000001",
+      "field_id": "00000000-0000-4000-8000-000000000011",
+      "value": "a",
+      "version": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "applied_on_matching_base",
+   "description": "base equals the current version: applied, version +1",
+   "values": [
+    {
+     "entity_id": "00000000-0000-4000-8000-000000000001",
+     "field_id": "00000000-0000-4000-8000-000000000011",
+     "value": "x",
+     "version": 2
+    }
+   ],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000011",
+       "base_value_version": 2,
+       "value": "y"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "applied"
+     }
+    ],
+    "values": [
+     {
+      "entity_id": "00000000-0000-4000-8000-000000000001",
+      "field_id": "00000000-0000-4000-8000-000000000011",
+      "value": "y",
+      "version": 3
+     }
+    ]
+   }
+  },
+  {
+   "name": "noop_same_value_stale_base",
+   "description": "value equals the current one: noop whatever the base (nothing changes, version stays)",
+   "values": [
+    {
+     "entity_id": "00000000-0000-4000-8000-000000000001",
+     "field_id": "00000000-0000-4000-8000-000000000011",
+     "value": "x",
+     "version": 2
+    }
+   ],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000011",
+       "base_value_version": 1,
+       "value": "x"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "noop"
+     }
+    ],
+    "values": [
+     {
+      "entity_id": "00000000-0000-4000-8000-000000000001",
+      "field_id": "00000000-0000-4000-8000-000000000011",
+      "value": "x",
+      "version": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "noop_same_value_matching_base",
+   "description": "same value with the right base is also a noop (no version bump)",
+   "values": [
+    {
+     "entity_id": "00000000-0000-4000-8000-000000000001",
+     "field_id": "00000000-0000-4000-8000-000000000011",
+     "value": "x",
+     "version": 2
+    }
+   ],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000011",
+       "base_value_version": 2,
+       "value": "x"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "noop"
+     }
+    ],
+    "values": [
+     {
+      "entity_id": "00000000-0000-4000-8000-000000000001",
+      "field_id": "00000000-0000-4000-8000-000000000011",
+      "value": "x",
+      "version": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "noop_clear_on_empty_cell",
+   "description": "clearing a cell that has no row: noop, no row is created",
+   "values": [],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000011",
+       "base_value_version": 0,
+       "value": null
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "noop"
+     }
+    ],
+    "values": []
+   }
+  },
+  {
+   "name": "noop_clear_on_cleared_cell",
+   "description": "clearing a cell whose stored value is already NULL: noop",
+   "values": [
+    {
+     "entity_id": "00000000-0000-4000-8000-000000000001",
+     "field_id": "00000000-0000-4000-8000-000000000011",
+     "value": null,
+     "version": 3
+    }
+   ],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000011",
+       "base_value_version": 1,
+       "value": null
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "noop"
+     }
+    ],
+    "values": [
+     {
+      "entity_id": "00000000-0000-4000-8000-000000000001",
+      "field_id": "00000000-0000-4000-8000-000000000011",
+      "value": null,
+      "version": 3
+     }
+    ]
+   }
+  },
+  {
+   "name": "held_stale_base_other_value",
+   "description": "base behind the current version and the value differs: held, cell unchanged",
+   "values": [
+    {
+     "entity_id": "00000000-0000-4000-8000-000000000001",
+     "field_id": "00000000-0000-4000-8000-000000000011",
+     "value": "x",
+     "version": 2
+    }
+   ],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000011",
+       "base_value_version": 1,
+       "value": "y"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "held"
+     }
+    ],
+    "values": [
+     {
+      "entity_id": "00000000-0000-4000-8000-000000000001",
+      "field_id": "00000000-0000-4000-8000-000000000011",
+      "value": "x",
+      "version": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "held_base_ahead_of_current",
+   "description": "base is not equal to the current version in either direction: held",
+   "values": [
+    {
+     "entity_id": "00000000-0000-4000-8000-000000000001",
+     "field_id": "00000000-0000-4000-8000-000000000011",
+     "value": "x",
+     "version": 2
+    }
+   ],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000011",
+       "base_value_version": 3,
+       "value": "y"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "held"
+     }
+    ],
+    "values": [
+     {
+      "entity_id": "00000000-0000-4000-8000-000000000001",
+      "field_id": "00000000-0000-4000-8000-000000000011",
+      "value": "x",
+      "version": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "held_base_zero_on_existing_cell",
+   "description": "author saw no value (base 0) but one exists now: held",
+   "values": [
+    {
+     "entity_id": "00000000-0000-4000-8000-000000000001",
+     "field_id": "00000000-0000-4000-8000-000000000011",
+     "value": "x",
+     "version": 1
+    }
+   ],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000011",
+       "base_value_version": 0,
+       "value": "y"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "held"
+     }
+    ],
+    "values": [
+     {
+      "entity_id": "00000000-0000-4000-8000-000000000001",
+      "field_id": "00000000-0000-4000-8000-000000000011",
+      "value": "x",
+      "version": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "held_base_set_on_empty_cell",
+   "description": "base 1 but no row (current version 0): held",
+   "values": [],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000011",
+       "base_value_version": 1,
+       "value": "y"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "held"
+     }
+    ],
+    "values": []
+   }
+  },
+  {
+   "name": "held_clear_with_stale_base",
+   "description": "a clear (null) with a stale base against another value is held too",
+   "values": [
+    {
+     "entity_id": "00000000-0000-4000-8000-000000000001",
+     "field_id": "00000000-0000-4000-8000-000000000011",
+     "value": "x",
+     "version": 2
+    }
+   ],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000011",
+       "base_value_version": 1,
+       "value": null
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "held"
+     }
+    ],
+    "values": [
+     {
+      "entity_id": "00000000-0000-4000-8000-000000000001",
+      "field_id": "00000000-0000-4000-8000-000000000011",
+      "value": "x",
+      "version": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "applied_clear_matching_base",
+   "description": "clear with the right base: applied, stored value NULL, version +1",
+   "values": [
+    {
+     "entity_id": "00000000-0000-4000-8000-000000000001",
+     "field_id": "00000000-0000-4000-8000-000000000011",
+     "value": "x",
+     "version": 1
+    }
+   ],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000011",
+       "base_value_version": 1,
+       "value": null
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "applied"
+     }
+    ],
+    "values": [
+     {
+      "entity_id": "00000000-0000-4000-8000-000000000001",
+      "field_id": "00000000-0000-4000-8000-000000000011",
+      "value": null,
+      "version": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "ops_in_order_within_changeset",
+   "description": "operations run in order against the state left by the earlier ones: op1 has the old base and now clashes (held), op2 uses the new version (applied)",
+   "values": [],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000011",
+       "base_value_version": 0,
+       "value": "a"
+      },
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000011",
+       "base_value_version": 0,
+       "value": "b"
+      },
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000011",
+       "base_value_version": 1,
+       "value": "c"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "applied"
+     },
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 1,
+      "status": "held"
+     },
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 2,
+      "status": "applied"
+     }
+    ],
+    "values": [
+     {
+      "entity_id": "00000000-0000-4000-8000-000000000001",
+      "field_id": "00000000-0000-4000-8000-000000000011",
+      "value": "c",
+      "version": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "changesets_in_created_at_order",
+   "description": "ingest order is (created_at, changeset_id), not path order: changeset 2 is older and wins; changeset 1 then clashes",
+   "values": [
+    {
+     "entity_id": "00000000-0000-4000-8000-000000000001",
+     "field_id": "00000000-0000-4000-8000-000000000011",
+     "value": "x",
+     "version": 1
+    }
+   ],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "bob",
+     "created_at": "2026-04-01T10:05:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000011",
+       "base_value_version": 1,
+       "value": "from1"
+      }
+     ]
+    },
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000002",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000011",
+       "base_value_version": 1,
+       "value": "from2"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000002",
+      "op_index": 0,
+      "status": "applied"
+     },
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "held"
+     }
+    ],
+    "values": [
+     {
+      "entity_id": "00000000-0000-4000-8000-000000000001",
+      "field_id": "00000000-0000-4000-8000-000000000011",
+      "value": "from2",
+      "version": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "same_created_at_ties_by_changeset_id",
+   "description": "equal created_at: the lower changeset_id goes first",
+   "values": [
+    {
+     "entity_id": "00000000-0000-4000-8000-000000000001",
+     "field_id": "00000000-0000-4000-8000-000000000011",
+     "value": "x",
+     "version": 1
+    }
+   ],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000005",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000011",
+       "base_value_version": 1,
+       "value": "five"
+      }
+     ]
+    },
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000004",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000011",
+       "base_value_version": 1,
+       "value": "four"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000004",
+      "op_index": 0,
+      "status": "applied"
+     },
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000005",
+      "op_index": 0,
+      "status": "held"
+     }
+    ],
+    "values": [
+     {
+      "entity_id": "00000000-0000-4000-8000-000000000001",
+      "field_id": "00000000-0000-4000-8000-000000000011",
+      "value": "four",
+      "version": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "earlier_noop_lets_later_matching_base_apply",
+   "description": "a held op changes nothing: a later changeset with the current base still applies",
+   "values": [
+    {
+     "entity_id": "00000000-0000-4000-8000-000000000001",
+     "field_id": "00000000-0000-4000-8000-000000000011",
+     "value": "x",
+     "version": 2
+    }
+   ],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000011",
+       "base_value_version": 1,
+       "value": "stale"
+      }
+     ]
+    },
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000002",
+     "author": "bob",
+     "created_at": "2026-04-01T10:01:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000011",
+       "base_value_version": 2,
+       "value": "fresh"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "held"
+     },
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000002",
+      "op_index": 0,
+      "status": "applied"
+     }
+    ],
+    "values": [
+     {
+      "entity_id": "00000000-0000-4000-8000-000000000001",
+      "field_id": "00000000-0000-4000-8000-000000000011",
+      "value": "fresh",
+      "version": 3
+     }
+    ]
+   }
+  },
+  {
+   "name": "other_cells_are_independent",
+   "description": "versions are per cell (entity, field)",
+   "values": [
+    {
+     "entity_id": "00000000-0000-4000-8000-000000000001",
+     "field_id": "00000000-0000-4000-8000-000000000011",
+     "value": "x",
+     "version": 2
+    }
+   ],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000002",
+       "field_id": "00000000-0000-4000-8000-000000000011",
+       "base_value_version": 0,
+       "value": "new"
+      },
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000011",
+       "base_value_version": 1,
+       "value": "stale"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "applied"
+     },
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 1,
+      "status": "held"
+     }
+    ],
+    "values": [
+     {
+      "entity_id": "00000000-0000-4000-8000-000000000001",
+      "field_id": "00000000-0000-4000-8000-000000000011",
+      "value": "x",
+      "version": 2
+     },
+     {
+      "entity_id": "00000000-0000-4000-8000-000000000002",
+      "field_id": "00000000-0000-4000-8000-000000000011",
+      "value": "new",
+      "version": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "conflict_unknown_field",
+   "description": "field id not in the snapshot: conflict (author's problem)",
+   "values": [],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000099",
+       "base_value_version": 0,
+       "value": "a"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "conflict"
+     }
+    ],
+    "values": []
+   }
+  },
+  {
+   "name": "conflict_archived_field",
+   "description": "archived field: conflict, even with a stale base",
+   "values": [
+    {
+     "entity_id": "00000000-0000-4000-8000-000000000001",
+     "field_id": "00000000-0000-4000-8000-000000000015",
+     "value": "x",
+     "version": 2
+    }
+   ],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000015",
+       "base_value_version": 1,
+       "value": "y"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "conflict"
+     }
+    ],
+    "values": [
+     {
+      "entity_id": "00000000-0000-4000-8000-000000000001",
+      "field_id": "00000000-0000-4000-8000-000000000015",
+      "value": "x",
+      "version": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "conflict_invalid_choice",
+   "description": "value not among the choices: conflict, checked before the base comparison",
+   "values": [
+    {
+     "entity_id": "00000000-0000-4000-8000-000000000001",
+     "field_id": "00000000-0000-4000-8000-000000000012",
+     "value": "low",
+     "version": 2
+    }
+   ],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000012",
+       "base_value_version": 1,
+       "value": "urgent"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "conflict"
+     }
+    ],
+    "values": [
+     {
+      "entity_id": "00000000-0000-4000-8000-000000000001",
+      "field_id": "00000000-0000-4000-8000-000000000012",
+      "value": "low",
+      "version": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "conflict_wrong_json_type",
+   "description": "text value for a number field: conflict",
+   "values": [],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000013",
+       "base_value_version": 0,
+       "value": "five"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "conflict"
+     }
+    ],
+    "values": []
+   }
+  },
+  {
+   "name": "conflict_personal_field_of_another_user",
+   "description": "personal field of alice, author bob: conflict (before the base comparison)",
+   "values": [
+    {
+     "entity_id": "00000000-0000-4000-8000-000000000001",
+     "field_id": "00000000-0000-4000-8000-000000000016",
+     "value": "x",
+     "version": 2
+    }
+   ],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000016",
+       "base_value_version": 1,
+       "value": "y"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "conflict"
+     }
+    ],
+    "values": [
+     {
+      "entity_id": "00000000-0000-4000-8000-000000000001",
+      "field_id": "00000000-0000-4000-8000-000000000016",
+      "value": "x",
+      "version": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "personal_field_owner_is_compared_with_user_key",
+   "description": "owner alice, author Alice: same user (ASCII lower case of the reduction): applied",
+   "values": [
+    {
+     "entity_id": "00000000-0000-4000-8000-000000000001",
+     "field_id": "00000000-0000-4000-8000-000000000016",
+     "value": "x",
+     "version": 2
+    }
+   ],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "Alice",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000016",
+       "base_value_version": 2,
+       "value": "y"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "applied"
+     }
+    ],
+    "values": [
+     {
+      "entity_id": "00000000-0000-4000-8000-000000000001",
+      "field_id": "00000000-0000-4000-8000-000000000016",
+      "value": "y",
+      "version": 3
+     }
+    ]
+   }
+  },
+  {
+   "name": "conflict_team_field_non_member",
+   "description": "team field of team_a, author bob is no member: conflict",
+   "values": [
+    {
+     "entity_id": "00000000-0000-4000-8000-000000000001",
+     "field_id": "00000000-0000-4000-8000-000000000017",
+     "value": "x",
+     "version": 2
+    }
+   ],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000017",
+       "base_value_version": 2,
+       "value": "y"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "conflict"
+     }
+    ],
+    "values": [
+     {
+      "entity_id": "00000000-0000-4000-8000-000000000001",
+      "field_id": "00000000-0000-4000-8000-000000000017",
+      "value": "x",
+      "version": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "team_field_member_applies",
+   "description": "team_a member alice: applied",
+   "values": [
+    {
+     "entity_id": "00000000-0000-4000-8000-000000000001",
+     "field_id": "00000000-0000-4000-8000-000000000017",
+     "value": "x",
+     "version": 2
+    }
+   ],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "alice",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000017",
+       "base_value_version": 2,
+       "value": "y"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "applied"
+     }
+    ],
+    "values": [
+     {
+      "entity_id": "00000000-0000-4000-8000-000000000001",
+      "field_id": "00000000-0000-4000-8000-000000000017",
+      "value": "y",
+      "version": 3
+     }
+    ]
+   }
+  },
+  {
+   "name": "number_compared_as_encoded_text",
+   "description": "number values are compared as their stored decimal text: 2.5 equals '2.5' (noop), 3 differs from '2.5' (applied)",
+   "values": [
+    {
+     "entity_id": "00000000-0000-4000-8000-000000000001",
+     "field_id": "00000000-0000-4000-8000-000000000013",
+     "value": "2.5",
+     "version": 1
+    }
+   ],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000013",
+       "base_value_version": 1,
+       "value": 2.5
+      },
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000013",
+       "base_value_version": 1,
+       "value": 3
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "noop"
+     },
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 1,
+      "status": "applied"
+     }
+    ],
+    "values": [
+     {
+      "entity_id": "00000000-0000-4000-8000-000000000001",
+      "field_id": "00000000-0000-4000-8000-000000000013",
+      "value": "3",
+      "version": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "bool_encoded_true_false",
+   "description": "bool is stored as 'true'/'false': stale base with the same bool is a noop, other bool held",
+   "values": [
+    {
+     "entity_id": "00000000-0000-4000-8000-000000000001",
+     "field_id": "00000000-0000-4000-8000-000000000014",
+     "value": "true",
+     "version": 2
+    }
+   ],
+   "changesets": [
+    {
+     "changeset_id": "01900000-0000-7000-8000-000000000001",
+     "author": "bob",
+     "created_at": "2026-04-01T10:00:00Z",
+     "operations": [
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000014",
+       "base_value_version": 1,
+       "value": true
+      },
+      {
+       "op": "set_value",
+       "entity_type": "proposal",
+       "entity_id": "00000000-0000-4000-8000-000000000001",
+       "field_id": "00000000-0000-4000-8000-000000000014",
+       "base_value_version": 1,
+       "value": false
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "ops": [
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 0,
+      "status": "noop"
+     },
+     {
+      "changeset_id": "01900000-0000-7000-8000-000000000001",
+      "op_index": 1,
+      "status": "held"
+     }
+    ],
+    "values": [
+     {
+      "entity_id": "00000000-0000-4000-8000-000000000001",
+      "field_id": "00000000-0000-4000-8000-000000000014",
+      "value": "true",
+      "version": 2
+     }
+    ]
+   }
+  }
+ ]
+}

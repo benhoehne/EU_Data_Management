@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://eu-data-management.invalid/contracts/changeset.schema.json",
-  "title": "Changeset (contract format_version 1, frozen G3 2026-12-11; add_choices added in contract v1.2, team on define_field in v1.3, personal on define_field in v1.4)",
+  "title": "Changeset (contract format_version 1, frozen G3 2026-12-11; add_choices added in contract v1.2, team on define_field in v1.3, personal on define_field in v1.4; result status held for set_value in v1.5)",
   "description": "One file written by the Explorer app to inbox/<user>/ and applied idempotently by the operator ingest (portal-sync). Operations are applied in order. A changeset never contains portal data.",
   "type": "object",
   "additionalProperties": false,
@@ -61,7 +61,7 @@
       ]
     },
     "set_value": {
-      "description": "Set (or clear with null) one user-field value. Contract v1.3: conflict if the field is a team field and the author is not a member of its team; contract v1.4: or a personal field of another user. Conflict if the stored value_version differs from base_value_version (0 = no value stored yet). Values are stored as text; the field type decides the accepted JSON type: text/choice/user/date string (date = YYYY-MM-DD), number JSON number, bool JSON boolean.",
+      "description": "Set (or clear with null) one user-field value. Contract v1.3: conflict if the field is a team field and the author is not a member of its team; contract v1.4: or a personal field of another user. If the stored value_version differs from base_value_version (0 = no value stored yet) and the value differs from the stored one, the operator holds the operation (contract v1.5, result status held; before v1.5 a conflict); an identical value is a noop. See contracts/schema.md, prediction rule. Values are stored as text; the field type decides the accepted JSON type: text/choice/user/date string (date = YYYY-MM-DD), number JSON number, bool JSON boolean.",
       "type": "object",
       "additionalProperties": false,
       "required": ["op", "entity_type", "entity_id", "field_id", "base_value_version", "value"],

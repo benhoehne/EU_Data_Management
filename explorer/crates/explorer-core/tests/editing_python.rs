@@ -19,12 +19,10 @@ use explorer_core::db::open_readonly;
 use explorer_core::edit::Editor;
 use explorer_core::matches::{list_merges, list_open_candidates, resolve_record};
 use explorer_core::overlay::{overlay_page, record_detail};
-use explorer_core::pending::{ConflictOrigin, PendingQueue};
+use explorer_core::pending::PendingQueue;
 use explorer_core::pi::{normalise_pi, pi_missing_ids, run_query_pi_missing};
 use explorer_core::query::{run_query, Cell, Context, Entity};
-use explorer_core::reconcile::{
-    conflict_views, reconcile, resolve_conflict, ConflictAction, Resolution,
-};
+use explorer_core::reconcile::{conflict_views, held_status, reconcile};
 use rusqlite::Connection;
 use serde_json::{json, Value};
 
@@ -140,7 +138,7 @@ fn statuses(report: &Value) -> Vec<String> {
 // ------------------------------------------------------------------------- two users, one value
 
 #[test]
-fn two_users_edit_the_same_value_and_the_second_sees_the_conflict() {
+fn two_users_edit_the_same_value_and_the_second_is_held_for_the_operator() {
     let Some(fx) = setup() else { return };
     let seen_by_both = fx.snapshot("snap1.sqlite3");
     let p1 = id_of(&seen_by_both, "proposals", "p1");
@@ -161,44 +159,40 @@ fn two_users_edit_the_same_value_and_the_second_sees_the_conflict() {
     assert_valid_file(&written.written[0].path);
 
     let report = fx.ingest();
-    assert_eq!(statuses(&report), vec!["applied", "conflict"]);
+    // contract v1.5: bob's clash is held for the operator (changeset status stays `partial`)
+    assert_eq!(statuses(&report), vec!["applied", "partial"]);
 
-    // next snapshot: alice's edit is in, bob's is a conflict
+    // next snapshot: alice's edit is in, bob's is held (waiting for the operator, no conflict)
     let snap2 = fx.snapshot("snap2.sqlite3");
     let r = reconcile(&snap2, &mut alice).unwrap();
     assert_eq!((r.cleared, r.conflicts), (1, 0));
     assert!(alice.is_empty());
     let r = reconcile(&snap2, &mut bob).unwrap();
-    assert_eq!((r.cleared, r.conflicts), (0, 1));
-    let views = conflict_views(&snap2, &bob).unwrap();
-    assert_eq!(views.len(), 1);
-    let v = &views[0];
-    assert_eq!(v.origin, ConflictOrigin::Ingest);
-    assert!(v.reason.contains("base_value_version"), "{}", v.reason);
-    assert_eq!(v.base.as_deref(), Some("Mustermann, Erika"));
-    assert_eq!(v.yours.as_deref(), Some("Erika Mustermann (Bob)"));
-    let current = v.current.as_ref().unwrap();
-    assert_eq!(current.value.as_deref(), Some("Mustermann, Erika (Alice)"));
+    assert_eq!((r.cleared, r.conflicts, r.held), (0, 0, 1));
+    assert!(conflict_views(&snap2, &bob).unwrap().is_empty());
+    let (held_cs, held_value, current_value, current_version): (String, String, String, i64) = snap2
+        .query_row(
+            "SELECT changeset_id, held_value, current_value, current_version FROM held_operations \
+             WHERE author = 'bob' AND status = 'open'",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .unwrap();
+    assert_eq!(held_value, "Erika Mustermann (Bob)");
+    assert_eq!(current_value, "Mustermann, Erika (Alice)");
+    assert_eq!(current_version, 3);
     assert_eq!(
-        (current.version, current.updated_by.as_deref()),
-        (3, Some("alice"))
+        held_status(&snap2, &held_cs, 0).unwrap().unwrap().status,
+        "open"
     );
 
-    // bob decides: re-apply on current -> flush -> ingest -> applied on top of alice's value
-    let res = resolve_conflict(
-        &snap2,
-        &mut bob,
-        &v.entry_id,
-        ConflictAction::ReapplyOnCurrent,
-        2,
-    )
-    .unwrap();
-    assert_eq!(res, Resolution::Requeued);
-    bob.flush(&fx.shared, "0.0.2").unwrap();
-    assert_eq!(statuses(&fx.ingest()), vec!["applied"]);
+    // the operator keeps bob's value; the next snapshot clears bob's entry
+    py(&["resolve_held", fx.master.to_str().unwrap(), "held"], None);
     let snap3 = fx.snapshot("snap3.sqlite3");
     assert_eq!(reconcile(&snap3, &mut bob).unwrap().cleared, 1);
     assert!(bob.is_empty());
+    let h = held_status(&snap3, &held_cs, 0).unwrap().unwrap();
+    assert_eq!(h.decision.as_deref(), Some("keep_held"));
     let detail = record_detail(&snap3, EntityType::Proposal, &p1, Some(&bob))
         .unwrap()
         .unwrap();

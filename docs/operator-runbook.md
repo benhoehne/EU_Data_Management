@@ -26,6 +26,7 @@ Run `portal-sync <command> --help` for every option. `--config/-c <file>` exists
 | `cycle [--fetch [--auto]] [--dry-run] [--until <phase>]` | The weekly run: preflight, ingest inbox, optional fetch (`--auto` as for `fetch`: the tool clicks the exports after you log in, falls back to manual), matching, build, guards, publish, tidy | master, shared folder, `runtime/` |
 | `publish [--dry-run]` | Short form: preflight, build, guards, publish; no inbox, no fetch | master log, shared folder |
 | `status` | Read-only overview: operator role, last fetch/publish, inbox, conflicts, suggestions, PI coverage | nothing |
+| `conflicts list [--all]` / `conflicts resolve <id> --keep current\|held \| --value <v> \| --clear [--dry-run]` | Value clashes held for you (section below). `list` runs guards 36, 2 and opens the master read-only; `resolve` runs 36, 2, 35, takes the cycle lock and writes in one transaction | master |
 | `fields apply <file> [--dry-run]` | Predefine fields and dropdown values (section below) | master |
 | `teams apply <file> [--dry-run] [--remove-missing] [--move-fields]` | Teams, members, field assignments (section below) | master |
 | `matches list\|show\|accept\|reject\|undo\|merges\|generate` | `accept`/`reject`/`undo`/`generate` run guards 36, 2, 35; `list`/`show`/`merges` run 36, 2 and open the master read-only. Operator-side match decisions (`accept`/`reject`/`undo` take `--by`, default `operator`). `generate` creates automatic number links and refreshes suggestions; it merges nothing. Nothing merges without `accept` | master |
@@ -39,13 +40,13 @@ Run `portal-sync <command> --help` for every option. `--config/-c <file>` exists
 | `sync lists` | Microsoft Lists sync: scaffold only, not implemented | nothing |
 
 Every command that **writes the master** (`cycle`, `publish`, `fields apply`, `teams apply`,
-`fetch`, `import-json`, `export excel`, `db rebuild-partners`, `matches accept|reject|undo|generate`,
+`fetch`, `import-json`, `export excel`, `db rebuild-partners`, `matches accept|reject|undo|generate`, `conflicts resolve`,
 `handover export`) runs the same guards, in this order, before it touches anything:
 handed over (36), schema current (2: `portal-sync db upgrade`), shared folder not ahead of this master
 (35). Nothing migrates a database as a side effect. If `[shared]` or the signing key is not
 configured, the stale check (35) cannot run: one line `note: stale-master check skipped (...)` goes
 to stderr and the command goes on (`cycle` and `publish` need `[shared]` anyway). Read-only commands
-(`ui`, `matches list|show|merges`) run 36 and 2 and open the database read-only. `db restore` checks
+(`ui`, `matches list|show|merges`, `conflicts list`) run 36 and 2 and open the database read-only. `db restore` checks
 36 and the integrity of the file. The only commands that bring a database to the current schema are
 `db upgrade`, `handover import` (the file comes from the other machine, possibly one revision
 older) and `recover` (builds a new database from a snapshot); each prints `upgraded schema from X to Y`.
@@ -131,6 +132,12 @@ republishes **even if nothing else changed** (the "nothing changed" check also c
 `min_app_version` with the published manifest) and the new seq carries the new value. Lowering it
 republishes the same way. Check the result with `portal-sync status` and the app.
 
+**Contract v1.5 (held value clashes).** Recommendation: raise `min_app_version` to the first release
+whose app understands `held` (the B10 app release) once the pilot users have updated. Until then an
+installed 0.0.6 treats a held edit as cleared and shows the current value, which can look like a silently
+lost edit (the author is not told that you decide). Nothing is lost on the data side. The snapshot stays
+readable by every app (`schema_version` 1), so the bump is a policy choice, not a technical need.
+
 ## What the guards stop (phase 6) and what to do
 
 | Guard | Message starts with | Typical cause / action |
@@ -171,9 +178,12 @@ Files arrive in `inbox/<user>/`. Rules (details in `docs/entwicklungsplan_v2.md`
 - unparseable file: left for the next run; older than 24 h (`changeset_quarantine_hours`) it is
   moved to `inbox-rejected/` with a `.reason.txt`; a copy is kept in `runtime/changesets/`,
 - unknown `format_version`: rejected with "update the app" (recorded, the author sees it),
-- conflicts (stale value, archived field, same key with another type, undecided match ...) are
-  recorded per operation in `applied_changesets.results_json` and shown to the author in the app;
-  other operations of the same changeset still apply (status `partial`),
+- conflicts (archived field, invalid value, team/personal guard, same key with another type, undecided
+  match ...) are recorded per operation in `applied_changesets.results_json` and shown to the author in
+  the app; other operations of the same changeset still apply (status `partial`),
+- a value clash (the user edited a value that someone else changed meanwhile, and the values differ) is
+  **held for you**, not a conflict for the user: see "Held value clashes" below. Identical values are a
+  no-op,
 - two users defining the same field key and type become one definition; same key but another type
   is a conflict for the operator: decide which definition stays and tell both users,
 - `add_choices` (contract v1.2) appends values to a `choice` field; known values are ignored; it
@@ -181,6 +191,37 @@ Files arrive in `inbox/<user>/`. Rules (details in `docs/entwicklungsplan_v2.md`
 - match operations (`decide_match`, `create_match`, `undo_merge`) are applied by the matching
   module; a changeset with such an operation stays in `inbox/` as "pending" only if that module
   cannot be loaded (not the case in a normal install).
+
+## Held value clashes: `portal-sync conflicts` (contract v1.5)
+
+When two users change the same value (the second one edited an older version) and the values differ,
+the ingest changes nothing, records a **hold** and marks the operation `held` (changeset status
+`partial`). The author's app shows "waiting for the operator"; everything else in the changeset applies.
+`cycle` prints `held: N open (run `portal-sync conflicts list`)` under phase 1 when holds are open, and
+`status` shows the same count.
+
+```
+portal-sync conflicts list [--all]          # open holds (--all: also resolved ones)
+portal-sync conflicts resolve 3 --keep held     # apply the held (second) value
+portal-sync conflicts resolve 3 --keep current  # keep what is in the master, drop the held value
+portal-sync conflicts resolve 3 --value "text"  # write another value (typed like the field)
+portal-sync conflicts resolve 3 --clear         # write an empty value
+```
+
+`list` shows, per hold, the held value and author, the value in the master now (and its version, plus the
+version at hold time if it moved since) and the changeset it came from. `resolve` takes exactly one of
+`--keep`, `--value`, `--clear`; `--dry-run` validates and prints without writing. It writes the chosen
+value with a new `value_version` and an `edit_log` row (`op` `resolve_held`, author `operator`), marks the
+hold `resolved` and **never deletes** the hold. `updated_by` of the cell is the held author for
+`--keep held` (it is their edit) and `operator` for `--value`/`--clear`. Run `cycle` (or `publish`) afterwards:
+the author's app then clears its entry and shows the decision. Exit codes: 0 ok; 3 unknown or already
+resolved hold, invalid value for the field (nothing written); 33 another run holds the lock; 35 / 36 / 2
+guards. A hold on a field that was archived since can only be resolved with `--keep current`.
+Tell the people involved when the decision is not the one they expected; nothing notifies them except the
+app. Holds are published in the snapshot table `held_operations`.
+
+Users on the old app (0.0.6) see a held edit as cleared (their pending entry disappears and the current
+value shows) until you decide; no data is lost. See the `min_app_version` section.
 
 ## Predefining fields and dropdown values: `portal-sync fields apply`
 
@@ -389,13 +430,13 @@ One table for all commands (`portal-sync <cmd>; echo $?`).
 | 0 | ok | all |
 | 1 | generic error: invalid `--entity`, unexpected failure | `fetch`, `import-json`, others |
 | 2 | configuration: no/invalid config, missing `[shared]`, wrong `subfolder`, missing master or key, bad `--until`, invalid fields/teams file, **database schema behind or newer than the code**, `ui` extra not installed, `doctor` cannot open the database, `db restore` with a damaged or missing file, `cycle --auto` without `--fetch` | all |
-| 3 | `identity-report`: no retained raw exports; `matches accept/reject/undo`: conflict | those |
+| 3 | `identity-report`: no retained raw exports; `matches accept/reject/undo`: conflict; `conflicts resolve`: unknown/already resolved hold or invalid value | those |
 | 10 / 11 | portal login required / access denied | `fetch`, `cycle --fetch`, `auth login` |
 | 20 / 21 / 22 / 23 | portal export: schema changed / incomplete / unavailable / validation failed. | `fetch`, `cycle --fetch` |
 | 30 | shared folder preflight problem (see below) | `cycle`, `publish` |
 | 31 | a publish guard failed, nothing published | `cycle`, `publish` |
 | 32 | publish failed (checksum mismatch after writing; old manifest untouched) | `cycle`, `publish` |
-| 33 | another run holds `runtime/cycle.lock` | `cycle`, `publish`, `recover`, `fields/teams apply`, `handover` |
+| 33 | another run holds `runtime/cycle.lock` | `cycle`, `publish`, `recover`, `fields/teams apply`, `conflicts resolve`, `handover` |
 | 34 | recovery refused or failed | `recover` |
 | 35 | stale master: the shared folder is ahead of this master (nothing was touched) | every master-writing command, `handover import` |
 | 36 | this master was handed over to another machine (writing commands refuse) | every master-writing command, `ui`, `matches list/show/merges`, `db restore`, `release mirror`, `handover export` |
@@ -420,6 +461,8 @@ Messages as printed (`error [CODE]: ...` on stderr; the run report shows them on
 | `note: stale-master check skipped (...)` (stderr, not an error) | `[shared]` or the signing key is not configured on this machine; the command went on without checking the shared folder |
 | `the secret key is password-encrypted` (2) | use an unencrypted minisign key (`minisign -G -W`) |
 | `contracts/ folder not found next to sync/` (2) | run `portal-sync` from a checkout of the monorepo |
+| `held operation N is already resolved (...)` / `unknown held operation N` (3) | `conflicts list --all` shows the decision; nothing was changed |
+| `invalid value: ...` / `'x' is not a number` (3) | the value must fit the field (choice from its list, number, `YYYY-MM-DD`, true/false); nothing was written |
 | `another portal-sync run holds the lock` (33) | wait for the other run to finish; the lock is an OS lock released when the process ends, so an empty leftover `cycle.lock` file is harmless |
 | `shared.root is not reachable` (30) | the OneDrive/Teams library is not synced or linked on this machine; fix and rerun |
 | `current manifest cannot be verified (...)` (30) | sync delay: wait and rerun; if it stays, someone edited or placed files in the folder |

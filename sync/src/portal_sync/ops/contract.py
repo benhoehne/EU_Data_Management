@@ -34,6 +34,8 @@ OPTIONAL_PUBLISHED_TABLES = (
     "proposal_aliases", "project_aliases", "entity_aliases", "acronym_history",
     # contract v1.3 (migration 0009): teams and their members; apps without them ignore them
     "teams", "team_members",
+    # contract v1.5 (migration 0011): operations held for the operator (value-vs-value clashes)
+    "held_operations",
 )
 # Columns that must never reach the shared folder.  ``source_hash`` and ``source_key`` are
 # deliberately KEPT: the hash contains no business data and lets ``recover`` restore the change

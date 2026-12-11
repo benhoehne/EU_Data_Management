@@ -395,6 +395,10 @@ A conflict happens when you changed something that someone else changed first (f
 colleague both edited the same field from the same snapshot). The operator then cannot apply your
 change. **Nothing is lost.**
 
+If your change and someone else's differ, it is **not** a conflict for you: the operator decides which
+value stays, and your change shows as "waiting for the operator" until the next published snapshot.
+Everything else on this page is about changes the operator could not apply at all.
+
 The sidebar shows the number next to **Conflicts**, and the status bar says "N not applied".
 
 1. Open **Conflicts** (**⌘4** / **Ctrl+4**).

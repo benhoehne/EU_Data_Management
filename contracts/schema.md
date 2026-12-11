@@ -1,4 +1,4 @@
-# Contract schema (version 1, minor 1.4) - FROZEN v1 (G3, 2026-12-11)
+# Contract schema (version 1, minor 1.5) - FROZEN v1 (G3, 2026-12-11)
 
 **Status: frozen v1 (G3, 2026-12-11).** This file, `changeset.schema.json`, `manifest.schema.json`
 and `field_ownership.md` form contract v1. Change policy:
@@ -24,7 +24,7 @@ Source of truth for the DDL: the Alembic migrations (`sync/src/portal_sync/persi
 migrations/versions/`): `0005` (user fields, edit log, applied changesets, match candidates,
 merge log), `0006` (`applied_changesets.app_version`/`base_snapshot_seq`; `publish_log` is master
 only), `0007` (link provenance, `proposal_links`), `0009` (teams, v1.3; `0008` is operator-only
-bookkeeping), `0010` (personal fields, v1.4) on top of `0001`-`0004`. The deterministic
+bookkeeping), `0010` (personal fields, v1.4), `0011` (held operations, v1.5) on top of `0001`-`0004`. The deterministic
 test database is built by `contracts/fixtures/build_fixture_db.py`.
 
 Conventions: ids are TEXT UUIDs; timestamps are ISO-8601 UTC strings; money is decimal TEXT;
@@ -103,7 +103,8 @@ operation name; rows written by the operator command `portal-sync fields apply` 
 
 ### `applied_changesets`
 `changeset_id` PK, `status` (`applied` \| `partial` \| `conflict` \| `rejected`), `reason`,
-`applied_at`, `author`, `results_json` (array of `{op_index, status, reason?}` per operation),
+`applied_at`, `author`, `results_json` (array of `{op_index, status, reason?}` per operation; `status`
+is `applied` \| `noop` \| `conflict` \| `held`, the last since v1.5),
 `app_version`, `base_snapshot_seq` (copied from the changeset; may be NULL).
 After each new snapshot the app clears its pending queue for every changeset listed here and
 shows conflicts from `partial` / `conflict` / `rejected` rows.
@@ -243,6 +244,86 @@ reasoning as v1.3).
 (Python `explore.Column.owner_user`, Rust `query::Column::owner_user`; absent for all other
 columns) so the UI can hide other users' personal columns. Golden values: `column_owner_users` in
 `contracts/fixtures/query_cases.json`, checked by both sides.
+
+## Contract v1.5 (additive, 2026-12-12): held operations (plan D19, step B10)
+A `set_value` that clashes with another user's change is no longer the author's conflict: the
+operator decides. `format_version` and `user_version` stay 1; migration `0011` adds one table, no
+existing table or value is touched.
+
+**New per-operation result status `held`** (in `applied_changesets.results_json`, array entries
+`{op_index, status: "held", reason}`). Applies only to `set_value` (see the rule below). Every other
+refusal (unknown/archived/portal field, wrong entity type, team or personal-field guard, invalid
+value, unknown entity, key clash, stale match decision ...) stays `conflict` for the author.
+A held operation changes **no value**; it waits in `held_operations`.
+
+**Changeset-level status.** No new value: `applied_changesets.status` has a CHECK constraint that
+installed readers rely on, so a changeset with at least one `held` operation is `partial` (`conflict`
+only if every operation conflicted; `applied` only if every operation is `applied` or `noop`). `reason`
+reads e.g. `1 held for the operator` (with `; ` after the conflict count if both occur). Readers must
+use the per-operation results, as before.
+
+**`held_operations`** (published; optional table, absent in older snapshots). One row per held
+operation; rows are never deleted, a decision turns `status` to `resolved`:
+`id` INTEGER PK (the number the operator types), `changeset_id`, `op_index` (UNIQUE together; the key
+the author's app uses to find its entry), `author`, `entity_type`, `entity_id` (the surviving record
+after `merged_into` redirects), `field_id`, `held_value` (stored text encoding, NULL = clear),
+`base_value_version`, `current_value` / `current_version` (the cell at hold time), `created_at`
+(time of ingest), `status` (`open` \| `resolved`), `decision` (`keep_held` \| `keep_current` \|
+`value`), `resolved_value` (the cell's value after the decision), `decided_by`, `decided_at`.
+All rows are published (the table stays small), so the author's app can show the outcome.
+
+**Operator decision** (`portal-sync conflicts resolve <id> --keep current|held | --value <v> | --clear`),
+published by the next `cycle`: `keep_held` writes the held value, `value`/`clear` write the operator's
+value, each with `value_version` +1 and an `edit_log` row (`op` `resolve_held`, `changeset_id` NULL,
+author `operator`, `detail_json` `{held_id, decision, held_author, held_changeset, held_op_index}`);
+`keep_current` writes nothing. `entity_field_values.updated_by` is the **held author** for `keep_held`
+(it is their edit) and `operator` for an operator-chosen value. `applied_changesets` is not rewritten:
+the per-operation `held` result stays; the outcome is in `held_operations`.
+
+**What the app does with an entry whose operation is `held`** (reconcile): it is neither cleared
+nor a conflict; show "waiting for the operator" while the `held_operations` row (by `changeset_id`,
+`op_index`) is `open` or the table/row is missing; clear the entry when it is `resolved` and tell the
+author the decision (`keep_held` = your value was applied, `keep_current` = the operator kept the
+other value, `value` = the operator set another value; `resolved_value` is what is in the cell now).
+
+### Prediction rule for `set_value` (apps and ingest implement it identically)
+Used by the peer overlay of the app (changeset files of other users in `inbox/*/` that are not yet in
+`applied_changesets`) and checked by the shared cases in `contracts/fixtures/set_value_cases.json`.
+1. **Order.** Take all changesets (after the validity checks of ingest: schema, size, author), drop
+   those whose `changeset_id` is listed in `applied_changesets`, sort the rest by
+   **(`created_at`, `changeset_id`)** as plain string comparison (this is what ingest does; the file
+   path is *not* the sort key), apply operations in order. State is per cell
+   `(entity_type, entity_id, field_id)`: `(value, version)`; no row = `(NULL, 0)`.
+2. **Per `set_value` op**, first matching rule wins:
+   a. field unknown, not `owner = user`, archived, or of another entity type -> `conflict`;
+   b. the author fails the team (v1.3) or personal-field (v1.4) guard -> `conflict`;
+   c. the target record is unknown -> `conflict` (follow `merged_into` first; the cell is the survivor's);
+   d. the value is not valid for the field type or choices -> `conflict` (the stored encoding is
+      compared below);
+   e. `new` (encoded as stored text; NULL for a clear) equals the cell's stored value (an absent row
+      equals only NULL) -> `noop` (whatever the base; the cell and its version stay);
+   f. `base_value_version` equals the cell's version -> `applied`: cell becomes `(new, version + 1)`
+      (a missing row is created with version 1);
+   g. otherwise -> `held` (the cell does not change).
+3. A `held` or `conflict` or `noop` operation never changes the simulated state; later operations and
+   changesets see the state the earlier *applied* ones left (fixture cases
+   `ops_in_order_within_changeset`, `changesets_in_created_at_order`).
+4. Encoding for the comparison in (e): text/choice/user/date as the string, number as the decimal
+   text of the JSON number (`2.5` -> `2.5`, `3` -> `3`), bool as `true`/`false`. Comparison is on the
+   stored text, so `2.50` and `2.5` are different values.
+The overlay only *predicts*; the ingest result in `applied_changesets` is authoritative.
+
+**Fixtures.** `contracts/fixtures/set_value_cases.json`: shared field definitions, teams, entities
+and `cases`; each case has initial cell values, changesets (in arbitrary file order) and the expected
+per-operation status (in ingest order) and the cells that exist afterwards. Python runs them through
+the real ingest (`sync/tests/test_held_conflicts.py`); the app's predictor must reproduce the same
+statuses and values.
+
+**Compatibility.** A reader that does not know `held` must treat the operation as it treats any
+unknown status. The installed app 0.0.6 clears the entry (it handles only `conflict` specially) and
+the author then sees the current value, not their own, until the operator decides; no data is lost.
+An ingest older than v1.5 still answers `conflict`. `schema_version` stays 1; `min_app_version`
+policy: see `docs/operator-runbook.md`.
 
 ## Aliases (published when present, not relied on by the app)
 `entity_aliases` (migration `0004`: older portal keys of a record) is copied into the snapshot so

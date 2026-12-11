@@ -21,7 +21,8 @@ use explorer_core::pending::{ConflictOrigin, EntryState, PendingQueue};
 use explorer_core::pi::{normalise_pi, pi_missing_ids, pi_suggestions};
 use explorer_core::query::{Cell, Context, Entity, Page, Row};
 use explorer_core::reconcile::{
-    conflict_views, reconcile, resolve_conflict, ConflictAction, ConflictKind, Resolution,
+    conflict_views, held_status, reconcile, resolve_conflict, ConflictAction, ConflictKind,
+    Resolution,
 };
 use explorer_core::testkit::{ids::*, mini_snapshot};
 use rusqlite::Connection;
@@ -589,6 +590,79 @@ fn insert_applied(env: &mut Env, id: &str, status: &str, reason: Option<&str>, r
         results.to_string().replace('\'', "''")
     );
     env.next_snapshot(&sql);
+}
+
+#[test]
+fn held_entries_wait_for_the_operator_until_the_hold_is_resolved() {
+    let mut env = Env::new();
+    let mut queue = env.queue();
+    {
+        let mut ed = editor(&env, &mut queue);
+        ed.set_value_from_input(EntityType::Proposal, P1, F_NOTES, "mine")
+            .unwrap();
+    }
+    let report = queue.flush(&env.shared_created(), "0.0.2").unwrap();
+    let id = report.written[0].changeset_id.clone();
+    // contract v1.5: the ingest held the operation (changeset status stays `partial`)
+    let held_row = format!(
+        "CREATE TABLE held_operations (id INTEGER PRIMARY KEY, changeset_id TEXT, op_index INTEGER, \
+         author TEXT, entity_type TEXT, entity_id TEXT, field_id TEXT, held_value TEXT, \
+         base_value_version INTEGER, current_value TEXT, current_version INTEGER, created_at TEXT, \
+         status TEXT, decision TEXT, resolved_value TEXT, decided_by TEXT, decided_at TEXT);
+         INSERT INTO held_operations VALUES (1,'{id}',0,'alice','proposal','{P1}','{F_NOTES}','mine',\
+         1,'theirs',2,'t','open',NULL,NULL,NULL,NULL);"
+    );
+    let applied = format!(
+        "INSERT INTO applied_changesets VALUES ('{id}','partial','1 held for the operator',\
+         '2026-04-01T10:00:00Z','alice','[{{\"op_index\":0,\"status\":\"held\",\"reason\":\"held\"}}]',\
+         '0.0.2',1);"
+    );
+    env.next_snapshot(&format!("{applied}{held_row}"));
+    let r = reconcile(&env.conn, &mut queue).unwrap();
+    assert_eq!((r.cleared, r.conflicts, r.held), (0, 0, 1));
+    assert_eq!(queue.len(), 1);
+    assert!(queue.conflicts().next().is_none());
+    assert!(conflict_views(&env.conn, &queue).unwrap().is_empty());
+    let h = held_status(&env.conn, &id, 0).unwrap().unwrap();
+    assert_eq!(h.status, "open");
+    // reconcile is idempotent while the hold is open
+    assert_eq!(reconcile(&env.conn, &mut queue).unwrap().held, 1);
+    // the operator resolved it: the entry is cleared, the outcome stays readable
+    env.next_snapshot(&format!(
+        "{applied}{held_row}UPDATE held_operations SET status='resolved', decision='keep_current', \
+         resolved_value='theirs', decided_by='operator' WHERE id=1;"
+    ));
+    let r = reconcile(&env.conn, &mut queue).unwrap();
+    assert_eq!((r.cleared, r.conflicts, r.held), (1, 0, 0));
+    assert!(queue.is_empty());
+    let h = held_status(&env.conn, &id, 0).unwrap().unwrap();
+    assert_eq!(h.decision.as_deref(), Some("keep_current"));
+    assert_eq!(h.resolved_value.as_deref(), Some("theirs"));
+}
+
+#[test]
+fn held_without_a_held_table_keeps_waiting_and_other_statuses_still_clear() {
+    let mut env = Env::new();
+    let mut queue = env.queue();
+    {
+        let mut ed = editor(&env, &mut queue);
+        ed.set_value_from_input(EntityType::Proposal, P1, F_NOTES, "mine")
+            .unwrap();
+        ed.set_value_from_input(EntityType::Proposal, P2, F_NOTES, "other")
+            .unwrap();
+    }
+    let report = queue.flush(&env.shared_created(), "0.0.2").unwrap();
+    let id = report.written[0].changeset_id.clone();
+    insert_applied(
+        &mut env,
+        &id,
+        "partial",
+        Some("1 held for the operator"),
+        json!([{"op_index": 0, "status": "held"}, {"op_index": 1, "status": "noop"}]),
+    );
+    let r = reconcile(&env.conn, &mut queue).unwrap();
+    assert_eq!((r.cleared, r.conflicts, r.held), (1, 0, 1));
+    assert!(held_status(&env.conn, &id, 0).unwrap().is_none());
 }
 
 #[test]

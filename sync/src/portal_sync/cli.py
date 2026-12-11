@@ -12,6 +12,7 @@ from .acquisition.browser import BrowserAcquirer
 from .acquisition.json_file import acquire_from_file
 from .adapters.excel import export_excel
 from .config import AppConfig, load_config, resolve_local_path
+from .conflicts_cli import conflicts_app
 from .domain.entities import ALL_ENTITY_TYPES, entity_type_from
 from .errors import ConfigurationError, PortalSyncError, SourceSchemaChangedError, StaleMasterError
 from .fields_cli import fields_app
@@ -39,6 +40,7 @@ app.add_typer(sync_app, name="sync")
 app.add_typer(matches_app, name="matches")
 app.add_typer(fields_app, name="fields")
 app.add_typer(teams_app, name="teams")
+app.add_typer(conflicts_app, name="conflicts")
 
 ConfigOpt = Annotated[str | None, typer.Option("--config", "-c", help="Path to TOML config file")]
 

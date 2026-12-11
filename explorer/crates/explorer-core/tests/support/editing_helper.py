@@ -2,6 +2,7 @@
 
     editing_helper.py ingest  MASTER SHARED_ROOT      run the real changeset ingest
     editing_helper.py direct  MASTER AUTHOR < ops     apply decisions directly (no changeset)
+    editing_helper.py resolve_held MASTER keep|current|held   operator decision on all holds
     editing_helper.py dump    MASTER                  state relevant to the comparison, as JSON
     editing_helper.py normalise < probes              normalise_pi of a JSON list on stdin
 
@@ -59,6 +60,21 @@ def direct(master: Path, author: str, ops: list[dict]) -> None:
     print(json.dumps(out))
 
 
+def resolve_held(master: Path, keep: str) -> None:
+    """Operator decision on every open hold (`portal-sync conflicts resolve <id> --keep ...`)."""
+    from portal_sync.ops.held import list_held
+    from portal_sync.ops.held import resolve_held as resolve_one
+
+    engine = database.make_engine(master)
+    try:
+        with database.make_session_factory(engine)() as session:
+            lines = [resolve_one(session, h.id, keep=keep) for h in list_held(session)]
+            session.commit()
+    finally:
+        engine.dispose()
+    print(json.dumps(lines))
+
+
 def dump(master: Path) -> None:
     con = sqlite3.connect(master)
     q = lambda sql: [list(r) for r in con.execute(sql)]  # noqa: E731
@@ -83,6 +99,8 @@ def main(argv: list[str]) -> int:
         ingest(Path(argv[2]), Path(argv[3]))
     elif cmd == "direct":
         direct(Path(argv[2]), argv[3], json.load(sys.stdin.buffer))
+    elif cmd == "resolve_held":
+        resolve_held(Path(argv[2]), argv[3])
     elif cmd == "dump":
         dump(Path(argv[2]))
     elif cmd == "normalise":
