@@ -148,7 +148,7 @@ sub-bullet within each section is to be cited per UI PR (plan B5).
 2. Heidelberg colours confirmed (`#C61826` Pantone 1805 C, `#590D08` Pantone 175 C, sand `#F4F1EA`; manual p. 10).
 3. Seal/logo: bundled in the app, seal as app icon (owner decision). Assets and notice in `explorer/design/brand/`.
 4. Status colours (`--success/--warning/--danger/--info`) are own choices tuned for contrast, not from the CD.
-5. Open: the CD offers a negative logo for dark grounds (manual p. 6) but it is not among the local files; see 10.2.
+5. Negative logo for dark grounds (manual p. 6): not among the local files, so derived (white wordmark/separator, seal unchanged), owner-approved 2026-12-11; see 10.2. App icon: squircle plate approved the same day; see 10.4.
 
 ## 10. Corporate design (manual pages cited as "CD p. n")
 
@@ -175,17 +175,22 @@ adds the margin with CSS (`padding: var(--logo-clear)` or more), never by editin
 minimum only in mm for print (a = 24.7 mm below A4 ~ 93 px at 96 dpi); for screens (own judgement) do not go below
 a = 56 px, where the wordmark cap height is still ~ 8 px.
 
-Light vs dark: the CD negative logo (p. 6: white wordmark, red seal, "only in exceptional cases on dark grounds") is
-**not in the files we have**, and recolouring the wordmark ourselves is forbidden. Decision (own judgement): in dark
-mode keep the **colour logo unchanged on a light plate** (`--brand-sand` background, radius `--radius-md`, padding
-c, which also satisfies the protection zone). The b/w files are bundled but unused in the UI (no b/w-only context
-yet; reserved for print/exports). Open: ask Kommunikation und Marketing for the negative version; swapping it in
-later removes the plate.
+Light vs dark (decision 2026-12-11): in dark mode use the **negative logo** (`logo-negative-{120w,240w}@1x/@2x.png`)
+directly on the app's dark background (`--bg` #1c1c1e / `--bg-elevated`), **no plate**. Per CD p. 6 the seal stays as in
+the colour logo; only separator and wordmark are white. The manual's own ground is #1A171B, practically the same as
+our dark `--bg`. Light mode keeps `logo-color-*`. The CD limits the negative version to "Ausnahmefälle" on dark grounds;
+a dark-mode UI is such a ground (own judgement). The protection zone (c = a/14) is unchanged and is kept free by CSS
+padding on the plain background. The b/w files stay unused in the UI (reserved for print/exports).
+
+The negative files are derived, not delivered by the university (none was available): made from the colour "small"
+source by setting the RGB of the wordmark and separator (x >= 1000 px of the 1890 px source, alpha channel untouched,
+so edges keep their anti-aliasing) to white; the seal pixels are byte-identical to the colour logo. Recorded in
+`brand/NOTICE.md`; ask Kommunikation und Marketing for the official file when convenient and swap it in.
 
 Shell instructions for B1/B5 (not implemented here, `explorer/ui/` belongs to B1): `<img>` with `srcset`
 (`@1x 1x, @2x 2x`), `width`/`height` attributes set to the CSS size, `alt="Universität Heidelberg"` in About and
 `alt=""` (decorative, adjacent text "EU Data Explorer") in the sidebar; no `filter`, `opacity`, `object-fit: cover`
-or CSS transforms on the image; plate only in dark mode. Import assets from `explorer/design/brand/` through Vite
+or CSS transforms on the image; switch colour/negative with `<picture>` and `prefers-color-scheme` (no plate). Import assets from `explorer/design/brand/` through Vite
 (copy at build time; the folder is not moved).
 
 ### 10.3 Typography (CD p. 11)
@@ -204,25 +209,23 @@ item 6). Mapping (own judgement, checked against HIG):
 - Dynamic type/text sizes stay as in the token scale.
 
 ### 10.4 App icon
-Seal only (the round "Bildzeichen", geöffnete version, unaltered), colour, on a transparent canvas. HIG
-`app-icons.md › Design` ("embrace simplicity", "details may be hard to discern at smaller sizes"),
-`› Icon shape` (system masks square layers) and `› Specifications` (macOS 1024x1024). A circular seal is not a square layer, so
-(own judgement, matching the standard macOS icon template proportion of a 824 px shape on a 1024 canvas, and
-Windows guidance to leave a little margin) the seal is scaled to 824 px and centred on a transparent 1024 canvas
-(100 px margin). No shadow, gloss or other effects. At 16/32 px it reads as a brand-red disc with the dark rim; the
-architecture is not resolvable, which is expected at those sizes. Open: macOS shows non-masked icons as is; if it
-looks undersized next to rounded-square neighbours, a squircle plate would be needed (owner decision, would add an
-element to the seal artwork's surroundings, not to the seal).
+Seal only (round "Bildzeichen", geöffnete version, unaltered, colour) on a **rounded-square plate** (owner decision
+2026-12-11). HIG `app-icons.md › Icon shape` says the system masks square layers on macOS; Tauri's `.icns` is a
+pre-composed raster (no Icon Composer layers), so the plate is part of the file (own judgement: a lone circle would
+look undersized next to the rounded-square neighbours in Dock and Finder).
 
-### 10.5 Colour
-Already in place and confirmed (CD p. 10): `--brand-red`, `--brand-red-dark`, `--brand-sand`; usage in section 7.
-
-### 10.6 Grid, header line, sender hierarchy, shoulder height (CD pp. 14-18)
-These define print layouts (DIN formats, siegeleinheit grid, logo always top right, shoulder height of 1.5 units,
-headlines starting c below it). They do **not** transfer to a resizable desktop window; adopted only in spirit:
-- Logo top right, always the same place: **not adopted** (the app's own sidebar header carries the logo; the window
-  chrome and the Apple split layout in section 3/4 take precedence, D4).
-- Sender hierarchy (department left of the university): not applicable (single sender, the app).
-- Headline offset of c below the logo / shoulder height: adopted only for the About window: headline starts c
-  (9 px) below the logo's protection zone; otherwise not used.
-- Spacing derived from the seal unit: not adopted; the spacing scale of tokens.css stays (HIG-based).
+- Plate colour: **sand `#F4F1EA`** (CD palette, manual p. 10). Reasons (own judgement): `app-icons.md › Design` asks for
+  "a simple background, such as a solid color" that "emphasizes foreground content"; sand is warmer than the white
+  of windows and Finder, so the plate stays visible, and the brand red and the dark rim stand out clearly
+  against it (brand red on sand: contrast not separately checked; the plate is decorative, the seal is not text). Pure white would merge with light surfaces.
+- Shape: squircle (superellipse, exponent 5, close to the Apple icon curve), not a plain rounded rectangle.
+- macOS (`icon.icns`, `icon.png`, `32x32`, `64x64`, `128x128*.png`): plate 824 px on the 1024 canvas (macOS template
+  proportion, 100 px margin), seal 76 % of the plate, soft shadow (offset 10 px, blur 14 px, 28 %) as in the
+  standard template; no gloss or other effects.
+- Windows (`icon.ico`, `Square*Logo.png`, `StoreLogo.png`): plate 960 px (32 px margin), seal 80 % of the plate, no
+  shadow. Windows draws no system shadow, and the 16/24/32 px taskbar sizes gain pixels from the larger plate and
+  seal. At 16 px the seal reads as a red disc with a dark rim, as before; the plate edge is faint on white
+  taskbars (sand vs white), which is acceptable because the seal carries the recognition.
+- Reproduce: `python3 explorer/design/brand/make_icon_master.py <dir>` writes both 1024 masters; run
+  `cargo tauri icon <master> -o <dir>` (v2) for each, take the macOS output for `icns`/`png` files and the Windows
+  output for `ico`/`Square*`/`StoreLogo`; do not copy `android/` or `ios/`.
