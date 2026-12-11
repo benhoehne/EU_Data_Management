@@ -28,3 +28,12 @@ key = "comment"
 label = "Comment"
 type = "text"
 entity_types = ["proposal", "project"]
+
+# A personal field of one user (contract v1.4): only that user can change it. The name is the one
+# the user types in Settings (Person 1 and person_1 are the same user). Not privacy.
+# [[field]]
+# key = "private_note"
+# label = "Private note"
+# type = "text"
+# entity_types = ["proposal"]
+# personal_for = "Person 1"

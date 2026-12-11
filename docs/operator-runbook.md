@@ -126,6 +126,7 @@ label = "Status"
 type = "choice"                      # text | number | date | bool | choice | user
 entity_types = ["proposal", "project"]
 choices = ["A", "B"]                 # required for choice, forbidden otherwise
+# personal_for = "Person 1"          # optional (contract v1.4): a personal field of this user
 ```
 
 ```
@@ -146,6 +147,14 @@ portal-sync fields apply runtime/fields.toml             # apply to the master
   a handed-over master (exit 36) like `cycle`.
 - Dropdown values can also be added by every user in the app (`add_choices`); this command is for the
   values you want in place from the start. Removing or renaming a value is not supported.
+- **Personal fields (v1.4):** `personal_for = "<name>"` defines the field as a personal field of that
+  user (the name as the user types it in Settings; stored reduced to ASCII like the author name,
+  `Person 1` becomes `Person_1`). Only that user can then change its values, add dropdown values or
+  archive it; the ingest answers everybody else with a conflict. Not privacy: everybody can read the
+  snapshot. The owner of an existing field is never changed by this command; a file that disagrees
+  with the stored owner (other name, missing or added `personal_for`) is an error, nothing written.
+  `teams apply` refuses to assign a personal field to a team. Users create their own personal fields
+  in the app (nothing for you to do; they appear in the snapshot like any field).
 - **System fields** (`created_by = 'system'`, e.g. `pi`) are never changed by the file: they are
   reported as `system field, unchanged` (no label, choice or type check). `teams apply` refuses to
   assign one to a team (error, nothing written).

@@ -27,5 +27,10 @@ Rules
    (`add_choices`) or archive it, and define a field for the team; ingest answers anything else
    with a conflict. Fields without `team_key` (global, e.g. `pi`) stay open to everyone. Teams
    are visible to everybody and **not access control**: the author is a self-declared name.
+   **Personal fields (v1.4, B9a):** a user field with `owner_user` set is a personal field of its
+   creator; only the creator (compared like a team member) can change its values, dropdown values
+   or archive it; ingest answers anyone else (also a member of the creator's team) with a conflict.
+   Mutually exclusive with a team. The same limits apply: visible to everybody in the snapshot, the
+   author is a self-declared name, **not privacy**.
 6. The app writes nothing except changesets to `inbox/<user>/`; it never modifies the snapshot.
 7. Computed fields must never be written back as user values by the app or by exports re-import.

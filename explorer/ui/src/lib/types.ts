@@ -82,12 +82,14 @@ export interface Column {
   default: boolean;
   /** B9: the team of a team field's column; absent for every other column. */
   team_key?: string;
+  /** B9a (contract v1.4): the creator of a personal field's column; absent for every other column. */
+  owner_user?: string;
 }
 
 export interface ViewMeta {
   entity: Entity;
   columns: Column[];
-  user_fields: { id: string; key: string; label: string; type: string; team_key?: string }[];
+  user_fields: { id: string; key: string; label: string; type: string; team_key?: string; owner_user?: string }[];
   total: number;
 }
 
@@ -190,6 +192,9 @@ export interface RecordDetail {
     team_key?: string;
     team_label?: string;
     editable_by_me?: boolean;
+    /** B9a, personal fields only: the creator. `scope` is set for team and personal fields when the user is known. */
+    owner_user?: string;
+    scope?: FieldScope;
   }[];
 }
 
@@ -235,7 +240,14 @@ export interface FieldDef {
   pending: boolean;
   /** B9: the team that owns the field (only its members can change it); absent = global field. */
   team_key?: string;
+  /** B9a (contract v1.4): the (sanitised) name of the creator of a personal field; only they can change it. */
+  owner_user?: string;
+  /** B9a: whose field it is for the current user; only in `list_fields`, absent for a shared field. */
+  scope?: FieldScope;
 }
+
+/** B9a: shared (no team, not personal), my team's, another team's, my personal, someone else's personal field. */
+export type FieldScope = "shared" | "my_team" | "other_team" | "my_personal" | "others_personal";
 
 export interface PendingMark {
   entry_id: string;
@@ -258,7 +270,10 @@ export interface EditField {
   suggestions: string[];
   /** B9, team fields only: the team's label and whether the current user may change the field. */
   team_label?: string;
+  /** B9 / B9a: team and personal fields: whether the current user may change the field. */
   editable_by_me?: boolean;
+  /** B9a: team and personal fields: whose field it is for the current user (the creator is `field.owner_user`). */
+  scope?: FieldScope;
 }
 
 export interface EditState {

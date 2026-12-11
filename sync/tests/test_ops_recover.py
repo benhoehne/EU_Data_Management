@@ -71,6 +71,9 @@ def test_recover_restores_user_data_matches_merges_and_links(env):
     assert con.execute("SELECT COUNT(*) FROM team_members").fetchone() == (3,)
     assert con.execute("SELECT key FROM field_definitions WHERE team_key='team_a'").fetchall() == [
         ("review_state",)]
+    # personal fields (contract v1.4) come back with their owner
+    assert con.execute("SELECT key, owner_user FROM field_definitions "
+                       "WHERE owner_user IS NOT NULL").fetchall() == [("alice_todo", "alice")]
     con.close()
     # source_hash is published and restored (the raw payload column exists again, empty)
     con = env.db()

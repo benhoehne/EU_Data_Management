@@ -16,7 +16,7 @@ use super::{
     Context, Entity, USER_FIELD_PREFIX,
 };
 use crate::error::{Error, Result};
-use crate::teams::field_team_info;
+use crate::teams::{field_access, FieldScope};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct DetailField {
@@ -92,6 +92,12 @@ pub struct UserFieldValue {
     pub team_label: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub editable_by_me: Option<bool>,
+    /// Contract v1.4: the creator of a personal field (left out of the JSON otherwise), and the
+    /// scope of any team or personal field for the current user (needs the user, see above).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub owner_user: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scope: Option<FieldScope>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -426,7 +432,12 @@ fn user_fields(
     let teams = ctx
         .user_fields
         .iter()
-        .map(|f| (f.id.as_str(), f.team_key.as_deref()))
+        .map(|f| {
+            (
+                f.id.as_str(),
+                (f.team_key.as_deref(), f.owner_user.as_deref()),
+            )
+        })
         .collect::<std::collections::HashMap<_, _>>();
     // Every non-archived field of the entity, also those without a value yet (needed by B6).
     let mut statement = conn.prepare(
@@ -458,19 +469,14 @@ fn user_fields(
                 inherited_from = Some(from);
             }
         }
-        let team_key = teams
-            .get(id.as_str())
-            .copied()
-            .flatten()
-            .map(str::to_string);
-        let (team_label, editable_by_me) = match field_team_info(conn, team_key.as_deref(), user)? {
-            Some((label, editable)) => (Some(label), editable),
-            None => (None, None),
-        };
+        let (team_key, owner_user) = teams.get(id.as_str()).copied().unwrap_or((None, None));
+        let access = field_access(conn, team_key, owner_user, user)?;
         out.push(UserFieldValue {
-            team_key,
-            team_label,
-            editable_by_me,
+            team_key: team_key.map(str::to_string),
+            team_label: access.team_label,
+            editable_by_me: access.editable_by_me,
+            owner_user: owner_user.map(str::to_string),
+            scope: access.scope,
             id,
             key: row.get(1)?,
             label: row.get(2)?,

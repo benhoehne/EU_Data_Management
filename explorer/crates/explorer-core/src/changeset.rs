@@ -96,6 +96,10 @@ pub enum Operation {
         /// change it). `None` = global field.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         team: Option<String>,
+        /// Contract v1.4: a personal field; the owner is the changeset author (never sent),
+        /// only the owner can change it. Exclusive with `team` and `is_match_key`.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        personal: bool,
     },
     ArchiveField {
         field_id: String,
@@ -220,6 +224,8 @@ impl Operation {
                 field_type,
                 choices,
                 team,
+                personal,
+                is_match_key,
                 ..
             } => {
                 if !is_uuid(field_id, false) {
@@ -230,6 +236,12 @@ impl Operation {
                 }
                 if team.as_deref().is_some_and(|t| !is_field_key(t)) {
                     return Err(at("team must match ^[a-z][a-z0-9_]{0,63}$"));
+                }
+                if *personal && team.is_some() {
+                    return Err(at("a field cannot be both personal and a team field"));
+                }
+                if *personal && *is_match_key {
+                    return Err(at("a match key cannot be a personal field"));
                 }
                 if !(1..=100).contains(&char_len(label)) {
                     return Err(at("label must have 1..=100 characters"));
@@ -428,7 +440,7 @@ mod tests {
     #[test]
     fn contract_example_parses_and_round_trips_losslessly() {
         let cs = Changeset::parse(SAMPLE.as_bytes()).unwrap();
-        assert_eq!(cs.operations.len(), 7 + 1); // all seven operations, set_value twice
+        assert_eq!(cs.operations.len(), 7 + 2); // all seven operations, set_value and define_field twice
         let kinds: Vec<&str> = cs
             .operations
             .iter()
@@ -510,6 +522,13 @@ mod tests {
         assert!(rejected(|v| v["operations"][0]["team"] = json!("Team A")));
         assert!(rejected(|v| v["operations"][0]["team"] = json!("")));
         assert!(rejected(|v| v["operations"][0]["team"] = json!(["team_a"])));
+        // contract v1.4: personal is a boolean, exclusive with team and match keys, no owner
+        assert!(rejected(|v| v["operations"][8]["personal"] = json!("yes")));
+        assert!(rejected(|v| v["operations"][8]["team"] = json!("team_a")));
+        assert!(rejected(
+            |v| v["operations"][8]["is_match_key"] = json!(true)
+        ));
+        assert!(rejected(|v| v["operations"][8]["owner"] = json!("bob")));
         assert!(rejected(|v| v["operations"][0]["type"] = json!("text")));
         assert!(rejected(
             |v| v["operations"][0]["choices"] = json!(["a", "a"])

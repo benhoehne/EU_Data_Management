@@ -1,4 +1,4 @@
-//! Teams (contract v1.3, plan D18/B9) in the app core, against the contract fixture and the REAL
+//! Teams (contract v1.3, plan D18/B9) and personal fields (contract v1.4, B9a) in the app core, against the contract fixture and the REAL
 //! Python ingest: what the editor refuses locally the ingest would answer with a conflict, what it
 //! accepts is applied. Synthetic data only. Skipped (with a message) when the fixture cannot be
 //! built; CI sets `REQUIRE_PYTHON_PUBLISHER=1`, which turns a skip into a failure.
@@ -14,13 +14,13 @@ use std::time::Duration;
 use explorer_core::changeset::{EntityType, FieldType, Operation};
 use explorer_core::db::open_readonly;
 use explorer_core::edit::{Editor, NewField};
-use explorer_core::editing_view::edit_record;
+use explorer_core::editing_view::{edit_record, field_catalogue};
 use explorer_core::fields::{load_field_defs, stored_value, FieldDef};
 use explorer_core::pending::PendingQueue;
 use explorer_core::query::detail::{record_detail, record_detail_as};
 use explorer_core::query::{Context, Entity};
 use explorer_core::reconcile::{conflict_views, reconcile, resolve_conflict, ConflictAction};
-use explorer_core::teams::{members_of, teams_of};
+use explorer_core::teams::{members_of, teams_of, FieldScope};
 use rusqlite::Connection;
 use serde_json::{json, Value};
 
@@ -272,6 +272,7 @@ fn add_choices_and_define_field_follow_the_same_rule() {
             is_match_key: false,
             choices: None,
             team: Some("team_a".into()),
+            personal: false,
         });
         let member = matches!(user, "alice" | "bob");
         assert_eq!(added.is_ok(), member, "{user}: {added:?}");
@@ -295,6 +296,7 @@ fn add_choices_and_define_field_follow_the_same_rule() {
         is_match_key: false,
         choices: None,
         team: team.map(str::to_string),
+        personal: false,
     };
     assert_eq!(
         ed.define_field(new(Some("nope"), "x1"))
@@ -318,6 +320,7 @@ fn a_team_field_defined_by_a_member_is_ingested_and_guarded_the_same_way() {
             is_match_key: false,
             choices: None,
             team: Some("team_a".into()),
+            personal: false,
         })
         .unwrap();
     // the pending definition is usable by its author and carries the team
@@ -416,7 +419,8 @@ fn a_snapshot_from_before_v1_3_is_read_as_all_global() {
         let con = Connection::open(&old).unwrap();
         con.execute_batch(
             "DROP TABLE team_members; DROP TABLE teams; \
-             ALTER TABLE field_definitions DROP COLUMN team_key;",
+             ALTER TABLE field_definitions DROP COLUMN team_key; \
+             ALTER TABLE field_definitions DROP COLUMN owner_user;",
         )
         .unwrap();
     }
@@ -431,6 +435,306 @@ fn a_snapshot_from_before_v1_3_is_read_as_all_global() {
         .set_value_from_input(EntityType::Proposal, &p1, &review.id, "done")
         .unwrap();
     let ctx = Context::load(&conn, Entity::Proposals, fixture_db::ORG, fixture_db::TZ).unwrap();
-    assert!(ctx.columns().iter().all(|c| c.team_key.is_none()));
+    assert!(ctx
+        .columns()
+        .iter()
+        .all(|c| c.team_key.is_none() && c.owner_user.is_none()));
     assert!(record_detail_as(&conn, &ctx, &p1, Some("dave")).is_ok());
+    // no owner column (before v1.4): nothing is personal, everybody may edit
+    let todo = field(&conn, "alice_todo");
+    assert!(todo.owner_user.is_none() && todo.scope.is_none());
+    assert!(Editor::new(&conn, &mut queue, 1)
+        .set_value_from_input(EntityType::Proposal, &p1, &todo.id, "x")
+        .is_ok());
+}
+
+// ----------------------------------------------------------------------------- personal fields
+
+const PERSONAL_REASON: &str = "only alice can change this personal field";
+
+#[test]
+fn the_snapshot_carries_the_owner_of_a_personal_field() {
+    let Some(fx) = setup() else { return };
+    let todo = field(&fx.conn, "alice_todo");
+    assert_eq!(todo.owner_user.as_deref(), Some("alice"));
+    assert_eq!(todo.team_key, None);
+    assert_eq!(field(&fx.conn, "review_state").owner_user, None);
+    assert_eq!(field(&fx.conn, "notes").owner_user, None);
+    // a field that is not personal keeps the JSON shape of older versions
+    let json = serde_json::to_value(field(&fx.conn, "notes")).unwrap();
+    assert!(json.get("owner_user").is_none() && json.get("scope").is_none());
+}
+
+#[test]
+fn the_editor_and_the_ingest_agree_on_who_may_change_a_personal_field() {
+    let Some(fx) = setup() else { return };
+    let todo = field(&fx.conn, "alice_todo");
+    // alice owns the value on p1; the others edit other records (alice and bob share a team,
+    // carol is in another one, dave in none)
+    let records = ["p1", "p2", "p4", "p5"];
+
+    // 1. the editor: only the owner queues the edit
+    for (user, record) in USERS.iter().zip(records) {
+        let mut queue = fx.queue(user);
+        let id = id_of(&fx.conn, record);
+        let result = Editor::new(&fx.conn, &mut queue, 1).set_value_from_input(
+            EntityType::Proposal,
+            &id,
+            &todo.id,
+            "done",
+        );
+        if *user == "alice" {
+            assert!(result.is_ok(), "{result:?}");
+        } else {
+            assert_eq!(result.unwrap_err().to_string(), PERSONAL_REASON, "{user}");
+            assert!(queue.is_empty());
+        }
+    }
+
+    // 2. an older app (0.0.4) queues the edit for everybody; the ingest decides
+    let mut old_queues = Vec::new();
+    for (user, record) in USERS.iter().zip(records) {
+        let mut old = PendingQueue::open(&fx.dir.join("appdata-old"), user).unwrap();
+        let id = id_of(&fx.conn, record);
+        let base = stored_value(&fx.conn, EntityType::Proposal, &id, &todo.id)
+            .unwrap()
+            .version;
+        old.add(
+            Operation::SetValue {
+                entity_type: EntityType::Proposal,
+                entity_id: id,
+                field_id: todo.id.clone(),
+                base_value_version: base,
+                value: json!("done"),
+            },
+            1,
+            None,
+        )
+        .unwrap();
+        old.flush(&fx.shared, "0.0.4").unwrap();
+        old_queues.push(old);
+        std::thread::sleep(Duration::from_millis(1100)); // created_at has 1 s resolution
+    }
+    fx.ingest();
+    for user in USERS {
+        let results = fx.results_of(user);
+        if user == "alice" {
+            assert_eq!(results[0]["status"], "applied");
+        } else {
+            assert_eq!(results[0]["status"], "conflict", "{user}");
+            assert_eq!(results[0]["reason"], PERSONAL_REASON, "{user}");
+        }
+    }
+
+    // 3. the others see the conflict with the reason and can only discard it
+    let snap_path = fx.dir.join("after.sqlite3");
+    std::fs::copy(&fx.master, &snap_path).unwrap();
+    let snap = open_readonly(&snap_path).unwrap();
+    for (user, mut queue) in USERS.iter().zip(old_queues) {
+        let report = reconcile(&snap, &mut queue).unwrap();
+        if *user == "alice" {
+            assert_eq!((report.conflicts, queue.is_empty()), (0, true));
+            continue;
+        }
+        assert_eq!(report.conflicts, 1, "{user}");
+        let views = conflict_views(&snap, &queue).unwrap();
+        assert_eq!(views[0].reason, PERSONAL_REASON, "{user}");
+        assert_eq!(views[0].actions, vec![ConflictAction::Discard], "{user}");
+        let refused = resolve_conflict(
+            &snap,
+            &mut queue,
+            &views[0].entry_id,
+            ConflictAction::ReapplyOnCurrent,
+            2,
+        );
+        assert_eq!(refused.unwrap_err().to_string(), PERSONAL_REASON, "{user}");
+    }
+}
+
+#[test]
+fn archiving_a_personal_field_follows_the_same_rule() {
+    let Some(fx) = setup() else { return };
+    let todo = field(&fx.conn, "alice_todo");
+    // the editor refuses the others
+    for user in ["bob", "carol", "dave"] {
+        let mut queue = fx.queue(user);
+        let refused = Editor::new(&fx.conn, &mut queue, 1).archive_field(&todo.id);
+        assert_eq!(refused.unwrap_err().to_string(), PERSONAL_REASON, "{user}");
+    }
+    assert!(Editor::new(&fx.conn, &mut fx.queue("alice"), 1)
+        .archive_field(&todo.id)
+        .is_ok());
+    // the ingest: the others first (conflict), then the owner (applied)
+    for user in ["bob", "carol", "dave", "alice"] {
+        let mut old = PendingQueue::open(&fx.dir.join("appdata-old"), user).unwrap();
+        old.add(
+            Operation::ArchiveField {
+                field_id: todo.id.clone(),
+            },
+            1,
+            None,
+        )
+        .unwrap();
+        old.flush(&fx.shared, "0.0.4").unwrap();
+        std::thread::sleep(Duration::from_millis(1100));
+    }
+    fx.ingest();
+    for user in ["bob", "carol", "dave"] {
+        let results = fx.results_of(user);
+        assert_eq!(results[0]["status"], "conflict", "{user}");
+        assert_eq!(results[0]["reason"], PERSONAL_REASON, "{user}");
+    }
+    assert_eq!(fx.results_of("alice")[0]["status"], "applied");
+}
+
+#[test]
+fn a_personal_field_is_defined_for_the_author_and_ingested_with_that_owner() {
+    let Some(fx) = setup() else { return };
+    let new = |key: &str, team: Option<&str>, personal: bool| NewField {
+        entity_type: EntityType::Proposal,
+        key: key.into(),
+        label: "Mine".into(),
+        field_type: FieldType::Text,
+        is_match_key: false,
+        choices: None,
+        team: team.map(str::to_string),
+        personal,
+    };
+    // dave is in no team: no team field, but a personal one
+    let mut dave = fx.queue("dave");
+    let mut ed = Editor::new(&fx.conn, &mut dave, 1);
+    assert!(ed
+        .define_field(new("team_try", Some("team_a"), false))
+        .is_err());
+    let both = ed.define_field(new("both", Some("team_a"), true));
+    assert!(both
+        .unwrap_err()
+        .to_string()
+        .contains("both personal and a team"));
+    let field_id = ed.define_field(new("dave_memo", None, true)).unwrap();
+    // the pending definition is already personal for its author and usable by them
+    let catalogue = field_catalogue(&fx.conn, &dave).unwrap();
+    let pending = catalogue.iter().find(|f| f.id == field_id).unwrap();
+    assert!(pending.pending);
+    assert_eq!(pending.owner_user.as_deref(), Some("dave"));
+    assert_eq!(pending.scope, Some(FieldScope::MyPersonal));
+    let p1 = id_of(&fx.conn, "p1");
+    Editor::new(&fx.conn, &mut dave, 1)
+        .set_value_from_input(EntityType::Proposal, &p1, &field_id, "x")
+        .unwrap();
+    let written = dave.flush(&fx.shared, "0.0.4").unwrap();
+    edit_support::assert_valid_file(&written.written[0].path);
+    let on_disk: Value =
+        serde_json::from_slice(&std::fs::read(&written.written[0].path).unwrap()).unwrap();
+    let define = &on_disk["operations"][0];
+    assert_eq!(define["personal"], true);
+    assert!(define.get("owner").is_none() && define.get("team").is_none());
+
+    assert_eq!(fx.ingest()[0]["status"], "applied");
+    let master = Connection::open(&fx.master).unwrap();
+    let owner: Option<String> = master
+        .query_row(
+            "SELECT owner_user FROM field_definitions WHERE id = ?1",
+            [&field_id],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(owner.as_deref(), Some("dave"));
+
+    // after the next snapshot only dave may change it, whoever else
+    let snap_path = fx.dir.join("after.sqlite3");
+    std::fs::copy(&fx.master, &snap_path).unwrap();
+    let snap = open_readonly(&snap_path).unwrap();
+    let p2 = id_of(&snap, "p2");
+    let reason = "only dave can change this personal field";
+    for user in ["alice", "bob", "carol"] {
+        let mut queue = fx.queue(user);
+        let refused = Editor::new(&snap, &mut queue, 2).set_value_from_input(
+            EntityType::Proposal,
+            &p2,
+            &field_id,
+            "y",
+        );
+        assert_eq!(refused.unwrap_err().to_string(), reason, "{user}");
+    }
+    assert!(Editor::new(&snap, &mut fx.queue("dave"), 2)
+        .set_value_from_input(EntityType::Proposal, &p2, &field_id, "y")
+        .is_ok());
+}
+
+#[test]
+fn views_say_whose_field_it_is_from_the_point_of_view_of_the_user() {
+    let Some(fx) = setup() else { return };
+    let ctx = Context::load(&fx.conn, Entity::Proposals, fixture_db::ORG, fixture_db::TZ).unwrap();
+    let p1 = id_of(&fx.conn, "p1");
+    let columns = ctx.columns();
+    let todo_column = columns
+        .iter()
+        .find(|c| c.key == "field:alice_todo")
+        .unwrap();
+    assert_eq!(todo_column.owner_user.as_deref(), Some("alice"));
+
+    use FieldScope::*;
+    // (user, expected scope of alice_todo, of review_state)
+    let expected = [
+        ("alice", MyPersonal, MyTeam),
+        ("bob", OthersPersonal, MyTeam),
+        ("carol", OthersPersonal, OtherTeam),
+        ("dave", OthersPersonal, OtherTeam),
+    ];
+    for (user, todo_scope, review_scope) in expected {
+        let detail = record_detail_as(&fx.conn, &ctx, &p1, Some(user)).unwrap();
+        let get = |key: &str| detail.user_fields.iter().find(|f| f.key == key).unwrap();
+        assert_eq!(get("alice_todo").scope, Some(todo_scope), "{user}");
+        assert_eq!(get("alice_todo").owner_user.as_deref(), Some("alice"));
+        assert_eq!(
+            get("alice_todo").editable_by_me,
+            Some(user == "alice"),
+            "{user}"
+        );
+        assert_eq!(get("review_state").scope, Some(review_scope), "{user}");
+        assert_eq!(
+            (get("notes").scope, get("notes").owner_user.clone()),
+            (None, None)
+        );
+
+        let queue = fx.queue(user);
+        let state = edit_record(&fx.conn, EntityType::Proposal, &p1, &queue)
+            .unwrap()
+            .unwrap();
+        let field = |key: &str| {
+            state
+                .fields
+                .iter()
+                .find(|f| f.value.field.key == key)
+                .unwrap()
+        };
+        assert_eq!(field("alice_todo").scope, Some(todo_scope), "{user}");
+        assert_eq!(field("alice_todo").team_label, None);
+        assert_eq!(field("alice_todo").editable_by_me, Some(user == "alice"));
+        assert_eq!(field("notes").scope, None);
+
+        let catalogue = field_catalogue(&fx.conn, &queue).unwrap();
+        let scope_of = |key: &str| {
+            catalogue
+                .iter()
+                .find(|f| f.entity_type == EntityType::Proposal && f.key == key)
+                .unwrap()
+                .scope
+        };
+        assert_eq!(scope_of("alice_todo"), Some(todo_scope), "{user}");
+        assert_eq!(scope_of("review_state"), Some(review_scope), "{user}");
+        assert_eq!(scope_of("notes"), None);
+    }
+    // user unknown: the owner is named, but nothing is decided
+    let anonymous = record_detail(&fx.conn, &ctx, &p1).unwrap();
+    let todo = anonymous
+        .user_fields
+        .iter()
+        .find(|f| f.key == "alice_todo")
+        .unwrap();
+    assert_eq!(
+        (todo.owner_user.as_deref(), todo.scope, todo.editable_by_me),
+        (Some("alice"), None, None)
+    );
 }

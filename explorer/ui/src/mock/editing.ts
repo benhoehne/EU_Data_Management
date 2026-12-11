@@ -3,6 +3,7 @@
 // queue states (queued -> sent -> applied | conflict), offline folder, overlapping candidates,
 // merge history. It is never part of the production bundle (see main.ts).
 import type {
+  FieldScope,
   BulkOutcome,
   CandidateEntry, CandidateView,
   CandidateGroupEntry,
@@ -61,8 +62,12 @@ const ENTITY_OF: Record<EntityType, Entity> = { proposal: "proposals", project: 
 
 const PRIORITIES = ["low", "medium", "high"];
 
-function def(id: string, entity: EntityType, key: string, label: string, type: FieldType, choices: string[] | null = null, team?: string): FieldDef {
-  return { id, entity_type: entity, key, label, field_type: type, is_match_key: key === "pi", choices, owner: "user", archived: false, pending: false, ...(team ? { team_key: team } : {}) };
+function def(id: string, entity: EntityType, key: string, label: string, type: FieldType, choices: string[] | null = null, team?: string, personalOwner?: string): FieldDef {
+  return {
+    id, entity_type: entity, key, label, field_type: type, is_match_key: key === "pi", choices, owner: "user", archived: false, pending: false,
+    ...(team ? { team_key: team } : {}),
+    ...(personalOwner ? { owner_user: personalOwner } : {}),
+  };
 }
 
 // B9: two synthetic teams. "Bob Sample" is in both; the default mock user ("tester") is in none.
@@ -75,6 +80,10 @@ export const MOCK_TEAMS: { key: string; label: string; members: string[] }[] = [
 const userKey = (name: string) => (name.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 40).replace(/^_+|_+$/g, "") || "user").toLowerCase();
 export const teamsOfUser = (user: string): Team[] =>
   MOCK_TEAMS.filter((t) => t.members.some((m) => userKey(m) === userKey(user))).map(({ key, label }) => ({ key, label }));
+/** B9a: the mock's personal field belongs to "Alice Example" (stored sanitised, like the app writes the author). */
+export const MOCK_PERSONAL_OWNER = "Alice_Example";
+export const sanitizeUser = (name: string) => name.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 40).replace(/^_+|_+$/g, "") || "user";
+export const isMockOwner = (user: string) => userKey(MOCK_PERSONAL_OWNER) === userKey(user);
 export const mockTeamViews = (user: string): TeamView[] =>
   MOCK_TEAMS.map((t) => ({ ...t, mine: t.members.some((m) => userKey(m) === userKey(user)) }));
 
@@ -90,6 +99,7 @@ export function baseFields(): FieldDef[] {
     out.push(def(`f-contact-${s}`, e, "contact", "Contact person", "user"));
     out.push(def(`f-rst-${s}`, e, "review_state", "Review state", "choice", ["Draft", "In review", "Approved"], "team_alpha"));
     out.push(def(`f-bud-${s}`, e, "budget_note", "Budget note", "text", null, "team_beta"));
+    out.push(def(`f-todo-${s}`, e, "private_todo", "Private to-do", "text", null, undefined, MOCK_PERSONAL_OWNER));
   }
   return out;
 }
@@ -113,8 +123,17 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
   const user = () => opts.user?.() ?? opts.me;
   const isMember = (teamKey: string) => teamsOfUser(user()).some((t) => t.key === teamKey);
   const teamLabel = (teamKey: string) => MOCK_TEAMS.find((t) => t.key === teamKey)?.label ?? teamKey;
+  const isOwner = (d: FieldDef) => !!d.owner_user && userKey(d.owner_user) === userKey(user());
+  /** Twin of `teams::field_scope`: undefined for a shared field. */
+  function scopeOf(d: FieldDef): FieldScope | undefined {
+    if (d.owner_user) return isOwner(d) ? "my_personal" : "others_personal";
+    if (d.team_key) return isMember(d.team_key) ? "my_team" : "other_team";
+    return undefined;
+  }
+  const mayChange = (d: FieldDef) => (d.owner_user ? isOwner(d) : !d.team_key || isMember(d.team_key));
   /** Same wording as the core (`Editor`) and the ingest. */
   function refuseUnlessMember(d: FieldDef) {
+    if (d.owner_user && !isOwner(d)) throw `only ${d.owner_user} can change this personal field`;
     if (d.team_key && !isMember(d.team_key)) throw `only members of ${teamLabel(d.team_key)} can change this field`;
   }
 
@@ -235,7 +254,8 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
           inherited_from: inheritedFrom,
           inherited_value: inheritedValue,
           suggestions,
-          ...(d.team_key ? { team_label: teamLabel(d.team_key), editable_by_me: isMember(d.team_key) } : {}),
+          ...(d.team_key ? { team_label: teamLabel(d.team_key) } : {}),
+          ...(d.team_key || d.owner_user ? { editable_by_me: mayChange(d), scope: scopeOf(d) } : {}),
         };
       });
     return { id: rid, entity_type: et, redirected_from: null, fields: list };
@@ -483,7 +503,7 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
           candidate: cand ? plainCandidate(entry(cand)) : null,
           decision: e.decision ?? null,
           // a team refusal can only be discarded (the core does not offer "re-apply" to a non-member)
-          actions: e.op === "set_value" && !(fieldById(e.field!)?.team_key && !isMember(fieldById(e.field!)!.team_key!)) ? ["reapply_on_current", "discard"] : ["discard"],
+          actions: e.op === "set_value" && !(fieldById(e.field!) && !mayChange(fieldById(e.field!)!)) ? ["reapply_on_current", "discard"] : ["discard"],
         };
       });
   }
@@ -582,9 +602,10 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
       case "my_teams":
         return teamsOfUser(user());
       case "list_fields":
-        return allFields().map(withChoices);
+        return allFields().map(withChoices).map((d) => (scopeOf(d) ? { ...d, scope: scopeOf(d) } : d));
       case "define_field": {
         const ets = (args.entities as Entity[]).map((e) => SINGULAR[e]);
+        if (args.personal && args.team) throw "a field cannot be both personal and a team field";
         if (args.team) {
           if (!MOCK_TEAMS.some((t) => t.key === args.team)) throw `unknown team '${args.team}'`;
           if (!isMember(args.team)) throw `only members of ${teamLabel(args.team)} can change this field`;
@@ -599,7 +620,7 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
             id: id(),
             op: "define_field",
             state: "queued",
-            fieldDef: { ...def(fid, et, args.key, args.label, args.fieldType, args.fieldType === "choice" ? (args.choices as string[]).map((c) => c.trim()).filter(Boolean) : null, args.team ?? undefined), pending: true },
+            fieldDef: { ...def(fid, et, args.key, args.label, args.fieldType, args.fieldType === "choice" ? (args.choices as string[]).map((c) => c.trim()).filter(Boolean) : null, args.team ?? undefined, args.personal ? sanitizeUser(user()) : undefined), pending: true },
           });
           return fid;
         });
