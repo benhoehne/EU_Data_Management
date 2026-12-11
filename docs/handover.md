@@ -63,7 +63,7 @@ empty in the app).
    Interne Bemerkung, Anschubfinanzierung as text; Overhead as number; on proposals **and** projects;
    all visible to all app users; **no import of the old list rows – fields start empty**).
    - Package a merged: `add_choices` (contract v1.2) + `portal-sync fields apply` (`docs/status/fields-v1.2.md`).
-     Owner applies `sync/runtime/fields.toml` himself after `git pull`. Open: UI "Add choice" action and
+     The owner applies `sync/runtime/fields.toml` after `git pull`. Open: UI "Add choice" action and
      `ConflictKind::AddChoices` display (B6 UI); `fields apply` relabels system fields like `pi` if listed.
    - Package b (agent `derived-columns`, running): portal-derived columns in Python explore + Rust query with parity:
      own organisation's role, own requested EU contribution ("Antragssumme"), call year
