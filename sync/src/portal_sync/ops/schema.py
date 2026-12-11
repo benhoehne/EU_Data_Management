@@ -17,6 +17,30 @@ from ..persistence import database
 UPGRADE_HINT = "database schema is behind; run `portal-sync db upgrade`"
 
 
+def head_revision() -> str:
+    return ScriptDirectory(str(database.MIGRATIONS_DIR)).get_current_head()
+
+
+def current_revision(db_path: Path) -> str | None:
+    """Alembic revision of a database file (read-only), ``None`` if it has none."""
+    con = sqlite3.connect(f"file:{Path(db_path).resolve().as_posix()}?mode=ro", uri=True)
+    try:
+        try:
+            row = con.execute("SELECT version_num FROM alembic_version").fetchone()
+        except sqlite3.DatabaseError:
+            row = None
+    finally:
+        con.close()
+    return row[0] if row else None
+
+
+def upgrade_message(before: str | None, after: str | None) -> str:
+    """One line for commands whose purpose includes bringing a database to head."""
+    if before == after:
+        return f"schema already current ({after})"
+    return f"upgraded schema from {before or 'no revision (new or pre-Alembic database)'} to {after}"
+
+
 def ensure_schema_current(db_path: Path) -> None:
     """Raise :class:`SchemaBehindError` unless the master is at the head revision (no-op if the
     file is missing)."""

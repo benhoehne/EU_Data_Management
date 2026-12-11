@@ -26,6 +26,7 @@ from . import publish as pub
 from .build import published_table_names
 from .contract import CONTRACT_SCHEMA_VERSION, PUBLISHED_TABLES
 from .layout import _hash_file, fetch_local, sha256_bytes
+from .schema import head_revision, upgrade_message
 
 
 @dataclass
@@ -100,8 +101,10 @@ def recover_from_snapshot(
 
         new_db = work / "master.sqlite3"
         engine = database.make_engine(new_db)
-        database.upgrade_db(engine)
+        database.upgrade_db(engine)  # purpose of recover: a new master at the current schema
         engine.dispose()
+        notes.append(upgrade_message(None, head_revision()).replace(
+            "no revision (new or pre-Alembic database)", "a new database"))
 
         con = sqlite3.connect(new_db, isolation_level=None)
         counts: dict[str, int] = {}

@@ -64,6 +64,7 @@ def test_recover_restores_user_data_matches_merges_and_links(env):
 
     result = recover_from_snapshot(env.cfg, snapshot)
     assert result.verified_manifest["seq"] == 1
+    assert any(n.startswith("upgraded schema from a new database to ") for n in result.notes)
     assert dump(env.master, columns) == before
     # teams (contract v1.3) are published and restored too, with the field assignment
     con = env.db()

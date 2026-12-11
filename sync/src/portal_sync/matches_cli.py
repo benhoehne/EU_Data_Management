@@ -26,21 +26,28 @@ ConfigOpt = Annotated[str | None, typer.Option("--config", "-c", help="Path to T
 ByOpt = Annotated[str, typer.Option("--by", help="Author recorded for the decision")]
 
 
-def _open(config: str | None) -> tuple[AppConfig, Any]:
+def _open(config: str | None, *, write: bool = True) -> tuple[AppConfig, Any]:
+    """Load the config, run the operator guards and open the master.
+
+    Write commands run guards 36 -> 2 -> 35 (like ``cycle``); read-only commands (``list``,
+    ``show``, ``merges``) run 36 -> 2 and open the database read-only.  Nothing migrates.
+    """
+    from .ops.write_guards import guard_master_read, guard_master_write
+
     try:
         cfg = load_config(config)
     except PortalSyncError as exc:
         typer.echo(f"configuration error: {exc}", err=True)
         raise typer.Exit(code=exc.exit_code) from exc
-    from .ops.handover import ensure_not_handed_over
-
     try:
-        ensure_not_handed_over(cfg.database_path())
+        if write:
+            guard_master_write(cfg, note=lambda line: typer.echo(line, err=True))
+        else:
+            guard_master_read(cfg)
     except PortalSyncError as exc:
         typer.echo(f"error [{exc.code}]: {exc}", err=True)
         raise typer.Exit(code=exc.exit_code) from exc
-    engine = database.make_engine(cfg.database_path())
-    database.upgrade_db(engine)
+    engine = (database.make_engine if write else database.make_readonly_engine)(cfg.database_path())
     return cfg, database.make_session_factory(engine)
 
 
@@ -70,7 +77,7 @@ def list_matches(
     config: ConfigOpt = None,
 ) -> None:
     """List candidates (default: open), best score first."""
-    _, factory = _open(config)
+    _, factory = _open(config, write=False)
     with factory() as session:
         query = session.query(MatchCandidate)
         if status and status != "all":
@@ -89,7 +96,7 @@ def list_matches(
 @matches_app.command("show")
 def show_match(candidate_id: str, config: ConfigOpt = None) -> None:
     """Show one candidate with evidence and both records."""
-    _, factory = _open(config)
+    _, factory = _open(config, write=False)
     with factory() as session:
         c = session.get(MatchCandidate, candidate_id)
         if c is None:
@@ -143,7 +150,7 @@ def undo(merge_id: str, by: ByOpt = "operator", config: ConfigOpt = None) -> Non
 @matches_app.command("merges")
 def merges(config: ConfigOpt = None) -> None:
     """List merges (to find the id for ``undo``)."""
-    _, factory = _open(config)
+    _, factory = _open(config, write=False)
     with factory() as session:
         for m in session.query(MergeLog).order_by(MergeLog.merged_at):
             state = f"undone {m.undone_at}" if m.undone_at else "active"
