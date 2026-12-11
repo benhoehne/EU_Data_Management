@@ -3,9 +3,9 @@ name: sync
 on:
   push:
     branches: [main]
-    paths: ["sync/**", "contracts/**", ".github/workflows/sync.yml"]
+    paths: ["sync/**", ".github/workflows/sync.yml"]
   pull_request:
-    paths: ["sync/**", "contracts/**", ".github/workflows/sync.yml"]
+    paths: ["sync/**", ".github/workflows/sync.yml"]
 
 jobs:
   test:
@@ -19,7 +19,7 @@ jobs:
         working-directory: sync
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
