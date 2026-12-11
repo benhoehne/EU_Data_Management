@@ -15,6 +15,12 @@
 //! - Text search/contains is Unicode case-insensitive through the registered SQL function `ufold`
 //!   (`str::to_lowercase`, see `db.rs`); SQLite's `lower()`/`LIKE` fold ASCII only. `ß` does not
 //!   match `ss` (lower case, not casefold).
+//! - Own organisation: the "own" partner row of a record is the partner row whose `source_key`
+//!   (PIC) equals the record's own `organisation_key` (per row; no setting, no hardcoded PIC).
+//!   Derived read-only columns: `own_role`, `own_total_cost`, `own_requested_ec`, `granted_ec`
+//!   (project: own row; proposal: own row of the single linked project) and `call_year`.
+//! - Carry-over: a project's effective user-field value is its own value, else the value of the
+//!   single linked, non-merged proposal's field of the same key and type (`contracts/schema.md`).
 //! - User fields of type number/date sort and filter by value (`unum`/`uday`); unparsable values
 //!   are blank for sorting/filtering and shown as text.
 
@@ -162,13 +168,22 @@ fn common_tail() -> Vec<Column> {
         ),
         col_attr(
             "own_requested_ec",
-            "Our EC contribution",
+            "Requested EU contribution (own)",
             Money,
             None,
             Range,
             false,
         ),
-        col_attr("own_role", "Our role", Enum, None, Multi, true),
+        col_attr(
+            "granted_ec",
+            "Granted EU contribution (own)",
+            Money,
+            None,
+            Range,
+            false,
+        ),
+        col_attr("call_year", "Call year", Int, None, Range, false),
+        col_attr("own_role", "Rolle", Enum, None, Multi, true),
         col_attr(
             "in_latest_import",
             "In latest import",
@@ -468,7 +483,45 @@ fn own_partner_value(ctx: &Context, b: &mut Binder, column: &str) -> String {
     let (table, fk) = ctx.entity.partner_table();
     let org = b.bind(ctx.organisation_key.clone());
     format!(
-        "(SELECT p.{column} FROM {table} p WHERE p.{fk} = m.id AND p.source_key = {org} LIMIT 1)"
+        "(SELECT p.{column} FROM {table} p WHERE p.{fk} = m.id AND p.source_key = {org} \
+         ORDER BY p.id LIMIT 1)"
+    )
+}
+
+/// Requested EC contribution of the own partner row of the project: the project itself, or for a
+/// proposal the single linked project (several or no links: NULL).
+fn granted_ec(ctx: &Context, b: &mut Binder) -> String {
+    if ctx.entity == Entity::Projects {
+        return own_partner_value(ctx, b, "requested_ec_contribution");
+    }
+    let org = b.bind(ctx.organisation_key.clone());
+    format!(
+        "(SELECT p.requested_ec_contribution FROM proposal_project_links l \
+         JOIN project_partners p ON p.project_id = l.project_id AND p.source_key = {org} \
+         WHERE l.proposal_id = m.id \
+         AND (SELECT count(*) FROM proposal_project_links l2 WHERE l2.proposal_id = m.id) = 1 \
+         ORDER BY p.id LIMIT 1)"
+    )
+}
+
+/// Scalar subquery selecting `what` (`stored.value` or `link.proposal_id`) of the proposal value a
+/// project inherits for its user field `field_ph` (a bound field id of the project). Applies only
+/// when the project has exactly one link, that proposal is not merged and has a non-archived field
+/// with the same key and type holding a non-blank value (carry-over rule, `contracts/schema.md`).
+/// The project row is `m` (list) or given by `project_ref` (detail).
+pub(crate) fn inherited_source(field_ph: &str, project_ref: &str, what: &str) -> String {
+    format!(
+        "(SELECT {what} FROM proposal_project_links link \
+         JOIN proposals pr ON pr.id = link.proposal_id \
+         JOIN field_definitions pd ON pd.id = {field_ph} \
+         JOIN field_definitions fd ON fd.entity_type = 'proposal' AND fd.key = pd.key \
+           AND fd.type = pd.type AND fd.archived_at IS NULL \
+         JOIN entity_field_values stored ON stored.entity_type = 'proposal' \
+           AND stored.entity_id = link.proposal_id AND stored.field_id = fd.id \
+         WHERE link.project_id = {project_ref} AND pr.merged_into IS NULL \
+           AND nullif(trim(stored.value), '') IS NOT NULL \
+           AND (SELECT count(*) FROM proposal_project_links l2 WHERE l2.project_id = {project_ref}) = 1 \
+         ORDER BY link.id LIMIT 1)"
     )
 }
 
@@ -491,6 +544,13 @@ fn raw_expr(column: &Column, ctx: &Context, b: &mut Binder) -> String {
         "own_role" => return format!("upper({})", own_partner_value(ctx, b, "role")),
         "own_total_cost" => return own_partner_value(ctx, b, "total_cost"),
         "own_requested_ec" => return own_partner_value(ctx, b, "requested_ec_contribution"),
+        "granted_ec" => return granted_ec(ctx, b),
+        "call_year" => {
+            return format!(
+                "callyear({})",
+                classification_expr("m.call_identifier", "abbreviation")
+            );
+        }
         "partner_rows" => {
             let (table, fk) = ctx.entity.partner_table();
             return format!("(SELECT count(*) FROM {table} p WHERE p.{fk} = m.id)");
@@ -512,10 +572,16 @@ fn raw_expr(column: &Column, ctx: &Context, b: &mut Binder) -> String {
     if key.starts_with(USER_FIELD_PREFIX) {
         let entity = b.bind(ctx.entity.singular().to_string());
         let field = b.bind(column.attr.clone().unwrap_or_default());
-        return format!(
+        let own = format!(
             "nullif(trim((SELECT v.value FROM entity_field_values v WHERE v.entity_type = {entity} \
              AND v.entity_id = m.id AND v.field_id = {field} LIMIT 1)), '')"
         );
+        if ctx.entity == Entity::Projects {
+            // effective value: own, else carried over from the single linked proposal
+            let inherited = inherited_source(&field, "m.id", "stored.value");
+            return format!("nullif(trim(coalesce({own}, {inherited})), '')");
+        }
+        return own;
     }
     let attr = format!("m.{}", column.attr.as_deref().unwrap_or(key));
     if let Some(part) = classification_part(key) {

@@ -83,7 +83,7 @@
       "Evaluation",
       "H2020",
       "H2020-CSA",
-      "LEGACY-CALL",
+      "LEGACY-CALL-2019",
       null,
       "2025-03-30",
       "2025-03-29",
@@ -100,7 +100,7 @@
       "Evaluation",
       "H2020",
       "H2020-RIA",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -117,7 +117,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -281,8 +281,8 @@
       "2025-03-31",
       10.0,
       20.0,
-      0,
-      null,
+      1,
+      "ASSOCIATED",
       "no"
      ],
      [
@@ -310,7 +310,7 @@
       "Grant Management",
       "FP7",
       null,
-      "SYN-CALL-0",
+      "HORIZON-CL4-2024-DATA-01",
       "T-C",
       "2025-03-30",
       500.0,
@@ -349,8 +349,8 @@
       "2023-12-31",
       0.0,
       0.0,
-      0,
-      null,
+      1,
+      "BENEFICIARY",
       "yes"
      ]
     ],
@@ -409,12 +409,20 @@
      ],
      "own_role": [
       {
+       "value": "ASSOCIATED",
+       "count": 1
+      },
+      {
+       "value": "BENEFICIARY",
+       "count": 1
+      },
+      {
        "value": "COORDINATOR",
        "count": 1
       },
       {
        "value": "(blank)",
-       "count": 4
+       "count": 2
       }
      ],
      "in_latest_import": [
@@ -425,6 +433,20 @@
       {
        "value": "yes",
        "count": 2
+      }
+     ],
+     "field:priority": [
+      {
+       "value": "high",
+       "count": 1
+      },
+      {
+       "value": "medium",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 3
       }
      ]
     }
@@ -562,7 +584,7 @@
       "Horizon Synthetic",
       "HORIZON-RIA",
       "Research and Innovation Action",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "Synthetic call two",
       "T-B",
       "Topic B synthetic",
@@ -591,7 +613,7 @@
       "Horizon 2020 Synthetic",
       "H2020-RIA",
       "Research and Innovation Action",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "Synthetic call two",
       "T-B",
       "Topic B synthetic",
@@ -620,7 +642,7 @@
       null,
       "H2020-CSA",
       null,
-      "LEGACY-CALL",
+      "LEGACY-CALL-2019",
       null,
       null,
       "Only a topic title",
@@ -757,10 +779,10 @@
       0.0,
       0.0,
       0,
-      0,
-      null,
-      null,
-      null,
+      1,
+      1000.0,
+      42000.5,
+      "BENEFICIARY",
       "yes",
       "2026-03-01 09:00",
       null,
@@ -777,7 +799,7 @@
       "Seventh Framework",
       null,
       null,
-      "SYN-CALL-0",
+      "HORIZON-CL4-2024-DATA-01",
       "Synthetic call zero",
       "T-C",
       "Topic C synthetic",
@@ -847,10 +869,10 @@
       10.0,
       20.0,
       3,
-      0,
-      null,
-      null,
-      null,
+      1,
+      5.0,
+      7.25,
+      "ASSOCIATED",
       "no",
       "2026-03-01 09:00",
       null,
@@ -923,7 +945,7 @@
       "Evaluation",
       "H2020",
       "H2020-RIA",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -1047,7 +1069,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -1184,7 +1206,7 @@
       "Evaluation",
       "H2020",
       "H2020-RIA",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -1201,7 +1223,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -1262,8 +1284,8 @@
       "2025-03-31",
       10.0,
       20.0,
-      0,
-      null,
+      1,
+      "ASSOCIATED",
       "no"
      ]
     ],
@@ -1302,13 +1324,19 @@
      ],
      "own_role": [
       {
-       "value": "(blank)",
+       "value": "ASSOCIATED",
        "count": 1
       }
      ],
      "in_latest_import": [
       {
        "value": "no",
+       "count": 1
+      }
+     ],
+     "field:priority": [
+      {
+       "value": "(blank)",
        "count": 1
       }
      ]
@@ -1397,7 +1425,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -1543,7 +1571,7 @@
       "Evaluation",
       "H2020",
       "H2020-CSA",
-      "LEGACY-CALL",
+      "LEGACY-CALL-2019",
       null,
       "2025-03-30",
       "2025-03-29",
@@ -1560,7 +1588,7 @@
       "Evaluation",
       "H2020",
       "H2020-RIA",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -1616,7 +1644,7 @@
       "Evaluation",
       "H2020",
       "H2020-RIA",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -1712,7 +1740,7 @@
       "Evaluation",
       "H2020",
       "H2020-RIA",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -1729,7 +1757,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -1862,7 +1890,7 @@
       "Evaluation",
       "H2020",
       "H2020-RIA",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -1879,7 +1907,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -1935,7 +1963,7 @@
       "Evaluation",
       "H2020",
       "H2020-CSA",
-      "LEGACY-CALL",
+      "LEGACY-CALL-2019",
       null,
       "2025-03-30",
       "2025-03-29",
@@ -2118,7 +2146,7 @@
       "Evaluation",
       "H2020",
       "H2020-CSA",
-      "LEGACY-CALL",
+      "LEGACY-CALL-2019",
       null,
       "2025-03-30",
       "2025-03-29",
@@ -2135,7 +2163,7 @@
       "Evaluation",
       "H2020",
       "H2020-RIA",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -2152,7 +2180,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -2214,7 +2242,7 @@
       "Evaluation",
       "H2020",
       "H2020-RIA",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -2231,7 +2259,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -2325,7 +2353,7 @@
       "Evaluation",
       "H2020",
       "H2020-CSA",
-      "LEGACY-CALL",
+      "LEGACY-CALL-2019",
       null,
       "2025-03-30",
       "2025-03-29",
@@ -2404,7 +2432,7 @@
       "Grant Management",
       "FP7",
       null,
-      "SYN-CALL-0",
+      "HORIZON-CL4-2024-DATA-01",
       "T-C",
       "2025-03-30",
       500.0,
@@ -2465,8 +2493,8 @@
       "2025-03-31",
       10.0,
       20.0,
-      0,
-      null,
+      1,
+      "ASSOCIATED",
       "no"
      ]
     ]
@@ -2581,8 +2609,8 @@
       "2023-12-31",
       0.0,
       0.0,
-      0,
-      null,
+      1,
+      "BENEFICIARY",
       "yes"
      ]
     ]
@@ -2797,7 +2825,7 @@
       "Evaluation",
       "H2020",
       "H2020-RIA",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -2872,7 +2900,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -3075,7 +3103,7 @@
       "Evaluation",
       "H2020",
       "H2020-RIA",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -3131,7 +3159,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -3210,7 +3238,7 @@
    ],
    "facets": false,
    "expect": {
-    "total": 3,
+    "total": 1,
     "columns": [
      "source_number",
      "acronym",
@@ -3229,33 +3257,12 @@
      "in_latest_import"
     ],
     "labels": [
-     "THETA",
-     "ETA",
-     "DELTA"
+     "ETA"
     ],
     "ids": [
-     "4feac418-b78e-5f2b-acd3-fb0b7e351ed7",
-     "100c5585-5082-5a69-a144-554e650629cc",
-     "05fd7662-8f77-54af-871b-86eefeb6c8d2"
+     "100c5585-5082-5a69-a144-554e650629cc"
     ],
     "rows": [
-     [
-      "SYN-900005",
-      "THETA",
-      "Synthetic Theta (next day)",
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      "2025-03-31",
-      10.0,
-      20.0,
-      0,
-      null,
-      "no"
-     ],
      [
       "SYN-900004",
       "ETA",
@@ -3272,23 +3279,6 @@
       0,
       null,
       "no"
-     ],
-     [
-      "SYN-900002",
-      "DELTA",
-      "Synthetic Delta Project",
-      "Ongoing",
-      "Grant Management",
-      "HORIZON",
-      null,
-      "SYN-CALL-0",
-      "T-C",
-      "2023-12-31",
-      0.0,
-      0.0,
-      0,
-      null,
-      "yes"
      ]
     ]
    }
@@ -3595,7 +3585,7 @@
       "Evaluation",
       "H2020",
       "H2020-RIA",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -3787,7 +3777,7 @@
       "Evaluation",
       "H2020",
       "H2020-CSA",
-      "LEGACY-CALL",
+      "LEGACY-CALL-2019",
       null,
       "2025-03-30",
       "2025-03-29",
@@ -3955,7 +3945,7 @@
       "Evaluation",
       "H2020",
       "H2020-RIA",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -4045,7 +4035,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -4188,7 +4178,7 @@
       "Evaluation",
       "H2020",
       "H2020-CSA",
-      "LEGACY-CALL",
+      "LEGACY-CALL-2019",
       null,
       "2025-03-30",
       "2025-03-29",
@@ -4318,7 +4308,7 @@
       "Evaluation",
       "H2020",
       "H2020-RIA",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -4335,7 +4325,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -4428,17 +4418,31 @@
      ],
      "own_role": [
       {
+       "value": "ASSOCIATED",
+       "count": 1
+      },
+      {
+       "value": "BENEFICIARY",
+       "count": 1
+      },
+      {
        "value": "COORDINATOR",
        "count": 1
       },
       {
        "value": "(blank)",
-       "count": 4
+       "count": 2
       }
      ],
      "in_latest_import": [
       {
        "value": "yes",
+       "count": 1
+      }
+     ],
+     "field:priority": [
+      {
+       "value": "high",
        "count": 1
       }
      ]
@@ -4605,7 +4609,7 @@
       "Evaluation",
       "H2020",
       "H2020-RIA",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -4750,8 +4754,8 @@
       "2025-03-31",
       10.0,
       20.0,
-      0,
-      null,
+      1,
+      "ASSOCIATED",
       "no"
      ],
      [
@@ -4779,7 +4783,7 @@
       "Grant Management",
       "FP7",
       null,
-      "SYN-CALL-0",
+      "HORIZON-CL4-2024-DATA-01",
       "T-C",
       "2025-03-30",
       500.0,
@@ -4836,8 +4840,12 @@
      ],
      "own_role": [
       {
+       "value": "ASSOCIATED",
+       "count": 1
+      },
+      {
        "value": "(blank)",
-       "count": 3
+       "count": 2
       }
      ],
      "in_latest_import": [
@@ -4848,6 +4856,12 @@
       {
        "value": "yes",
        "count": 2
+      }
+     ],
+     "field:priority": [
+      {
+       "value": "(blank)",
+       "count": 3
       }
      ]
     }
@@ -4926,7 +4940,7 @@
       "Evaluation",
       "H2020",
       "H2020-CSA",
-      "LEGACY-CALL",
+      "LEGACY-CALL-2019",
       null,
       "2025-03-30",
       "2025-03-29",
@@ -4943,7 +4957,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -4960,7 +4974,7 @@
       "Evaluation",
       "H2020",
       "H2020-RIA",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -5045,7 +5059,7 @@
       "Evaluation",
       "H2020",
       "H2020-RIA",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -5062,7 +5076,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -5079,7 +5093,7 @@
       "Evaluation",
       "H2020",
       "H2020-CSA",
-      "LEGACY-CALL",
+      "LEGACY-CALL-2019",
       null,
       "2025-03-30",
       "2025-03-29",
@@ -5181,7 +5195,7 @@
       "Evaluation",
       "H2020",
       "H2020-CSA",
-      "LEGACY-CALL",
+      "LEGACY-CALL-2019",
       null,
       "2025-03-30",
       "2025-03-29",
@@ -5232,7 +5246,7 @@
       "Evaluation",
       "H2020",
       "H2020-RIA",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -5249,7 +5263,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -5317,7 +5331,7 @@
       "Evaluation",
       "H2020",
       "H2020-RIA",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -5368,7 +5382,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -5385,7 +5399,7 @@
       "Evaluation",
       "H2020",
       "H2020-CSA",
-      "LEGACY-CALL",
+      "LEGACY-CALL-2019",
       null,
       "2025-03-30",
       "2025-03-29",
@@ -5470,7 +5484,7 @@
       "Evaluation",
       "H2020",
       "H2020-CSA",
-      "LEGACY-CALL",
+      "LEGACY-CALL-2019",
       null,
       "2025-03-30",
       "2025-03-29",
@@ -5504,7 +5518,7 @@
       "Evaluation",
       "H2020",
       "H2020-RIA",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -5521,7 +5535,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -5623,7 +5637,7 @@
       "Evaluation",
       "H2020",
       "H2020-CSA",
-      "LEGACY-CALL",
+      "LEGACY-CALL-2019",
       null,
       "2025-03-30",
       "2025-03-29",
@@ -5640,7 +5654,7 @@
       "Evaluation",
       "H2020",
       "H2020-RIA",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -5657,7 +5671,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -5704,17 +5718,17 @@
     ],
     "labels": [
      "ALPHA",
-     "DELTA-DUP",
      "DELTA",
-     "ETA",
-     "THETA"
+     "DELTA-DUP",
+     "THETA",
+     "ETA"
     ],
     "ids": [
      "98770c2c-c094-537c-b2e0-1b3e852ec2dd",
-     "d83c57a9-32d4-5363-a602-462a61e04602",
      "05fd7662-8f77-54af-871b-86eefeb6c8d2",
-     "100c5585-5082-5a69-a144-554e650629cc",
-     "4feac418-b78e-5f2b-acd3-fb0b7e351ed7"
+     "d83c57a9-32d4-5363-a602-462a61e04602",
+     "4feac418-b78e-5f2b-acd3-fb0b7e351ed7",
+     "100c5585-5082-5a69-a144-554e650629cc"
     ],
     "rows": [
      [
@@ -5735,23 +5749,6 @@
       "yes"
      ],
      [
-      "SYN-900003",
-      "DELTA-DUP",
-      "Synthetic Delta Project (dup)",
-      "Ongoing",
-      "Grant Management",
-      "FP7",
-      null,
-      "SYN-CALL-0",
-      "T-C",
-      "2025-03-30",
-      500.0,
-      900.5,
-      1,
-      null,
-      "no"
-     ],
-     [
       "SYN-900002",
       "DELTA",
       "Synthetic Delta Project",
@@ -5764,24 +5761,24 @@
       "2023-12-31",
       0.0,
       0.0,
-      0,
-      null,
+      1,
+      "BENEFICIARY",
       "yes"
      ],
      [
-      "SYN-900004",
-      "ETA",
-      "Synthetic Eta (DST day, late)",
-      "Closed",
-      "Archive",
+      "SYN-900003",
+      "DELTA-DUP",
+      "Synthetic Delta Project (dup)",
+      "Ongoing",
+      "Grant Management",
       "FP7",
       null,
-      "SYN-CALL-0",
+      "HORIZON-CL4-2024-DATA-01",
       "T-C",
       "2025-03-30",
-      null,
-      null,
-      0,
+      500.0,
+      900.5,
+      1,
       null,
       "no"
      ],
@@ -5798,6 +5795,23 @@
       "2025-03-31",
       10.0,
       20.0,
+      1,
+      "ASSOCIATED",
+      "no"
+     ],
+     [
+      "SYN-900004",
+      "ETA",
+      "Synthetic Eta (DST day, late)",
+      "Closed",
+      "Archive",
+      "FP7",
+      null,
+      "SYN-CALL-0",
+      "T-C",
+      "2025-03-30",
+      null,
+      null,
       0,
       null,
       "no"
@@ -5934,7 +5948,7 @@
       "Evaluation",
       "H2020",
       "H2020-CSA",
-      "LEGACY-CALL",
+      "LEGACY-CALL-2019",
       null,
       "2025-03-30",
       "2025-03-29",
@@ -5951,7 +5965,7 @@
       "Evaluation",
       "H2020",
       "H2020-RIA",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -6011,7 +6025,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -6835,7 +6849,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -6891,7 +6905,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -6947,7 +6961,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -7003,7 +7017,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -7239,7 +7253,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       "2025-01-01",
       "2024-12-01",
@@ -8251,6 +8265,1658 @@
    "expect": {
     "error": true
    }
+  },
+  {
+   "name": "derived_columns_proposals",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,own_role,own_requested_ec,granted_ec,call_year"
+    ],
+    [
+     "sort",
+     "acronym"
+    ],
+    [
+     "dir",
+     "asc"
+    ]
+   ],
+   "facets": true,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "acronym",
+     "own_role",
+     "own_requested_ec",
+     "granted_ec",
+     "call_year"
+    ],
+    "labels": [
+     "ALPHA",
+     "BETA",
+     "EPSILON",
+     "GAMMA",
+     "ZETA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "d06354c9-b078-5ce1-8167-52cc859373f4",
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924"
+    ],
+    "rows": [
+     [
+      "ALPHA",
+      "COORDINATOR",
+      80000.0,
+      500000.0,
+      null
+     ],
+     [
+      "BETA",
+      "BENEFICIARY",
+      5.0,
+      42000.5,
+      null
+     ],
+     [
+      "EPSILON",
+      null,
+      null,
+      null,
+      2025
+     ],
+     [
+      "GAMMA",
+      null,
+      null,
+      null,
+      2026
+     ],
+     [
+      "ZETA",
+      "COORDINATOR",
+      0.0,
+      null,
+      2019
+     ]
+    ],
+    "facets": {
+     "status_code": [
+      {
+       "value": "Submitted",
+       "count": 2
+      },
+      {
+       "value": "Draft",
+       "count": 1
+      },
+      {
+       "value": "Rejected",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "phase": [
+      {
+       "value": "Evaluation",
+       "count": 3
+      },
+      {
+       "value": "Preparation",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "program_code": [
+      {
+       "value": "HORIZON",
+       "count": 3
+      },
+      {
+       "value": "H2020",
+       "count": 2
+      }
+     ],
+     "funding_scheme": [
+      {
+       "value": "HORIZON-RIA",
+       "count": 2
+      },
+      {
+       "value": "H2020-CSA",
+       "count": 1
+      },
+      {
+       "value": "H2020-RIA",
+       "count": 1
+      },
+      {
+       "value": "HORIZON-CSA",
+       "count": 1
+      }
+     ],
+     "own_role": [
+      {
+       "value": "COORDINATOR",
+       "count": 2
+      },
+      {
+       "value": "BENEFICIARY",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 2
+      }
+     ],
+     "in_latest_import": [
+      {
+       "value": "yes",
+       "count": 3
+      },
+      {
+       "value": "no",
+       "count": 2
+      }
+     ],
+     "field:priority": [
+      {
+       "value": "high",
+       "count": 2
+      },
+      {
+       "value": "medium",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 2
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "derived_columns_projects",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "acronym,own_role,own_requested_ec,granted_ec,call_year"
+    ],
+    [
+     "sort",
+     "acronym"
+    ],
+    [
+     "dir",
+     "asc"
+    ]
+   ],
+   "facets": true,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "acronym",
+     "own_role",
+     "own_requested_ec",
+     "granted_ec",
+     "call_year"
+    ],
+    "labels": [
+     "ALPHA",
+     "DELTA",
+     "DELTA-DUP",
+     "ETA",
+     "THETA"
+    ],
+    "ids": [
+     "98770c2c-c094-537c-b2e0-1b3e852ec2dd",
+     "05fd7662-8f77-54af-871b-86eefeb6c8d2",
+     "d83c57a9-32d4-5363-a602-462a61e04602",
+     "100c5585-5082-5a69-a144-554e650629cc",
+     "4feac418-b78e-5f2b-acd3-fb0b7e351ed7"
+    ],
+    "rows": [
+     [
+      "ALPHA",
+      "COORDINATOR",
+      500000.0,
+      500000.0,
+      null
+     ],
+     [
+      "DELTA",
+      "BENEFICIARY",
+      42000.5,
+      42000.5,
+      null
+     ],
+     [
+      "DELTA-DUP",
+      null,
+      null,
+      null,
+      2024
+     ],
+     [
+      "ETA",
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      "THETA",
+      "ASSOCIATED",
+      7.25,
+      7.25,
+      null
+     ]
+    ],
+    "facets": {
+     "status_code": [
+      {
+       "value": "Ongoing",
+       "count": 3
+      },
+      {
+       "value": "Closed",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "phase": [
+      {
+       "value": "Grant Management",
+       "count": 3
+      },
+      {
+       "value": "Archive",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "program_code": [
+      {
+       "value": "FP7",
+       "count": 2
+      },
+      {
+       "value": "HORIZON",
+       "count": 2
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "funding_scheme": [
+      {
+       "value": "HORIZON-RIA",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 4
+      }
+     ],
+     "own_role": [
+      {
+       "value": "ASSOCIATED",
+       "count": 1
+      },
+      {
+       "value": "BENEFICIARY",
+       "count": 1
+      },
+      {
+       "value": "COORDINATOR",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 2
+      }
+     ],
+     "in_latest_import": [
+      {
+       "value": "no",
+       "count": 3
+      },
+      {
+       "value": "yes",
+       "count": 2
+      }
+     ],
+     "field:priority": [
+      {
+       "value": "high",
+       "count": 1
+      },
+      {
+       "value": "medium",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 3
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "own_role_multi_with_blank",
+   "entity": "proposals",
+   "params": [
+    [
+     "own_role",
+     "COORDINATOR"
+    ],
+    [
+     "own_role",
+     "BENEFICIARY"
+    ],
+    [
+     "columns",
+     "acronym,own_role"
+    ]
+   ],
+   "facets": true,
+   "expect": {
+    "total": 3,
+    "columns": [
+     "acronym",
+     "own_role"
+    ],
+    "labels": [
+     "BETA",
+     "ALPHA",
+     "ZETA"
+    ],
+    "ids": [
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924"
+    ],
+    "rows": [
+     [
+      "BETA",
+      "BENEFICIARY"
+     ],
+     [
+      "ALPHA",
+      "COORDINATOR"
+     ],
+     [
+      "ZETA",
+      "COORDINATOR"
+     ]
+    ],
+    "facets": {
+     "status_code": [
+      {
+       "value": "Draft",
+       "count": 1
+      },
+      {
+       "value": "Rejected",
+       "count": 1
+      },
+      {
+       "value": "Submitted",
+       "count": 1
+      }
+     ],
+     "phase": [
+      {
+       "value": "Evaluation",
+       "count": 2
+      },
+      {
+       "value": "Preparation",
+       "count": 1
+      }
+     ],
+     "program_code": [
+      {
+       "value": "HORIZON",
+       "count": 2
+      },
+      {
+       "value": "H2020",
+       "count": 1
+      }
+     ],
+     "funding_scheme": [
+      {
+       "value": "H2020-CSA",
+       "count": 1
+      },
+      {
+       "value": "HORIZON-CSA",
+       "count": 1
+      },
+      {
+       "value": "HORIZON-RIA",
+       "count": 1
+      }
+     ],
+     "own_role": [
+      {
+       "value": "COORDINATOR",
+       "count": 2
+      },
+      {
+       "value": "BENEFICIARY",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 2
+      }
+     ],
+     "in_latest_import": [
+      {
+       "value": "yes",
+       "count": 2
+      },
+      {
+       "value": "no",
+       "count": 1
+      }
+     ],
+     "field:priority": [
+      {
+       "value": "high",
+       "count": 1
+      },
+      {
+       "value": "medium",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "own_role_beneficiary_projects",
+   "entity": "projects",
+   "params": [
+    [
+     "own_role",
+     "BENEFICIARY"
+    ],
+    [
+     "columns",
+     "acronym,own_role,granted_ec"
+    ]
+   ],
+   "facets": true,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "acronym",
+     "own_role",
+     "granted_ec"
+    ],
+    "labels": [
+     "DELTA"
+    ],
+    "ids": [
+     "05fd7662-8f77-54af-871b-86eefeb6c8d2"
+    ],
+    "rows": [
+     [
+      "DELTA",
+      "BENEFICIARY",
+      42000.5
+     ]
+    ],
+    "facets": {
+     "status_code": [
+      {
+       "value": "Ongoing",
+       "count": 1
+      }
+     ],
+     "phase": [
+      {
+       "value": "Grant Management",
+       "count": 1
+      }
+     ],
+     "program_code": [
+      {
+       "value": "HORIZON",
+       "count": 1
+      }
+     ],
+     "funding_scheme": [
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "own_role": [
+      {
+       "value": "ASSOCIATED",
+       "count": 1
+      },
+      {
+       "value": "BENEFICIARY",
+       "count": 1
+      },
+      {
+       "value": "COORDINATOR",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 2
+      }
+     ],
+     "in_latest_import": [
+      {
+       "value": "yes",
+       "count": 1
+      }
+     ],
+     "field:priority": [
+      {
+       "value": "medium",
+       "count": 1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "own_requested_ec_range_proposals",
+   "entity": "proposals",
+   "params": [
+    [
+     "own_requested_ec_min",
+     "1"
+    ],
+    [
+     "columns",
+     "acronym,own_requested_ec"
+    ],
+    [
+     "sort",
+     "own_requested_ec"
+    ],
+    [
+     "dir",
+     "desc"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "acronym",
+     "own_requested_ec"
+    ],
+    "labels": [
+     "ALPHA",
+     "BETA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "70da863d-21bd-5ac7-9a81-053e533a16c1"
+    ],
+    "rows": [
+     [
+      "ALPHA",
+      80000.0
+     ],
+     [
+      "BETA",
+      5.0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "own_requested_ec_zero_is_a_value",
+   "entity": "proposals",
+   "params": [
+    [
+     "own_requested_ec_max",
+     "0"
+    ],
+    [
+     "columns",
+     "acronym,own_requested_ec"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "acronym",
+     "own_requested_ec"
+    ],
+    "labels": [
+     "ZETA"
+    ],
+    "ids": [
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924"
+    ],
+    "rows": [
+     [
+      "ZETA",
+      0.0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "call_year_range_min",
+   "entity": "proposals",
+   "params": [
+    [
+     "call_year_min",
+     "2026"
+    ],
+    [
+     "columns",
+     "acronym,call_identifier,call_year"
+    ],
+    [
+     "sort",
+     "acronym"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "acronym",
+     "call_identifier",
+     "call_year"
+    ],
+    "labels": [
+     "GAMMA"
+    ],
+    "ids": [
+     "74a98380-017b-5117-845f-f2822851aac3"
+    ],
+    "rows": [
+     [
+      "GAMMA",
+      "ERC-2026-STG",
+      2026
+     ]
+    ]
+   }
+  },
+  {
+   "name": "call_year_range_both",
+   "entity": "proposals",
+   "params": [
+    [
+     "call_year_min",
+     "2019"
+    ],
+    [
+     "call_year_max",
+     "2025"
+    ],
+    [
+     "columns",
+     "acronym,call_identifier,call_year"
+    ],
+    [
+     "sort",
+     "acronym"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "acronym",
+     "call_identifier",
+     "call_year"
+    ],
+    "labels": [
+     "ZETA",
+     "EPSILON"
+    ],
+    "ids": [
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924",
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      "ZETA",
+      "LEGACY-CALL-2019",
+      2019
+     ],
+     [
+      "EPSILON",
+      "SYN-CALL-2-2025-2026",
+      2025
+     ]
+    ]
+   }
+  },
+  {
+   "name": "call_year_sort_nulls_last",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,call_identifier,call_year"
+    ],
+    [
+     "sort",
+     "call_year"
+    ],
+    [
+     "dir",
+     "desc"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "acronym",
+     "call_identifier",
+     "call_year"
+    ],
+    "labels": [
+     "GAMMA",
+     "EPSILON",
+     "ZETA",
+     "ALPHA",
+     "BETA"
+    ],
+    "ids": [
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "d06354c9-b078-5ce1-8167-52cc859373f4",
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924",
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "70da863d-21bd-5ac7-9a81-053e533a16c1"
+    ],
+    "rows": [
+     [
+      "GAMMA",
+      "ERC-2026-STG",
+      2026
+     ],
+     [
+      "EPSILON",
+      "SYN-CALL-2-2025-2026",
+      2025
+     ],
+     [
+      "ZETA",
+      "LEGACY-CALL-2019",
+      2019
+     ],
+     [
+      "ALPHA",
+      "SYN-CALL-1",
+      null
+     ],
+     [
+      "BETA",
+      "SYN-CALL-1",
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "name": "call_year_projects",
+   "entity": "projects",
+   "params": [
+    [
+     "call_year_min",
+     "2024"
+    ],
+    [
+     "columns",
+     "acronym,call_identifier,call_year"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "acronym",
+     "call_identifier",
+     "call_year"
+    ],
+    "labels": [
+     "DELTA-DUP"
+    ],
+    "ids": [
+     "d83c57a9-32d4-5363-a602-462a61e04602"
+    ],
+    "rows": [
+     [
+      "DELTA-DUP",
+      "HORIZON-CL4-2024-DATA-01",
+      2024
+     ]
+    ]
+   }
+  },
+  {
+   "name": "granted_ec_proposals_range",
+   "entity": "proposals",
+   "params": [
+    [
+     "granted_ec_min",
+     "1"
+    ],
+    [
+     "columns",
+     "acronym,granted_ec"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "acronym",
+     "granted_ec"
+    ],
+    "labels": [
+     "BETA",
+     "ALPHA"
+    ],
+    "ids": [
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "86cf770c-9695-567f-8800-7fe06f9d4d42"
+    ],
+    "rows": [
+     [
+      "BETA",
+      42000.5
+     ],
+     [
+      "ALPHA",
+      500000.0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "granted_ec_projects_range",
+   "entity": "projects",
+   "params": [
+    [
+     "granted_ec_min",
+     "1000"
+    ],
+    [
+     "columns",
+     "acronym,granted_ec"
+    ],
+    [
+     "sort",
+     "granted_ec"
+    ],
+    [
+     "dir",
+     "asc"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "acronym",
+     "granted_ec"
+    ],
+    "labels": [
+     "DELTA",
+     "ALPHA"
+    ],
+    "ids": [
+     "05fd7662-8f77-54af-871b-86eefeb6c8d2",
+     "98770c2c-c094-537c-b2e0-1b3e852ec2dd"
+    ],
+    "rows": [
+     [
+      "DELTA",
+      42000.5
+     ],
+     [
+      "ALPHA",
+      500000.0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "granted_ec_sort_nulls_last",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,granted_ec"
+    ],
+    [
+     "sort",
+     "granted_ec"
+    ],
+    [
+     "dir",
+     "desc"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "acronym",
+     "granted_ec"
+    ],
+    "labels": [
+     "ALPHA",
+     "BETA",
+     "GAMMA",
+     "EPSILON",
+     "ZETA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "d06354c9-b078-5ce1-8167-52cc859373f4",
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924"
+    ],
+    "rows": [
+     [
+      "ALPHA",
+      500000.0
+     ],
+     [
+      "BETA",
+      42000.5
+     ],
+     [
+      "GAMMA",
+      null
+     ],
+     [
+      "EPSILON",
+      null
+     ],
+     [
+      "ZETA",
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "name": "error_call_year_bound_not_integer",
+   "entity": "proposals",
+   "params": [
+    [
+     "call_year_min",
+     "20x6"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_granted_ec_bound_not_number",
+   "entity": "proposals",
+   "params": [
+    [
+     "granted_ec_min",
+     "abc"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_own_role_contains",
+   "entity": "proposals",
+   "params": [
+    [
+     "own_role_contains",
+     "x"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "carry_over_columns_projects",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "acronym,field:pi,field:notes,field:priority,field:amount"
+    ],
+    [
+     "sort",
+     "acronym"
+    ],
+    [
+     "dir",
+     "asc"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "acronym",
+     "field:pi",
+     "field:notes",
+     "field:priority",
+     "field:amount"
+    ],
+    "labels": [
+     "ALPHA",
+     "DELTA",
+     "DELTA-DUP",
+     "ETA",
+     "THETA"
+    ],
+    "ids": [
+     "98770c2c-c094-537c-b2e0-1b3e852ec2dd",
+     "05fd7662-8f77-54af-871b-86eefeb6c8d2",
+     "d83c57a9-32d4-5363-a602-462a61e04602",
+     "100c5585-5082-5a69-a144-554e650629cc",
+     "4feac418-b78e-5f2b-acd3-fb0b7e351ed7"
+    ],
+    "rows": [
+     [
+      "ALPHA",
+      "Erika Mustermann",
+      "own project note",
+      "high",
+      null
+     ],
+     [
+      "DELTA",
+      "Prof. Dr. Max Beispiel",
+      null,
+      "medium",
+      null
+     ],
+     [
+      "DELTA-DUP",
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      "ETA",
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      "THETA",
+      null,
+      "needs Ökologie review",
+      null,
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "name": "carry_over_contains_inherited_value",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "acronym,field:pi"
+    ],
+    [
+     "field:pi_contains",
+     "beispiel"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "acronym",
+     "field:pi"
+    ],
+    "labels": [
+     "DELTA"
+    ],
+    "ids": [
+     "05fd7662-8f77-54af-871b-86eefeb6c8d2"
+    ],
+    "rows": [
+     [
+      "DELTA",
+      "Prof. Dr. Max Beispiel"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "carry_over_own_value_wins",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "acronym,field:pi,field:notes"
+    ],
+    [
+     "field:notes_contains",
+     "own project"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "acronym",
+     "field:pi",
+     "field:notes"
+    ],
+    "labels": [
+     "ALPHA"
+    ],
+    "ids": [
+     "98770c2c-c094-537c-b2e0-1b3e852ec2dd"
+    ],
+    "rows": [
+     [
+      "ALPHA",
+      "Erika Mustermann",
+      "own project note"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "carry_over_choice_filter_facets",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "acronym,field:priority"
+    ],
+    [
+     "field:priority",
+     "medium"
+    ]
+   ],
+   "facets": true,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "acronym",
+     "field:priority"
+    ],
+    "labels": [
+     "DELTA"
+    ],
+    "ids": [
+     "05fd7662-8f77-54af-871b-86eefeb6c8d2"
+    ],
+    "rows": [
+     [
+      "DELTA",
+      "medium"
+     ]
+    ],
+    "facets": {
+     "status_code": [
+      {
+       "value": "Ongoing",
+       "count": 1
+      }
+     ],
+     "phase": [
+      {
+       "value": "Grant Management",
+       "count": 1
+      }
+     ],
+     "program_code": [
+      {
+       "value": "HORIZON",
+       "count": 1
+      }
+     ],
+     "funding_scheme": [
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "own_role": [
+      {
+       "value": "BENEFICIARY",
+       "count": 1
+      }
+     ],
+     "in_latest_import": [
+      {
+       "value": "yes",
+       "count": 1
+      }
+     ],
+     "field:priority": [
+      {
+       "value": "high",
+       "count": 1
+      },
+      {
+       "value": "medium",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 3
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "carry_over_choice_blank",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "acronym,field:priority"
+    ],
+    [
+     "field:priority",
+     "(blank)"
+    ]
+   ],
+   "facets": true,
+   "expect": {
+    "total": 3,
+    "columns": [
+     "acronym",
+     "field:priority"
+    ],
+    "labels": [
+     "THETA",
+     "ETA",
+     "DELTA-DUP"
+    ],
+    "ids": [
+     "4feac418-b78e-5f2b-acd3-fb0b7e351ed7",
+     "100c5585-5082-5a69-a144-554e650629cc",
+     "d83c57a9-32d4-5363-a602-462a61e04602"
+    ],
+    "rows": [
+     [
+      "THETA",
+      null
+     ],
+     [
+      "ETA",
+      null
+     ],
+     [
+      "DELTA-DUP",
+      null
+     ]
+    ],
+    "facets": {
+     "status_code": [
+      {
+       "value": "Closed",
+       "count": 1
+      },
+      {
+       "value": "Ongoing",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "phase": [
+      {
+       "value": "Archive",
+       "count": 1
+      },
+      {
+       "value": "Grant Management",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "program_code": [
+      {
+       "value": "FP7",
+       "count": 2
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "funding_scheme": [
+      {
+       "value": "(blank)",
+       "count": 3
+      }
+     ],
+     "own_role": [
+      {
+       "value": "ASSOCIATED",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 2
+      }
+     ],
+     "in_latest_import": [
+      {
+       "value": "no",
+       "count": 3
+      }
+     ],
+     "field:priority": [
+      {
+       "value": "high",
+       "count": 1
+      },
+      {
+       "value": "medium",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 3
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "carry_over_not_with_two_links",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "acronym,field:pi"
+    ],
+    [
+     "field:pi_contains",
+     "gamma"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 0,
+    "columns": [
+     "acronym",
+     "field:pi"
+    ],
+    "labels": [],
+    "ids": [],
+    "rows": []
+   }
+  },
+  {
+   "name": "carry_over_not_from_merged_proposal",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "acronym,field:pi"
+    ],
+    [
+     "field:pi_contains",
+     "Beispiel, Max"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 0,
+    "columns": [
+     "acronym",
+     "field:pi"
+    ],
+    "labels": [],
+    "ids": [],
+    "rows": []
+   }
+  },
+  {
+   "name": "carry_over_not_on_type_mismatch",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "acronym,field:amount"
+    ],
+    [
+     "field:amount_contains",
+     "12"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 0,
+    "columns": [
+     "acronym",
+     "field:amount"
+    ],
+    "labels": [],
+    "ids": [],
+    "rows": []
+   }
+  },
+  {
+   "name": "carry_over_same_type_in_the_same_pair",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "acronym,field:notes"
+    ],
+    [
+     "field:notes_contains",
+     "ökologie"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "acronym",
+     "field:notes"
+    ],
+    "labels": [
+     "THETA"
+    ],
+    "ids": [
+     "4feac418-b78e-5f2b-acd3-fb0b7e351ed7"
+    ],
+    "rows": [
+     [
+      "THETA",
+      "needs Ökologie review"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "carry_over_sort_uses_effective_value",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "acronym,field:pi"
+    ],
+    [
+     "sort",
+     "field:pi"
+    ],
+    [
+     "dir",
+     "asc"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "acronym",
+     "field:pi"
+    ],
+    "labels": [
+     "ALPHA",
+     "DELTA",
+     "DELTA-DUP",
+     "ETA",
+     "THETA"
+    ],
+    "ids": [
+     "98770c2c-c094-537c-b2e0-1b3e852ec2dd",
+     "05fd7662-8f77-54af-871b-86eefeb6c8d2",
+     "d83c57a9-32d4-5363-a602-462a61e04602",
+     "100c5585-5082-5a69-a144-554e650629cc",
+     "4feac418-b78e-5f2b-acd3-fb0b7e351ed7"
+    ],
+    "rows": [
+     [
+      "ALPHA",
+      "Erika Mustermann"
+     ],
+     [
+      "DELTA",
+      "Prof. Dr. Max Beispiel"
+     ],
+     [
+      "DELTA-DUP",
+      null
+     ],
+     [
+      "ETA",
+      null
+     ],
+     [
+      "THETA",
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "name": "carry_over_proposals_unaffected",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,field:pi,field:notes"
+    ],
+    [
+     "sort",
+     "acronym"
+    ],
+    [
+     "dir",
+     "asc"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "acronym",
+     "field:pi",
+     "field:notes"
+    ],
+    "labels": [
+     "ALPHA",
+     "BETA",
+     "EPSILON",
+     "GAMMA",
+     "ZETA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "d06354c9-b078-5ce1-8167-52cc859373f4",
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924"
+    ],
+    "rows": [
+     [
+      "ALPHA",
+      "Mustermann, Erika",
+      "kick-off done"
+     ],
+     [
+      "BETA",
+      "Prof. Dr. Max Beispiel",
+      null
+     ],
+     [
+      "EPSILON",
+      null,
+      "needs Ökologie review"
+     ],
+     [
+      "GAMMA",
+      "Gamma, Paul",
+      null
+     ],
+     [
+      "ZETA",
+      null,
+      "=1+1"
+     ]
+    ]
+   }
   }
  ],
  "exports": [
@@ -8277,7 +9943,7 @@
       "Call closure",
       "Requested EC contribution",
       "Total cost",
-      "Our role",
+      "Rolle",
       "In latest import"
      ],
      [
@@ -8331,7 +9997,7 @@
       "Evaluation",
       "H2020",
       "H2020-CSA",
-      "LEGACY-CALL",
+      "LEGACY-CALL-2019",
       null,
       {
        "date": "2025-03-30"
@@ -8353,7 +10019,7 @@
       "Evaluation",
       "H2020",
       "H2020-RIA",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "T-B",
       {
        "date": "2025-01-01"
@@ -8375,7 +10041,7 @@
       null,
       "HORIZON",
       "HORIZON-RIA",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "T-B",
       {
        "date": "2025-01-01"
@@ -8464,8 +10130,8 @@
       "Duration",
       "Partners",
       "Our total cost",
-      "Our EC contribution",
-      "Our role",
+      "Requested EU contribution (own)",
+      "Rolle",
       "In latest import",
       "First imported",
       "Changed (imported)",
@@ -8483,7 +10149,7 @@
       null,
       "H2020-CSA",
       null,
-      "LEGACY-CALL",
+      "LEGACY-CALL-2019",
       null,
       null,
       "Only a topic title",
@@ -8517,7 +10183,7 @@
       "Horizon 2020 Synthetic",
       "H2020-RIA",
       "Research and Innovation Action",
-      "SYN-CALL-2",
+      "ERC-2026-STG",
       "Synthetic call two",
       "T-B",
       "Topic B synthetic",
@@ -8551,7 +10217,7 @@
       "Horizon Synthetic",
       "HORIZON-RIA",
       "Research and Innovation Action",
-      "SYN-CALL-2",
+      "SYN-CALL-2-2025-2026",
       "Synthetic call two",
       "T-B",
       "Topic B synthetic",
@@ -8717,8 +10383,8 @@
       "Duration",
       "Partners (listed)",
       "Our total cost",
-      "Our EC contribution",
-      "Our role",
+      "Requested EU contribution (own)",
+      "Rolle",
       "In latest import",
       "First imported",
       "Changed (imported)",
@@ -8748,10 +10414,10 @@
       10,
       20,
       3,
-      0,
-      null,
-      null,
-      null,
+      1,
+      5,
+      7.25,
+      "ASSOCIATED",
       "no",
       "2026-03-01 09:00",
       null,
@@ -8802,7 +10468,7 @@
       "Seventh Framework",
       null,
       null,
-      "SYN-CALL-0",
+      "HORIZON-CL4-2024-DATA-01",
       "Synthetic call zero",
       "T-C",
       "Topic C synthetic",
@@ -8847,10 +10513,10 @@
       0,
       0,
       0,
-      0,
-      null,
-      null,
-      null,
+      1,
+      1000,
+      42000.5,
+      "BENEFICIARY",
       "yes",
       "2026-03-01 09:00",
       null,
@@ -9657,6 +11323,230 @@
      [
       "Sorted by",
       "Amount (asc)"
+     ],
+     [
+      "Timezone for dates",
+      "Europe/Brussels"
+     ],
+     [
+      null,
+      null
+     ],
+     [
+      "Filters",
+      "(none)"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "export_derived_and_inherited_columns",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "acronym,own_role,granted_ec,call_year,field:pi,field:notes,field:priority"
+    ],
+    [
+     "sort",
+     "acronym"
+    ],
+    [
+     "dir",
+     "asc"
+    ]
+   ],
+   "now": "2026-03-15T10:00:00Z",
+   "expect": {
+    "sheet": "Projects",
+    "rows": [
+     [
+      "Local ID",
+      "Acronym",
+      "Rolle",
+      "Granted EU contribution (own)",
+      "Call year",
+      "PI",
+      "Notes",
+      "Priority"
+     ],
+     [
+      "98770c2c-c094-537c-b2e0-1b3e852ec2dd",
+      "ALPHA",
+      "COORDINATOR",
+      500000,
+      null,
+      "Erika Mustermann",
+      "own project note",
+      "high"
+     ],
+     [
+      "05fd7662-8f77-54af-871b-86eefeb6c8d2",
+      "DELTA",
+      "BENEFICIARY",
+      42000.5,
+      null,
+      "Prof. Dr. Max Beispiel",
+      null,
+      "medium"
+     ],
+     [
+      "d83c57a9-32d4-5363-a602-462a61e04602",
+      "DELTA-DUP",
+      null,
+      null,
+      2024,
+      null,
+      null,
+      null
+     ],
+     [
+      "100c5585-5082-5a69-a144-554e650629cc",
+      "ETA",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      "4feac418-b78e-5f2b-acd3-fb0b7e351ed7",
+      "THETA",
+      "ASSOCIATED",
+      7.25,
+      null,
+      null,
+      "needs Ökologie review",
+      null
+     ]
+    ],
+    "filter": [
+     [
+      "Entity",
+      "projects"
+     ],
+     [
+      "Exported",
+      "2026-03-15 11:00 CET"
+     ],
+     [
+      "Rows",
+      "5"
+     ],
+     [
+      "Latest import finished",
+      "2026-03-08 09:00"
+     ],
+     [
+      "Sorted by",
+      "Acronym (asc)"
+     ],
+     [
+      "Timezone for dates",
+      "Europe/Brussels"
+     ],
+     [
+      null,
+      null
+     ],
+     [
+      "Filters",
+      "(none)"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "export_derived_columns_proposals",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,own_role,own_requested_ec,granted_ec,call_year"
+    ],
+    [
+     "sort",
+     "acronym"
+    ],
+    [
+     "dir",
+     "asc"
+    ]
+   ],
+   "now": "2026-03-15T10:00:00Z",
+   "expect": {
+    "sheet": "Proposals",
+    "rows": [
+     [
+      "Local ID",
+      "Acronym",
+      "Rolle",
+      "Requested EU contribution (own)",
+      "Granted EU contribution (own)",
+      "Call year"
+     ],
+     [
+      "86cf770c-9695-567f-8800-7fe06f9d4d42",
+      "ALPHA",
+      "COORDINATOR",
+      80000,
+      500000,
+      null
+     ],
+     [
+      "70da863d-21bd-5ac7-9a81-053e533a16c1",
+      "BETA",
+      "BENEFICIARY",
+      5,
+      42000.5,
+      null
+     ],
+     [
+      "d06354c9-b078-5ce1-8167-52cc859373f4",
+      "EPSILON",
+      null,
+      null,
+      null,
+      2025
+     ],
+     [
+      "74a98380-017b-5117-845f-f2822851aac3",
+      "GAMMA",
+      null,
+      null,
+      null,
+      2026
+     ],
+     [
+      "9dac9a75-9221-5ee6-bbd6-3502ee458924",
+      "ZETA",
+      "COORDINATOR",
+      0,
+      null,
+      2019
+     ]
+    ],
+    "filter": [
+     [
+      "Entity",
+      "proposals"
+     ],
+     [
+      "Exported",
+      "2026-03-15 11:00 CET"
+     ],
+     [
+      "Rows",
+      "5"
+     ],
+     [
+      "Latest import finished",
+      "2026-03-08 09:00"
+     ],
+     [
+      "Sorted by",
+      "Acronym (asc)"
      ],
      [
       "Timezone for dates",

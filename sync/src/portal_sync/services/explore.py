@@ -9,6 +9,12 @@ Design rules:
 - Text search/contains is Unicode case-insensitive: both sides are folded with the registered SQL
   function ``ufold`` (``str.lower()``; the Rust twin uses ``str::to_lowercase``). SQLite's own
   ``lower()``/``LIKE`` only fold ASCII. ``ß`` is NOT folded to ``ss`` (lowercase, not casefold).
+- Own organisation: the "own" partner row of a record is the partner row whose ``source_key``
+  (PIC) equals the record's own ``organisation_key`` - per row, no global setting, no hardcoded PIC.
+  Derived read-only columns: ``own_role``, ``own_total_cost``, ``own_requested_ec``,
+  ``granted_ec`` (project: own row; proposal: own row of the single linked project), ``call_year``.
+- Carry-over: a project's *effective* user-field value is its own value, else the value of the
+  single linked, non-merged proposal's field with the same key and type (see ``contracts/schema.md``).
 - User fields of type ``number``/``date`` sort and filter by value (registered SQL functions
   ``unum``/``uday``); unparsable values are blank for sorting/filtering and shown as text.
 """
@@ -36,7 +42,7 @@ from sqlalchemy import (
     or_,
     select,
 )
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from ..domain.entities import EntityType
 from ..persistence.models import (
@@ -48,6 +54,7 @@ from ..persistence.models import (
     ProjectPartner,
     Proposal,
     ProposalPartner,
+    ProposalProjectLink,
     RecordPresence,
 )
 
@@ -88,6 +95,7 @@ class FilterError(ValueError):
 
 _DAY_SHAPE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", re.ASCII)
 _NUMBER_CHARS = frozenset("0123456789+-.eE")
+_CALL_YEAR = re.compile(r"-(20[0-9]{2})", re.ASCII)
 
 
 def fold_text(value):
@@ -128,12 +136,21 @@ def parse_day_text(value) -> str | None:
         return None
 
 
+def call_year(value) -> int | None:
+    """First ``-20YY`` group (ASCII digits) of a call abbreviation, else ``None``."""
+    if not isinstance(value, str):
+        return None
+    match = _CALL_YEAR.search(value)
+    return int(match.group(1)) if match else None
+
+
 @event.listens_for(Engine, "connect")
 def _register(dbapi_conn, _record):
     if isinstance(dbapi_conn, sqlite3.Connection):
         dbapi_conn.create_function("ufold", 1, fold_text, deterministic=True)
         dbapi_conn.create_function("unum", 1, parse_number, deterministic=True)
         dbapi_conn.create_function("uday", 1, parse_day_text, deterministic=True)
+        dbapi_conn.create_function("callyear", 1, call_year, deterministic=True)
 
 
 @dataclass(frozen=True)
@@ -152,8 +169,11 @@ def _c(key, label, kind, attr="same", filter=None, default=True):
 
 COMMON_TAIL = (
     _c("own_total_cost", "Our total cost", "money", None, "range", default=False),
-    _c("own_requested_ec", "Our EC contribution", "money", None, "range", default=False),
-    _c("own_role", "Our role", "enum", None, "multi"),
+    _c("own_requested_ec", "Requested EU contribution (own)", "money", None, "range",
+       default=False),
+    _c("granted_ec", "Granted EU contribution (own)", "money", None, "range", default=False),
+    _c("call_year", "Call year", "int", None, "range", default=False),
+    _c("own_role", "Rolle", "enum", None, "multi"),
     _c("in_latest_import", "In latest import", "flag", None, "multi"),
     _c("first_imported_at", "First imported", "date_iso", filter="range", default=False),
     _c("source_changed_at", "Changed (imported)", "date_iso", filter="range", default=False),
@@ -291,6 +311,84 @@ def _own_partner_value(ctx: Context, column: str):
     return (
         select(getattr(partner, column))
         .where(getattr(partner, fk) == ctx.model.id, partner.source_key == ctx.organisation_key)
+        .order_by(partner.id)
+        .limit(1)
+        .scalar_subquery()
+    )
+
+
+def _granted_ec(ctx: Context):
+    """Requested EC contribution of the own partner row of the project (project: itself,
+    proposal: the single linked project, otherwise NULL)."""
+    if ctx.entity is EntityType.PROJECTS:
+        return _own_partner_value(ctx, "requested_ec_contribution")
+    other = aliased(ProposalProjectLink)
+    return (
+        select(ProjectPartner.requested_ec_contribution)
+        .select_from(ProposalProjectLink)
+        .join(
+            ProjectPartner,
+            (ProjectPartner.project_id == ProposalProjectLink.project_id)
+            & (ProjectPartner.source_key == ctx.organisation_key),
+        )
+        .where(
+            ProposalProjectLink.proposal_id == Proposal.id,
+            select(func.count())
+            .select_from(other)
+            .where(other.proposal_id == Proposal.id)
+            .correlate(Proposal)
+            .scalar_subquery()
+            == 1,
+        )
+        .order_by(ProjectPartner.id)
+        .limit(1)
+        .scalar_subquery()
+    )
+
+
+def inherited_source(ctx: Context, field_id: str, what):
+    """Scalar subquery: ``what`` (``"value"`` or ``"proposal_id"``) of the proposal value a
+    project inherits for its user field ``field_id`` (carry-over rule, ``contracts/schema.md``).
+
+    Only when the project has exactly one link, that proposal is not merged, and it has a
+    non-archived field with the same key and type holding a non-blank value."""
+    link = aliased(ProposalProjectLink)
+    other = aliased(ProposalProjectLink)
+    proposal = aliased(Proposal)
+    project_def = aliased(FieldDefinition)
+    proposal_def = aliased(FieldDefinition)
+    stored = aliased(EntityFieldValue)
+    column = stored.value if what == "value" else link.proposal_id
+    return (
+        select(column)
+        .select_from(link)
+        .join(proposal, proposal.id == link.proposal_id)
+        .join(project_def, project_def.id == field_id)
+        .join(
+            proposal_def,
+            (proposal_def.entity_type == "proposal")
+            & (proposal_def.key == project_def.key)
+            & (proposal_def.type == project_def.type)
+            & proposal_def.archived_at.is_(None),
+        )
+        .join(
+            stored,
+            (stored.entity_type == "proposal")
+            & (stored.entity_id == link.proposal_id)
+            & (stored.field_id == proposal_def.id),
+        )
+        .where(
+            link.project_id == Project.id,
+            proposal.merged_into.is_(None),
+            func.nullif(func.trim(stored.value), "").is_not(None),
+            select(func.count())
+            .select_from(other)
+            .where(other.project_id == Project.id)
+            .correlate(Project)
+            .scalar_subquery()
+            == 1,
+        )
+        .order_by(link.id)
         .limit(1)
         .scalar_subquery()
     )
@@ -306,6 +404,10 @@ def raw_expr(column: Column, ctx: Context):
         return _own_partner_value(ctx, "total_cost")
     if key == "own_requested_ec":
         return _own_partner_value(ctx, "requested_ec_contribution")
+    if key == "granted_ec":
+        return _granted_ec(ctx)
+    if key == "call_year":
+        return func.callyear(classification_expr(model.call_identifier, "abbreviation"))
     if key == "partner_rows":
         partner, fk = PARTNERS[ctx.entity]
         return select(func.count()).where(getattr(partner, fk) == model.id).scalar_subquery()
@@ -320,7 +422,12 @@ def raw_expr(column: Column, ctx: Context):
             .limit(1)
             .scalar_subquery()
         )
-        return func.nullif(func.trim(stored), "")
+        own = func.nullif(func.trim(stored), "")
+        if ctx.entity is EntityType.PROJECTS:  # effective value: own, else carried over
+            return func.nullif(
+                func.trim(func.coalesce(own, inherited_source(ctx, column.attr, "value"))), ""
+            )
+        return own
     if key == "in_latest_import":
         if ctx.latest_run_id is None:
             return literal_unknown()

@@ -63,7 +63,7 @@ const COLUMNS: Column[] = [
   { key: "total_cost", label: "Total cost", kind: "money", filter: "range", default: true },
   { key: "requested_ec_contribution", label: "Requested EC contribution", kind: "money", filter: "range", default: false },
   { key: "number_of_partners", label: "Partners", kind: "int", filter: "range", default: false },
-  { key: "own_role", label: "Our role", kind: "enum", filter: "multi", default: true },
+  { key: "own_role", label: "Rolle", kind: "enum", filter: "multi", default: true },
   { key: "field:pi", label: "PI", kind: "text", filter: "contains", default: false },
   { key: "field:amount", label: "Amount (user)", kind: "number", filter: "range", default: false },
   { key: "field:due_date", label: "Due date (user)", kind: "day", filter: "range", default: false },
@@ -261,9 +261,9 @@ export function createBackend(options: MockOptions = {}) {
       ],
       acronyms: [{ acronym: `${String(r.v.acronym)}-OLD`, first_seen_at: "2025-11-01T00:00:00Z", last_seen_at: "2026-01-10T00:00:00Z" }],
       user_fields: [
-        { id: "f-pi", key: "pi", label: "PI", type: "text", value: (r.v["field:pi"] as string) ?? null, value_version: 2, updated_by: "anna", updated_at: "2026-03-02T09:12:00Z" },
-        { id: "f-amount", key: "amount", label: "Amount (user)", type: "number", value: r.v["field:amount"] === null ? null : String(r.v["field:amount"]), value_version: 0, updated_by: null, updated_at: null },
-        { id: "f-due", key: "due_date", label: "Due date (user)", type: "date", value: (r.v["field:due_date"] as string) ?? null, value_version: 0, updated_by: null, updated_at: null },
+        { id: "f-pi", key: "pi", label: "PI", type: "text", value: (r.v["field:pi"] as string) ?? null, value_version: 2, updated_by: "anna", updated_at: "2026-03-02T09:12:00Z", inherited_from: null },
+        { id: "f-amount", key: "amount", label: "Amount (user)", type: "number", value: r.v["field:amount"] === null ? null : String(r.v["field:amount"]), value_version: 0, updated_by: null, updated_at: null, inherited_from: null },
+        { id: "f-due", key: "due_date", label: "Due date (user)", type: "date", value: (r.v["field:due_date"] as string) ?? null, value_version: 0, updated_by: null, updated_at: null, inherited_from: null },
       ],
     };
   }

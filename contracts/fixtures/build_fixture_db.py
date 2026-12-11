@@ -88,20 +88,20 @@ PROPOSALS = [
     dict(key="p4", number="SYN-100004", acronym="GAMMA", title="Synthetic Gamma Network",
          status="Submitted", phase="Evaluation", program=classification("H2020", "Horizon 2020 Synthetic"),
          scheme=classification("H2020-RIA", "Research and Innovation Action"),
-         call=classification("SYN-CALL-2", "Synthetic call two"),
+         call=classification("ERC-2026-STG", "Synthetic call two"),
          topic=classification("T-B", "Topic B synthetic"),
          submission=ms(2024, 12, 31, 23, 30), closure=ms(2024, 12, 1, 17),
          ec="1500000", total="2000000", duration="48", partners=4),
     dict(key="p5", number="00123", acronym="EPSILON", title="Synthetic Zürich-Straße Ökologie",
          status=" ", phase=None, program=classification("HORIZON", "Horizon Synthetic"),
          scheme=classification("HORIZON-RIA", "Research and Innovation Action"),
-         call=classification("SYN-CALL-2", "Synthetic call two"),
+         call=classification("SYN-CALL-2-2025-2026", "Synthetic call two"),
          topic=classification("T-B", "Topic B synthetic"),
          submission=ms(2025, 1, 1, 0, 30), closure=ms(2024, 12, 1, 17),
          ec="0", total="0", duration="0", partners=0),
     dict(key="p6", number="SYN-100006", acronym="ZETA", title='=HYPERLINK("http://example.invalid")',
          status="Rejected", phase="Evaluation", program="H2020", scheme="H2020-CSA",
-         call="LEGACY-CALL", topic=json.dumps({"description": "Only a topic title"}),
+         call="LEGACY-CALL-2019", topic=json.dumps({"description": "Only a topic title"}),
          submission=ms(2025, 3, 30, 0, 0, BRU), closure=ms(2025, 3, 29, 23, 59, BRU),
          ec=None, total=None, duration="6", partners=3),
     dict(key="p7", org=OTHER_ORG, number="SYN-777777", acronym="LEAK", title="Other organisation",
@@ -129,7 +129,7 @@ PROJECTS = [
          duration="0", partners=0, summary=None),
     dict(key="j3", number="SYN-900003", acronym="DELTA-DUP", title="Synthetic Delta Project (dup)",
          status="Ongoing", phase="Grant Management", program=classification("FP7", "Seventh Framework"),
-         scheme=None, call=classification("SYN-CALL-0", "Synthetic call zero"),
+         scheme=None, call=classification("HORIZON-CL4-2024-DATA-01", "Synthetic call zero"),
          topic=classification("T-C", "Topic C synthetic"),
          start=ms(2025, 3, 30, 0, 0, BRU), end=None, closure=None, ec="500", total="900.5",
          duration="24", partners=1, summary=None),
@@ -202,6 +202,8 @@ def populate(con: sqlite3.Connection) -> None:
         ("project_partners", "project_id"): {
             "j1": [(ORG, "Synthetic Univ A", "COORDINATOR", "DE", "600000", "500000"),
                    ("SYN-PIC-2", "Synthetic Inst B", "BENEFICIARY", "FR", "400000", "300000")],
+            "j2": [(ORG, "Synthetic Univ A", "BENEFICIARY", "DE", "1000", "42000.50")],
+            "j5": [(ORG, "Synthetic Univ A", "ASSOCIATED", "DE", "5", "7.25")],
             "j3": [("SYN-PIC-4", "Synthetic Delta Partner", "BENEFICIARY", "BE", "100", "50")],
         },
     }
@@ -217,6 +219,16 @@ def populate(con: sqlite3.Connection) -> None:
         "id": uid("link:1"), "proposal_id": uid("p1"), "project_id": uid("j1"),
         "verified_at": T0, "note": "number",
     })
+    # Links for the derived columns / carry-over cases (query_cases.json):
+    #   p2->j2 single link (inherits), p4+p5->j3 two links (no carry-over), p3(merged)->j4,
+    #   p5->j5 (type mismatch for ``amount``). p5 has two links, so its granted_ec is NULL although j5 has an own partner row.
+    for n, (proposal, project) in enumerate(
+        (("p2", "j2"), ("p4", "j3"), ("p5", "j3"), ("p3", "j4"), ("p5", "j5")), start=2
+    ):
+        insert(con, "proposal_project_links", {
+            "id": uid(f"link:{n}"), "proposal_id": uid(proposal), "project_id": uid(project),
+            "verified_at": T0, "note": "number",
+        })
 
     # --- import runs (drive "in latest import"); only the newest successful run counts -------
     for entity, seen in (("proposals", ("p1", "p2", "p4")), ("projects", ("j1", "j2"))):
@@ -268,6 +280,20 @@ def populate(con: sqlite3.Connection) -> None:
     value("proposal", "p1", f_notes, "kick-off done", 1, "alice", T1)
     value("proposal", "p1", f_prio, "high", 1, "bob", T1)
     value("project", "j1", pi_proj, "Erika Mustermann", 1, "alice", T1)
+    # project user fields (same keys as on proposals, carry-over): notes/priority share the
+    # proposal type, ``amount`` is text here but a number on proposals (type mismatch).
+    pf_notes, pf_prio, pf_amount = uid("pf:notes"), uid("pf:priority"), uid("pf:amount")
+    for fid, key, label, typ, choices in (
+        (pf_notes, "notes", "Notes", "text", None),
+        (pf_prio, "priority", "Priority", "choice", json.dumps(["low", "medium", "high"])),
+        (pf_amount, "amount", "Amount", "text", None),
+    ):
+        insert(con, "field_definitions", {
+            "id": fid, "entity_type": "project", "key": key, "label": label, "type": typ,
+            "is_match_key": 0, "choices_json": choices, "owner": "user",
+            "created_by": "alice", "created_at": T1, "archived_at": None,
+        })
+    value("project", "j1", pf_notes, "own project note", 1, "alice", T1)
     # extra values for the query/export cases (search, choice facet, archived field not searched)
     value("proposal", "p2", f_prio, "medium", 1, "alice", T1)
     value("proposal", "p4", f_prio, "high", 1, "bob", T1)

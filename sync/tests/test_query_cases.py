@@ -225,3 +225,52 @@ def test_export_literal_text_and_real_dates():
     assert rows[1][2] == "=1+1"
     dates = by_name["export_dates_and_money"]["expect"]["rows"]
     assert {"date": "2026-01-10"} in [r[2] for r in dates]
+
+
+# ----------------------------------------------------------------------------- derived columns
+
+
+def _expect(name: str) -> dict:
+    return {c["name"]: c for c in _load()["cases"]}[name]["expect"]
+
+
+def test_call_year_is_the_first_dash_20yy_group():
+    probes = {
+        "ERC-2026-STG": 2026, "HORIZON-CL4-2024-DATA-01": 2024, "X-2021-Y-2024": 2021,
+        "SYN-CALL-1": None, "H2020-RIA": None, "ERC2026": None, "A-1999-B": None,
+        "A-20x6": None, "A-20٢٦": None, "": None, None: None,
+    }
+    for text, want in probes.items():
+        assert explore.call_year(text) == want, text
+
+
+def test_derived_columns_are_read_per_row_from_the_own_partner_row():
+    rows = {r[0]: r for r in _expect("derived_columns_proposals")["rows"]}
+    # acronym, own_role, own_requested_ec, granted_ec, call_year
+    assert rows["ALPHA"][1:4] == ["COORDINATOR", 80000.0, 500000.0]  # granted: linked project j1
+    assert rows["BETA"][1:4] == ["BENEFICIARY", 5.0, 42000.5]
+    assert rows["GAMMA"][1:4] == [None, None, None]  # no own partner row; linked project has none
+    assert rows["EPSILON"][3] is None  # two links: j5 has an own row but is not used
+    assert [rows[a][4] for a in ("ALPHA", "EPSILON", "GAMMA", "ZETA")] == [None, 2025, 2026, 2019]
+    projects = {r[0]: r for r in _expect("derived_columns_projects")["rows"]}
+    assert projects["ALPHA"][1:4] == ["COORDINATOR", 500000.0, 500000.0]
+    assert projects["THETA"][1:4] == ["ASSOCIATED", 7.25, 7.25]
+
+
+def test_carry_over_rules():
+    rows = {r[0]: r for r in _expect("carry_over_columns_projects")["rows"]}
+    # acronym, pi, notes, priority, amount
+    assert rows["ALPHA"][1:3] == ["Erika Mustermann", "own project note"]  # own value wins
+    assert rows["DELTA"][1] == "Prof. Dr. Max Beispiel" and rows["DELTA"][3] == "medium"  # inherited
+    assert rows["DELTA-DUP"][1:] == [None] * 4  # two links: no carry-over
+    assert rows["ETA"][1:] == [None] * 4  # the only linked proposal is merged
+    assert rows["THETA"][2] == "needs Ökologie review"  # same key and type
+    assert rows["THETA"][4] is None  # ``amount`` is text here, a number on the proposal
+    for name in ("carry_over_not_with_two_links", "carry_over_not_from_merged_proposal",
+                 "carry_over_not_on_type_mismatch"):
+        assert _expect(name)["total"] == 0
+    # sort and facets use the effective value
+    assert [r[1] for r in _expect("carry_over_sort_uses_effective_value")["rows"]][:2] == [
+        "Erika Mustermann", "Prof. Dr. Max Beispiel"]
+    facet = {i["value"]: i["count"] for i in _expect("carry_over_choice_filter_facets")["facets"]["field:priority"]}
+    assert facet == {"high": 1, "medium": 1, "(blank)": 3}

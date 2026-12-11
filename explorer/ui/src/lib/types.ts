@@ -176,6 +176,8 @@ export interface RecordDetail {
     value_version: number;
     updated_by: string | null;
     updated_at: string | null;
+    /** Projects: no own value, `value` is the one of this (single linked) proposal; shown greyed out. */
+    inherited_from: string | null;
   }[];
 }
 

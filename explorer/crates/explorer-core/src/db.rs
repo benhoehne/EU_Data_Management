@@ -70,7 +70,21 @@ pub fn parse_day_text(text: &str) -> Option<chrono::NaiveDate> {
         .filter(|d| chrono::Datelike::year(d) >= 1)
 }
 
-/// Register `ufold`, `unum` and `uday` on `connection` (idempotent).
+/// Call year: the first `-20YY` group (ASCII digits) of a call abbreviation, e.g. `ERC-2026-STG`
+/// -> 2026, `HORIZON-CL4-2024-X` -> 2024; `None` without a match. Python twin: `call_year`.
+pub fn call_year(text: &str) -> Option<i64> {
+    let bytes = text.as_bytes();
+    bytes.windows(5).find_map(|w| {
+        (w[0] == b'-'
+            && w[1] == b'2'
+            && w[2] == b'0'
+            && w[3].is_ascii_digit()
+            && w[4].is_ascii_digit())
+        .then(|| 2000 + i64::from(w[3] - b'0') * 10 + i64::from(w[4] - b'0'))
+    })
+}
+
+/// Register `ufold`, `unum`, `uday` and `callyear` on `connection` (idempotent).
 pub fn register_functions(connection: &Connection) -> Result<()> {
     let flags = FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC;
     connection.create_scalar_function("ufold", 1, flags, |ctx| {
@@ -100,6 +114,14 @@ pub fn register_functions(connection: &Connection) -> Result<()> {
                 parse_day_text(&String::from_utf8_lossy(bytes)).map_or(Value::Null, |d| {
                     Value::Text(d.format("%Y-%m-%d").to_string())
                 })
+            }
+            _ => Value::Null,
+        })
+    })?;
+    connection.create_scalar_function("callyear", 1, flags, |ctx| {
+        Ok(match ctx.get_raw(0) {
+            rusqlite::types::ValueRef::Text(bytes) => {
+                call_year(&String::from_utf8_lossy(bytes)).map_or(Value::Null, Value::Integer)
             }
             _ => Value::Null,
         })
@@ -185,6 +207,25 @@ mod tests {
             "٢٠٢٦-٠٣-٠٩",
         ] {
             assert!(parse_day_text(bad).is_none(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn call_year_is_the_first_dash_20yy_group() {
+        let cases = [
+            ("ERC-2026-STG", Some(2026)),
+            ("HORIZON-CL4-2024-DATA-01", Some(2024)),
+            ("X-2021-Y-2024", Some(2021)),
+            ("SYN-CALL-1", None),
+            ("H2020-RIA", None),
+            ("ERC2026", None),
+            ("A-1999-B", None),
+            ("A-20x6", None),
+            ("A-20٢٦", None),
+            ("", None),
+        ];
+        for (text, want) in cases {
+            assert_eq!(call_year(text), want, "{text:?}");
         }
     }
 

@@ -12,8 +12,8 @@ use rusqlite::{params_from_iter, Connection};
 use serde::Serialize;
 
 use super::{
-    columns_for, display_value, raw_expr, table_exists, value_text, Binder, Cell, Context, Entity,
-    USER_FIELD_PREFIX,
+    columns_for, display_value, inherited_source, raw_expr, table_exists, value_text, Binder, Cell,
+    Context, Entity, USER_FIELD_PREFIX,
 };
 use crate::error::{Error, Result};
 
@@ -78,6 +78,10 @@ pub struct UserFieldValue {
     pub value_version: u64,
     pub updated_by: Option<String>,
     pub updated_at: Option<String>,
+    /// Projects only: the project has no own value and shows the one of this (single, linked,
+    /// non-merged) proposal. `value` is then the inherited value; `value_version`, `updated_*`
+    /// stay those of the project's own (empty) cell, and an edit writes the project's own field.
+    pub inherited_from: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -390,7 +394,7 @@ fn acronyms(conn: &Connection, ctx: &Context, id: &str) -> Result<Vec<AcronymEnt
     Ok(out)
 }
 
-fn user_fields(conn: &Connection, ctx: &Context, id: &str) -> Result<Vec<UserFieldValue>> {
+fn user_fields(conn: &Connection, ctx: &Context, record_id: &str) -> Result<Vec<UserFieldValue>> {
     if !table_exists(conn, "field_definitions")? || !table_exists(conn, "entity_field_values")? {
         return Ok(Vec::new());
     }
@@ -401,16 +405,36 @@ fn user_fields(conn: &Connection, ctx: &Context, id: &str) -> Result<Vec<UserFie
            ON v.field_id = d.id AND v.entity_type = d.entity_type AND v.entity_id = ?2 \
          WHERE d.entity_type = ?1 AND d.archived_at IS NULL ORDER BY d.key",
     )?;
-    let mut cursor = statement.query([ctx.entity.singular(), id])?;
+    let mut cursor = statement.query([ctx.entity.singular(), record_id])?;
     let mut out = Vec::new();
     while let Some(row) = cursor.next()? {
         let value: Value = row.get(4)?;
+        let id: String = row.get(0)?;
+        let mut value = text(&value).filter(|v| !v.trim().is_empty());
+        let mut inherited_from = None;
+        if value.is_none() && ctx.entity == Entity::Projects {
+            let sql = format!(
+                "SELECT {}, {}",
+                inherited_source("?1", "?2", "stored.value"),
+                inherited_source("?1", "?2", "link.proposal_id"),
+            );
+            let found: Option<(Option<String>, Option<String>)> = conn
+                .query_row(&sql, [id.as_str(), record_id], |r| {
+                    Ok((r.get(0)?, r.get(1)?))
+                })
+                .ok();
+            if let Some((Some(inherited), Some(from))) = found {
+                value = Some(inherited);
+                inherited_from = Some(from);
+            }
+        }
         out.push(UserFieldValue {
-            id: row.get(0)?,
+            id,
             key: row.get(1)?,
             label: row.get(2)?,
             field_type: row.get(3)?,
-            value: text(&value).filter(|v| !v.trim().is_empty()),
+            value,
+            inherited_from,
             value_version: row.get::<_, Option<i64>>(5)?.unwrap_or(0) as u64,
             updated_by: row.get(6)?,
             updated_at: row.get(7)?,
