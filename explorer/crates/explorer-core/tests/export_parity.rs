@@ -442,3 +442,41 @@ fn csv_numbers_use_the_configured_decimal_separator() {
     let comma = text(&CsvOptions::with_separator(',').unwrap());
     assert!(comma.contains(",BETA,75000.5,10,2026-03-10\r\n"), "{comma}");
 }
+
+#[test]
+fn call_year_is_a_plain_number_without_a_thousands_separator() {
+    let tmp = tempfile::tempdir().unwrap();
+    let Some(db) = fixture_db::build(tmp.path()) else {
+        return;
+    };
+    let conn = open_readonly(&db).unwrap();
+    let ctx = Context::load(&conn, Entity::Proposals, fixture_db::ORG, fixture_db::TZ).unwrap();
+    let query = ctx
+        .parse_query(&[("columns".into(), "acronym,call_year".into())], 50)
+        .unwrap();
+    // the column says "year" to the UI
+    let kinds = explorer_core::query::columns_for(Entity::Proposals, &[]);
+    let json = serde_json::to_value(kinds.iter().find(|c| c.key == "call_year").unwrap()).unwrap();
+    assert_eq!(json["kind"], "year");
+    let (csv, _) = export_csv(&conn, &query, &ctx, &CsvOptions::default()).unwrap();
+    let text = String::from_utf8(csv).unwrap();
+    assert!(
+        !text.contains("2.0") && !text.contains("2,0") && text.contains(";20"),
+        "{text}"
+    );
+    let meta = ExportMeta {
+        now: "2026-03-15T10:00:00Z".parse().unwrap(),
+        snapshot_seq: None,
+        snapshot_published_at: None,
+    };
+    let (bytes, _) = export_xlsx(&conn, &query, &ctx, &meta).unwrap();
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+    let mut styles = String::new();
+    archive
+        .by_name("xl/styles.xml")
+        .unwrap()
+        .read_to_string(&mut styles)
+        .unwrap();
+    // the year cells carry the number format "0" (no thousands separator)
+    assert!(styles.contains(r#"formatCode="0""#), "{styles}");
+}

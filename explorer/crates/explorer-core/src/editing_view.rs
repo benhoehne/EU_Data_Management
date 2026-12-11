@@ -588,6 +588,48 @@ pub fn pi_missing_page(
     })
 }
 
+/// What the Filter sheet / CSV summary says about the "PI missing" mode.
+pub const PI_MISSING_MODE: &str =
+    "PI missing (only records without a PI; pending PI edits counted, inherited PIs excluded)";
+
+/// Export of the "PI missing" view: exactly the rows of [`pi_missing_page`] (same query, visible
+/// columns and sort order, no paging), written like the normal table export.
+#[allow(clippy::too_many_arguments)]
+pub fn build_export_pi_missing(
+    conn: &Connection,
+    request: &QueryRequest,
+    organisation_key: &str,
+    format: crate::query::view::ExportFormat,
+    csv: &crate::export::CsvOptions,
+    meta: &crate::export::ExportMeta,
+    headers: &crate::export::Headers,
+    queue: Option<&PendingQueue>,
+) -> Result<crate::query::view::ExportFile> {
+    let entity = request.entity()?;
+    let missing: HashSet<String> = pi_missing_effective(
+        conn,
+        crate::fields::entity_type_of(entity),
+        organisation_key,
+        queue,
+    )?
+    .into_iter()
+    .collect();
+    let scope = crate::export::ExportScope {
+        ids: &missing,
+        mode: PI_MISSING_MODE,
+    };
+    crate::query::view::build_export_scoped(
+        conn,
+        request,
+        organisation_key,
+        format,
+        csv,
+        meta,
+        headers,
+        Some(&scope),
+    )
+}
+
 // ----------------------------------------------------------------------------- candidates
 
 /// Another open candidate that touches one of the records of this decision.

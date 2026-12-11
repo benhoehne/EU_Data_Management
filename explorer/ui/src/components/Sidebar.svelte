@@ -37,6 +37,7 @@
         <button
           type="button"
           class="nav-item"
+          title={t(item.label)}
           aria-current={app.view === item.view ? "page" : undefined}
           onclick={() => app.show(item.view)}
         >

@@ -46,6 +46,8 @@ function localDate(text: string, withTime: boolean): string {
 export function cellText(column: Pick<Column, "kind">, cell: Cell): string | null {
   if (cell === null || cell === undefined) return null;
   if (typeof cell === "number") {
+    // a year is 2024 in every language, never 2.024 or 2,024
+    if (column.kind === "year") return String(cell);
     return column.kind === "money" ? money(cell) : numberFormat(intlTag(), "plain", { maximumFractionDigits: 6 }).format(cell);
   }
   if (column.kind === "date_ms" || column.kind === "date_iso") return localDate(cell, true);
@@ -54,7 +56,7 @@ export function cellText(column: Pick<Column, "kind">, cell: Cell): string | nul
 }
 
 export function isNumeric(kind: Column["kind"]): boolean {
-  return kind === "money" || kind === "int" || kind === "number";
+  return kind === "money" || kind === "int" || kind === "year" || kind === "number";
 }
 
 /** Column width in rem by kind (columns are not resizable in B5). */
@@ -70,6 +72,7 @@ export function columnWidth(column: Pick<Column, "key" | "kind">): number {
     case "day":
       return 8.5;
     case "int":
+    case "year":
     case "number":
     case "flag":
       return 6.5;

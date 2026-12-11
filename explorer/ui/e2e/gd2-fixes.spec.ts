@@ -325,3 +325,36 @@ test.describe("N3 / N6 / N7 / N8", () => {
     expect(await alpha()).toBe("rgba(0, 0, 0, 0.55)");
   });
 });
+
+// K5: the selected, semi-bold "Match suggestions" must not wrap or push the counter; P4: on a short window the
+// navigation stays in view (the logo block gives way).
+for (const lang of ["en", "de", "fr", "es"] as const) {
+  test(`K5 sidebar labels stay on one line, ${lang}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(lang === "en" ? "/" : `/?mockLang=${lang}`);
+    await page.getByRole("grid").waitFor();
+    const items = page.locator(".nav-item");
+    await items.nth(2).click(); // matches (selected: semi-bold)
+    for (const i of [0, 1, 2, 3]) {
+      const m = await items.nth(i).evaluate((el) => {
+        const label = el.querySelector(".nav-label")!.getBoundingClientRect();
+        const count = el.querySelector(".nav-count")!.getBoundingClientRect();
+        const lineHeight = parseFloat(getComputedStyle(el.querySelector(".nav-label")!).lineHeight) || 20;
+        return { label: label.height, lineHeight, sameLine: Math.abs(label.top + label.height / 2 - (count.top + count.height / 2)) < 6 };
+      });
+      expect(m.label, `item ${i} is one line`).toBeLessThan(m.lineHeight * 1.6);
+      expect(m.sameLine, `item ${i} counter on the label's line`).toBe(true);
+    }
+  });
+}
+
+test("P4 short window: all navigation items are inside the window", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await ready(page);
+  const vp = page.viewportSize()!;
+  for (const name of [/Proposals/, /Projects/, /Match suggestions/, /Conflicts/]) {
+    const box = await page.locator(".nav-item", { hasText: name }).boundingBox();
+    expect(box, `${name}`).not.toBeNull();
+    expect(box!.y + box!.height).toBeLessThanOrEqual(vp.height + 0.5);
+  }
+});

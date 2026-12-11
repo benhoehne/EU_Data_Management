@@ -303,7 +303,7 @@ describe("add field and add choice", () => {
 });
 
 describe("PI entry", () => {
-  it("PI missing filters through the backend, and export is off while it is on", async () => {
+  it("PI missing filters through the backend, and export writes exactly those rows", async () => {
     const backend = useMock();
     const user = userEvent.setup();
     render(App);
@@ -311,10 +311,28 @@ describe("PI entry", () => {
     await user.click(screen.getByRole("button", { name: "PI missing" }));
     await waitFor(() => expect(backend.calls.filter((c) => c.cmd === "run_query").at(-1)?.args.piMissing).toBe(true));
     expect(await screen.findByRole("button", { name: "Remove filter PI missing" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Export" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Export" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "PI missing" })).toHaveAttribute("aria-pressed", "true");
     const missing = backend.data.proposals.filter((r) => !r.v["field:pi"]).length;
     expect(screen.getAllByText(new RegExp(`${missing} of 30 rows`)).length).toBeGreaterThan(0);
+  });
+
+  it("export in PI missing mode sends the flag and reports the rows of that view", async () => {
+    const backend = useMock();
+    const user = userEvent.setup();
+    render(App);
+    await waitFor(() => expect(rowsOf().length).toBeGreaterThan(2));
+    await user.click(screen.getByRole("button", { name: "PI missing" }));
+    await waitFor(() => expect(backend.calls.filter((c) => c.cmd === "run_query").at(-1)?.args.piMissing).toBe(true));
+    await user.click(screen.getByRole("button", { name: "Export" }));
+    const sheet = await screen.findByRole("dialog", { name: "Export rows" });
+    expect(within(sheet).getByTestId("export-pi-missing")).toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { name: "Export…" }));
+    await within(sheet).findByText(/rows saved to/);
+    const call = backend.calls.filter((c) => c.cmd === "export_rows").at(-1)!;
+    expect(call.args.piMissing).toBe(true);
+    const missing = backend.data.proposals.filter((r) => !r.v["field:pi"]).length;
+    expect(within(sheet).getByText(new RegExp(`${missing} rows saved to`))).toBeInTheDocument();
   });
 
   it("bulk entry: tick several rows, set one PI, one backend call with all ids", async () => {

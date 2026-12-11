@@ -49,7 +49,7 @@
     busy = true;
     result = null;
     try {
-      const outcome = await api.exportRows(browse.request(1), format, headers());
+      const outcome = await api.exportRows(browse.request(1), format, headers(), browse.piMissing);
       result = outcome.saved
         ? outcome.companion
           ? msg("ok", "export.savedWithSummary", { rows: outcome.rows, path: outcome.saved, summary: outcome.companion })
@@ -73,6 +73,8 @@
   <p>
     {t("export.intro", { shown: count(browse.total), total: browse.unfilteredTotal, columns: browse.shown.length, sort: sortLabel })}
   </p>
+
+  {#if browse.piMissing}<p class="muted" data-testid="export-pi-missing">{t("export.piMissingNote")}</p>{/if}
 
   <fieldset>
     <legend>{t("export.format")}</legend>

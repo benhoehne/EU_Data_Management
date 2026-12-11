@@ -40,9 +40,9 @@ test.describe("resizable columns", () => {
     await page.getByRole("button", { name: /^Proposals/ }).click();
     // reset
     await page.getByRole("button", { name: "Columns" }).click();
-    await page.getByRole("button", { name: "Reset column widths" }).click();
+    await page.getByRole("button", { name: "Reset columns" }).click();
     await expect.poll(() => widthOf(page, /^Acronym/)).toBeLessThan(before + 2);
-    await expect(page.getByRole("button", { name: "Reset column widths" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Reset columns" })).toBeDisabled();
   });
 
   test("keyboard: the separator is focusable, arrows resize, Shift takes bigger steps, Home resets, minimum is enforced", async ({ page }) => {
@@ -175,5 +175,85 @@ test.describe("copying", () => {
     await pane.locator("details.team-others summary").first().click();
     await pane.getByRole("button", { name: "Copy Review state" }).click();
     await expectNoSeriousViolationsEverywhere(page, "inspector with copy buttons");
+  });
+});
+
+test.describe("column order and inspector width", () => {
+  const names = (page: Page) => page.getByRole("columnheader").evaluateAll((els) => els.map((e) => (e.textContent ?? "").trim()));
+
+  test("dragging a header moves the column with a drop bar, does not sort or resize, and survives a reload", async ({ page }) => {
+    await ready(page);
+    const before = await names(page);
+    const from = (await header(page, /^Acronym/).boundingBox())!;
+    const to = (await header(page, /^Status/).boundingBox())!;
+    await page.mouse.move(from.x + 30, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width * 0.75, to.y + to.height / 2, { steps: 8 });
+    await expect(page.locator(".col-drop")).toBeVisible();
+    await expect(header(page, /^Acronym/)).toHaveClass(/dragging/);
+    await page.mouse.up();
+    await expect(page.locator(".col-drop")).toHaveCount(0);
+    const after = await names(page);
+    expect(after.indexOf("Acronym")).toBeGreaterThan(before.indexOf("Acronym"));
+    expect(after.indexOf("Acronym")).toBe(after.indexOf("Status") + 1);
+    // the drag ended on a header: it did not sort
+    await expect(header(page, /^Acronym/)).toHaveAttribute("aria-sort", "none");
+    expect(await page.evaluate(() => localStorage.getItem("widths:proposals"))).toBeNull();
+    // the body follows the header
+    const headBox = (await header(page, /^Acronym/).boundingBox())!;
+    const cell = (await page.getByRole("row").nth(3).getByRole("gridcell").nth(after.indexOf("Acronym")).boundingBox())!;
+    expect(Math.abs(cell.x - headBox.x)).toBeLessThan(2);
+    await page.reload();
+    await expect(page.getByRole("grid")).toBeVisible();
+    expect(await names(page)).toEqual(after);
+    // a plain click still sorts
+    await header(page, /^Acronym/).getByRole("button").click();
+    await expect(header(page, /^Acronym/)).toHaveAttribute("aria-sort", "ascending");
+    // reset
+    await page.getByRole("button", { name: "Columns" }).click();
+    await page.getByRole("button", { name: "Reset columns" }).click();
+    await expect.poll(() => names(page)).toEqual(before);
+  });
+
+  test("Alt+Left / Alt+Right on the focused header move the column", async ({ page }) => {
+    await ready(page);
+    const before = await names(page);
+    await header(page, /^Acronym/).getByRole("button").focus();
+    await page.keyboard.press("Alt+ArrowRight");
+    await expect.poll(() => names(page)).toEqual([before[0], before[2], before[1], ...before.slice(3)]);
+    await expect(header(page, /^Acronym/).getByRole("button")).toBeFocused();
+    await expect(page.getByText(/Acronym moved to position 3 of/)).toBeAttached();
+    await page.keyboard.press("Alt+ArrowLeft");
+    await expect.poll(() => names(page)).toEqual(before);
+  });
+
+  test("the inspector's left edge resizes it by mouse and keyboard; double-click resets", async ({ page }) => {
+    await ready(page);
+    await openInspector(page);
+    const pane = page.locator(".inspector");
+    const sep = pane.getByRole("separator", { name: "Resize inspector" });
+    const w0 = (await pane.boundingBox())!.width;
+    const box = (await sep.boundingBox())!;
+    await page.mouse.move(box.x + 2, box.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(box.x - 98, box.y + 200, { steps: 5 });
+    await page.mouse.up();
+    const w1 = (await pane.boundingBox())!.width;
+    expect(w1).toBeGreaterThan(w0 + 80);
+    // the table gave the room up
+    const table = (await page.getByRole("grid").boundingBox())!;
+    expect(table.x + table.width).toBeLessThanOrEqual(1280 - w1 + 2);
+    await page.reload();
+    await openInspector(page);
+    expect(Math.abs((await pane.boundingBox())!.width - w1)).toBeLessThan(2);
+    await sep.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(async () => (await pane.boundingBox())!.width).toBeLessThan(w1 - 10);
+    await sep.dblclick();
+    await expect.poll(async () => Math.abs((await pane.boundingBox())!.width - w0)).toBeLessThan(2);
+    // below the sheet breakpoint there is no handle
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await expect(page.getByRole("dialog", { name: "Inspector" })).toBeVisible();
+    await expect(page.getByRole("separator", { name: "Resize inspector" })).toHaveCount(0);
   });
 });

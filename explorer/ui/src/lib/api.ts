@@ -57,8 +57,8 @@ export const api = {
   runQuery: (request: QueryRequest, withFacets: boolean, piMissing = false) =>
     invoke<QueryAnswer>("run_query", { request, withFacets, piMissing }),
   getRecord: (entity: Entity, id: string) => invoke<RecordDetail>("get_record", { entity, id }),
-  exportRows: (request: QueryRequest, format: "xlsx" | "csv", headers?: Record<string, string>) =>
-    invoke<ExportOutcome>("export_rows", { request, format, headers }),
+  exportRows: (request: QueryRequest, format: "xlsx" | "csv", headers?: Record<string, string>, piMissing = false) =>
+    invoke<ExportOutcome>("export_rows", { request, format, headers, piMissing }),
   // ---- B6 / B6a ----
   pendingSummary: () => invoke<PendingSummary>("pending_summary"),
   discardPending: (ids: string[]) => invoke<number>("discard_pending", { ids }),

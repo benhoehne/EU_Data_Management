@@ -104,6 +104,9 @@ pub enum Kind {
     DateIso,
     Money,
     Int,
+    /// Integer that is a calendar year (call year): like `Int`, but shown without a thousands
+    /// separator (`2024`) and written to XLSX with the number format `0`.
+    Year,
     Flag,
     /// User field of type `number`: sorted/filtered as a number, unparsable = blank.
     Number,
@@ -192,7 +195,7 @@ fn common_tail() -> Vec<Column> {
             Range,
             true,
         ),
-        col_attr("call_year", "Call year", Int, None, Range, true),
+        col_attr("call_year", "Call year", Year, None, Range, true),
         col_attr("own_role", "Role", Enum, None, Multi, true),
         col_attr(
             "in_latest_import",
@@ -632,7 +635,7 @@ fn raw_expr(column: &Column, ctx: &Context, b: &mut Binder) -> String {
 fn sort_expr(column: &Column, ctx: &Context, b: &mut Binder) -> String {
     let base = raw_expr(column, ctx, b);
     match column.kind {
-        Kind::DateMs | Kind::Int => format!("CAST({base} AS INTEGER)"),
+        Kind::DateMs | Kind::Int | Kind::Year => format!("CAST({base} AS INTEGER)"),
         Kind::Money => format!("CAST({base} AS REAL)"),
         Kind::Number => format!("unum({base})"),
         Kind::Day => format!("uday({base})"),
@@ -644,7 +647,7 @@ fn sort_expr(column: &Column, ctx: &Context, b: &mut Binder) -> String {
 fn filter_expr(column: &Column, ctx: &Context, b: &mut Binder) -> String {
     let base = raw_expr(column, ctx, b);
     match column.kind {
-        Kind::DateMs | Kind::Int => format!("CAST({base} AS INTEGER)"),
+        Kind::DateMs | Kind::Int | Kind::Year => format!("CAST({base} AS INTEGER)"),
         Kind::Money => format!("CAST({base} AS REAL)"),
         Kind::Number => format!("unum({base})"),
         Kind::Day => format!("uday({base})"),
@@ -1163,7 +1166,7 @@ pub fn display_value(column: &Column, raw: &Value, tz: &Tz) -> Cell {
         },
         // unparsable user numbers stay visible as text
         Kind::Number => parse_number(&text).map_or(Cell::Text(text), Cell::Float),
-        Kind::Int => match raw {
+        Kind::Int | Kind::Year => match raw {
             Value::Real(r) => Cell::Int(*r as i64),
             _ => text.trim().parse::<i64>().map_or(Cell::Null, Cell::Int),
         },

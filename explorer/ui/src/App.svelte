@@ -43,7 +43,7 @@
 {:else if kind === "about"}
   <AboutWindow />
 {:else}
-  <div class="frame" class:inspector-open={ui.inspectorOpen}>
+  <div class="frame" class:inspector-open={ui.inspectorOpen} class:resizing={ui.resizingInspector} style:--inspector-w="{ui.inspectorRem}rem">
     <Sidebar />
     <div class="content">
       <Toolbar />

@@ -100,7 +100,7 @@ test("bulk PI: PI missing filter, select all rows of the filter, one set_pi call
   await ready(page);
   await page.getByRole("button", { name: "PI missing" }).click();
   await expect(page.getByRole("button", { name: "Remove filter PI missing" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Export" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Export" })).toBeEnabled();
   const total = await page.evaluate(() => (window as any).__mock.data.proposals.filter((r: any) => !r.v["field:pi"]).length);
   await expect(page.getByText(`${total} of 2,000 rows`).first()).toBeVisible();
   // keyboard: focus the grid, select every row of the filter

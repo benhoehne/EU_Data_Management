@@ -258,3 +258,100 @@ fn a_project_that_inherits_its_pi_is_not_listed_as_missing() {
     assert_eq!(pi.inherited_value.as_deref(), Some("Mustermann, Erika"));
     assert_eq!(pi.inherited_from.as_deref(), Some(P1));
 }
+
+#[test]
+fn the_pi_missing_export_has_exactly_the_rows_of_the_pi_missing_list() {
+    use explorer_core::editing_view::{answer_query, build_export_pi_missing, PI_MISSING_MODE};
+    use explorer_core::export::{CsvOptions, ExportMeta, Headers};
+    use explorer_core::query::view::{ExportFormat, QueryRequest};
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("snap.sqlite3");
+    {
+        let c = mini_snapshot(&path);
+        // a second proposal without a PI whose title would be read as a formula
+        c.execute(
+            "INSERT INTO proposals VALUES ('00000000-0000-4000-8000-0000000000e5', ?1, 'SYN-5', \
+             'AAA', '=1+1 injected', 'Submitted', 'CALL-1', NULL, 'h')",
+            [ORG],
+        )
+        .unwrap();
+        // the list query orders by this column of the real snapshot schema
+        c.execute_batch("ALTER TABLE proposals ADD COLUMN source_key TEXT")
+            .unwrap();
+    }
+    let conn = open_readonly(&path).unwrap();
+    let q = PendingQueue::open(&tmp.path().join("appdata"), "alice").unwrap();
+    let request: QueryRequest = serde_json::from_value(serde_json::json!({
+        "entity": "proposals", "page": 2, "page_size": 1,
+        "columns": ["acronym", "title"], "sort": "acronym", "direction": "desc"
+    }))
+    .unwrap();
+    let list = answer_query(&conn, &request, ORG, false, true, Some(&q)).unwrap();
+    assert_eq!(list.view.total, 2);
+    let meta = ExportMeta::now_with_snapshot(8, "2026-03-15T10:00:00Z");
+    let csv = build_export_pi_missing(
+        &conn,
+        &request,
+        ORG,
+        ExportFormat::Csv,
+        &CsvOptions::default(),
+        &meta,
+        &Headers::new(),
+        Some(&q),
+    )
+    .unwrap();
+    assert_eq!(csv.rows, 2, "paging ignored, only the PI-missing rows");
+    let text = String::from_utf8(csv.bytes).unwrap();
+    assert!(text.starts_with('\u{feff}'), "BOM");
+    let lines: Vec<&str> = text.trim_start_matches('\u{feff}').lines().collect();
+    assert_eq!(lines.len(), 3, "{text}");
+    assert_eq!(lines[0], "Local ID;Acronym;Title");
+    assert!(lines[1].contains("GAMMA"), "sorted descending: {text}");
+    assert!(lines[2].contains(";AAA;'=1+1 injected"), "guarded: {text}");
+    assert!(!text.contains("ALPHA") && !text.contains("BETA"), "{text}");
+    let (_, summary) = csv.companion.unwrap();
+    assert!(
+        summary.contains(PI_MISSING_MODE) && summary.contains("Rows: 2"),
+        "{summary}"
+    );
+
+    // a pending PI for GAMMA takes it out of the view and out of the export (XLSX this time)
+    let mut q2 = PendingQueue::open(&tmp.path().join("appdata2"), "alice").unwrap();
+    {
+        let mut e = Editor::new(&conn, &mut q2, 1);
+        set_input_bulk(
+            &mut e,
+            EntityType::Proposal,
+            &[P4.to_string()],
+            F_PI,
+            "Erika Mustermann",
+        )
+        .unwrap();
+    }
+    let xlsx = build_export_pi_missing(
+        &conn,
+        &request,
+        ORG,
+        ExportFormat::Xlsx,
+        &CsvOptions::default(),
+        &meta,
+        &Headers::new(),
+        Some(&q2),
+    )
+    .unwrap();
+    assert_eq!(xlsx.rows, 1);
+    assert!(xlsx.companion.is_none());
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(xlsx.bytes)).unwrap();
+    let mut strings = String::new();
+    std::io::Read::read_to_string(
+        &mut archive.by_name("xl/sharedStrings.xml").unwrap(),
+        &mut strings,
+    )
+    .unwrap();
+    assert!(
+        strings.contains("PI missing") && strings.contains("Mode"),
+        "{strings}"
+    );
+    assert!(strings.contains("=1+1 injected"), "kept as literal text");
+    assert!(!strings.contains("GAMMA"), "{strings}");
+}

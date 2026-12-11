@@ -69,6 +69,7 @@ const COLUMNS: Column[] = [
   { key: "total_cost", label: "Total cost", kind: "money", filter: "range", default: true },
   { key: "requested_ec_contribution", label: "Requested EC contribution", kind: "money", filter: "range", default: false },
   { key: "number_of_partners", label: "Partners", kind: "int", filter: "range", default: false },
+  { key: "call_year", label: "Call year", kind: "year", filter: "range", default: false },
   { key: "own_role", label: "Rolle", kind: "enum", filter: "multi", default: true },
   { key: "field:pi", label: "PI", kind: "text", filter: "contains", default: false },
   { key: "field:amount", label: "Amount (user)", kind: "number", filter: "range", default: false },
@@ -111,6 +112,7 @@ function makeRecords(entity: Entity, n: number): Rec[] {
         total_cost: Math.round(rnd() * 5_000_000) / 100 * (rnd() < 0.1 ? 0 : 1),
         requested_ec_contribution: Math.round(rnd() * 4_000_000) / 100,
         number_of_partners: 1 + Math.floor(rnd() * 12),
+        call_year: year,
         own_role: ROLES[Math.floor(rnd() * ROLES.length)],
         "field:pi": PIS[Math.floor(rnd() * PIS.length)] || null,
         "field:amount": amount,
@@ -220,7 +222,7 @@ export function createBackend(options: MockOptions = {}) {
     const dir = req.direction === "asc" ? 1 : req.direction === "desc" ? -1 : -1;
     const col = COLUMNS.find((c) => c.key === sortKey);
     if (!col) throw `Unknown sort column '${sortKey}'`;
-    const numeric = col.kind === "money" || col.kind === "int" || col.kind === "number";
+    const numeric = col.kind === "money" || col.kind === "int" || col.kind === "year" || col.kind === "number";
     rows.sort((a, b) => {
       const x = a.v[sortKey];
       const y = b.v[sortKey];
@@ -400,7 +402,7 @@ export function createBackend(options: MockOptions = {}) {
         return detail(args.entity, args.id);
       case "export_rows": {
         const ext = args.format === "csv" ? "csv" : "xlsx";
-        const total = run({ ...args.request, page: 1, page_size: 1 }, false).total;
+        const total = run({ ...args.request, page: 1, page_size: 1 }, false, args.piMissing === true).total;
         return {
           saved: `/Users/synthetic/Downloads/${args.request.entity}-20260315-1100-${total}rows.${ext}`,
           companion: ext === "csv" ? `/Users/synthetic/Downloads/${args.request.entity}-20260315-1100-${total}rows.txt` : null,

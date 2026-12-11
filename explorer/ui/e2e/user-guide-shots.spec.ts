@@ -165,9 +165,10 @@ test("teams: inspector, columns, name picker", async ({ page }) => {
     pane.getByRole("heading", { name: "My team: Team Alpha" }),
   ).toBeVisible();
   await page.waitForTimeout(350);
-  await pane
-    .getByRole("heading", { name: "My team: Team Alpha" })
-    .scrollIntoViewIfNeeded();
+  // show the user fields from "My team" down to "Shared fields" and the folded other team
+  await pane.getByRole("heading", { name: "User fields" }).evaluate((el) => {
+    el.scrollIntoView({ block: "start" });
+  });
   await shot(page, "teams-inspector");
   await page.getByRole("button", { name: /Columns/ }).click();
   await expect(page.getByText("Show other teams' fields")).toBeVisible();
