@@ -168,7 +168,8 @@ def create_app(config: AppConfig) -> FastAPI:
         partner, fk = explore.PARTNERS[entity]
         with factory() as session:
             row = session.get(model, record_id)
-            if row is None or row.organisation_key != organisation:
+            # Merged records are hidden everywhere, like in the Explorer (contract schema.md).
+            if row is None or row.organisation_key != organisation or row.merged_into is not None:
                 raise HTTPException(status_code=404, detail="Record not found")
             ctx = context(session, entity)
             fields = {}

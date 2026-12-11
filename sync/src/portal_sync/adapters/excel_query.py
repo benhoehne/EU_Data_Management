@@ -19,7 +19,7 @@ def _write_cell(sheet, row: int, column: int, value, kind: str):
     cell = sheet.cell(row=row, column=column)
     if value is None:
         return cell
-    if kind == "date_ms":
+    if kind in ("date_ms", "day"):
         try:
             cell.value = date.fromisoformat(value)
             cell.number_format = "yyyy-mm-dd"

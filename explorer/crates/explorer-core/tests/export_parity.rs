@@ -189,7 +189,8 @@ fn golden_cell_as_csv(cell: &Value) -> String {
     match cell {
         Value::Null => String::new(),
         Value::String(s) => csv_guard(s),
-        Value::Number(n) => n.as_f64().unwrap().to_string(),
+        // CSV default: decimal comma (owner decision 2026-12-11); XLSX keeps real numbers
+        Value::Number(n) => n.as_f64().unwrap().to_string().replace('.', ","),
         Value::Object(o) => o["date"].as_str().unwrap().to_string(),
         other => panic!("{other:?}"),
     }
@@ -387,4 +388,57 @@ fn oversized_exports_are_refused() {
             .total,
         5
     );
+}
+
+#[test]
+fn csv_numbers_use_the_configured_decimal_separator() {
+    let tmp = tempfile::tempdir().unwrap();
+    let Some(db) = fixture_db::build(tmp.path()) else {
+        return;
+    };
+    let conn = open_readonly(&db).unwrap();
+    let ctx = Context::load(&conn, Entity::Proposals, fixture_db::ORG, fixture_db::TZ).unwrap();
+    let query = ctx
+        .parse_query(
+            &[
+                (
+                    "columns".into(),
+                    "acronym,total_cost,field:amount,field:due_date".into(),
+                ),
+                ("sort".into(), "field:amount".into()),
+                ("dir".into(), "asc".into()),
+            ],
+            50,
+        )
+        .unwrap();
+    let text = |options: &CsvOptions| {
+        let (bytes, _) = export_csv(&conn, &query, &ctx, options).unwrap();
+        String::from_utf8(bytes[3..].to_vec()).unwrap()
+    };
+    let default = text(&CsvOptions::default());
+    assert!(default.starts_with("Local ID;Acronym;Total cost;Amount;Due date\r\n"));
+    // money and user numbers: decimal comma; integers plain; unparsable text untouched
+    assert!(
+        default.contains(";GAMMA;2000000;100,5;2025-12-31\r\n"),
+        "{default}"
+    );
+    assert!(
+        default.contains(";BETA;75000,5;10;2026-03-10\r\n"),
+        "{default}"
+    );
+    assert!(
+        default.contains(";EPSILON;0;12,5;31.12.2025\r\n"),
+        "{default}"
+    );
+    let point = text(&CsvOptions::default().with_decimal_separator('.').unwrap());
+    assert!(
+        point.contains(";GAMMA;2000000;100.5;2025-12-31\r\n"),
+        "{point}"
+    );
+    assert!(point.contains(";BETA;75000.5;10;2026-03-10\r\n"), "{point}");
+    // the unparsable "12,5" is the user's text, not a number: it is never re-formatted
+    assert!(point.contains(";EPSILON;0;12,5;31.12.2025\r\n"), "{point}");
+    // comma as field separator forces the decimal point
+    let comma = text(&CsvOptions::with_separator(',').unwrap());
+    assert!(comma.contains(",BETA,75000.5,10,2026-03-10\r\n"), "{comma}");
 }

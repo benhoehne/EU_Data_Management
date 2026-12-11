@@ -50,7 +50,7 @@ fn rust_matches_the_golden_cases_shared_with_python() {
 
     let mut failures = Vec::new();
     let cases = spec["cases"].as_array().unwrap();
-    assert!(cases.len() > 90);
+    assert!(cases.len() > 120);
     for case in cases {
         let name = case["name"].as_str().unwrap();
         let expect = &case["expect"];
@@ -146,4 +146,27 @@ fn rust_matches_the_golden_cases_shared_with_python() {
         failures.len(),
         failures.join("\n")
     );
+}
+
+/// A snapshot without `acronym_history` (older schema) still searches everything else.
+#[test]
+fn search_works_on_a_snapshot_without_acronym_history() {
+    let tmp = tempfile::tempdir().unwrap();
+    let Some(db) = fixture_db::build(tmp.path()) else {
+        return;
+    };
+    {
+        let rw = rusqlite::Connection::open(&db).unwrap();
+        rw.execute_batch("DROP TABLE acronym_history").unwrap();
+    }
+    let conn = open_readonly(&db).unwrap();
+    let ctx = Context::load(&conn, Entity::Proposals, fixture_db::ORG, fixture_db::TZ).unwrap();
+    assert!(!ctx.has_acronym_history);
+    let total = |q: &str| {
+        let query = ctx.parse_query(&[("q".into(), q.into())], 50).unwrap();
+        run_query(&conn, &query, &ctx, false).unwrap().total
+    };
+    assert_eq!(total("alpha-old"), 0);
+    assert_eq!(total("ökologie"), 1);
+    assert_eq!(total("alpha"), 1);
 }

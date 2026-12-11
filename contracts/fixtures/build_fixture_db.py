@@ -276,6 +276,38 @@ def populate(con: sqlite3.Connection) -> None:
     value("proposal", "p6", f_notes, "=1+1", 1, "bob", T1)
     value("proposal", "p2", f_old, "archived-secret", 1, "alice", T1)
 
+    # typed user fields (query-backlog): number/date sort and filter by value, not as text.
+    # p6 has no amount (blank); p5 holds unparsable values (decimal comma, non-ISO date);
+    # p6 holds an impossible calendar date.
+    f_amount, f_due = uid("f:amount"), uid("f:due")
+    for fid, key, label, typ in (
+        (f_amount, "amount", "Amount", "number"),
+        (f_due, "due_date", "Due date", "date"),
+    ):
+        insert(con, "field_definitions", {
+            "id": fid, "entity_type": "proposal", "key": key, "label": label, "type": typ,
+            "is_match_key": 0, "choices_json": None, "owner": "user",
+            "created_by": "alice", "created_at": T1, "archived_at": None,
+        })
+    for eid, amount, due in (
+        ("p1", "9", "2026-03-09"), ("p2", "10", "2026-03-10"), ("p4", "100.5", "2025-12-31"),
+        ("p5", "12,5", "31.12.2025"), ("p6", None, "2026-02-30"),
+    ):
+        if amount is not None:
+            value("proposal", eid, f_amount, amount, 1, "alice", T1)
+        value("proposal", eid, f_due, due, 1, "alice", T1)
+
+    # earlier acronyms (``acronym_history``; entity_type is the plural name)
+    for etype, eid, acronym in (
+        ("proposals", "p1", "ALPHA-OLD"), ("proposals", "p5", "ÄPSILON-ALT"),
+        ("proposals", "p3", "BETA-HIST"), ("proposals", "p7", "LEAK-OLD"),
+        ("projects", "j1", "ALPHA-P0"),
+    ):
+        insert(con, "acronym_history", {
+            "entity_type": etype, "entity_id": uid(eid), "acronym": acronym,
+            "first_seen_at": T0, "last_seen_at": T1,
+        })
+
     def log(i, cs, op, author, at, etype, eid, fid, old, new, detail=None):
         insert(con, "edit_log", {
             "changeset_id": cs, "op_index": i, "op": op, "author": author, "at": at,
