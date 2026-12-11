@@ -3,9 +3,9 @@ name: sync
 on:
   push:
     branches: [main]
-    paths: ["sync/**", ".github/workflows/sync.yml"]
+    paths: ["sync/**", "contracts/**", ".github/workflows/sync.yml"]
   pull_request:
-    paths: ["sync/**", ".github/workflows/sync.yml"]
+    paths: ["sync/**", "contracts/**", ".github/workflows/sync.yml"]
 
 jobs:
   test:

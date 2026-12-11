@@ -1,0 +1,95 @@
+# Contract schema (version 1) - DRAFT until gateway G3
+
+What the Explorer app may read from a published snapshot. The snapshot is a SQLite file made
+by the operator's `portal-sync` (never modified after publishing); the app opens it read-only.
+`PRAGMA user_version` equals the contract schema version and is copied to `schema_version` in
+`manifest.json`. A snapshot with a higher version than the app knows is refused with a hint to
+update; additive changes (new nullable columns, new tables) do not bump it, anything else does.
+
+Source of truth for the DDL: Alembic migration `0005` (`sync/src/portal_sync/persistence/
+migrations/versions/0005_user_fields_contract.py`) on top of `0001`-`0003`. The deterministic
+test database is built by `contracts/fixtures/build_fixture_db.py`.
+
+Conventions: ids are TEXT UUIDs; timestamps are ISO-8601 UTC strings; money is decimal TEXT;
+booleans are 0/1 integers; JSON columns hold JSON text. The app must ignore unknown columns
+and tables.
+
+## Portal data (read-only in the app)
+
+### `proposals`, `projects`
+Common columns: `id` PK, `organisation_key`, `source_number` (portal number), `business_identifier`,
+`internal_id`, `acronym`, `title`, `status_code`, `phase`, `program_code`, `funding_scheme`,
+`call_identifier`, `topic`, `start_date`, `end_date`, `requested_ec_contribution`, `total_cost`,
+`duration`, `number_of_partners`, `record_version`, `first_imported_at`, `source_changed_at`,
+**`merged_into`** (nullable id of the surviving record of the same table).
+
+- `proposals` adds `submission_date`, `call_closure_date`.
+- `projects` adds `effective_closure_date`, `summary`, `keywords`, `free_keywords`,
+  `activity_codes`, `project_tags`.
+- **Hiding merged records:** the default list view shows `WHERE merged_into IS NULL`. An old id
+  of a merged record resolves by following `merged_into` (chain length >= 1; follow until NULL;
+  `merge_log` explains why).
+- Not part of the contract (publisher may blank them): `source_key`, `source_hash`,
+  `normalizer_version`, `source_payload_json`.
+
+### `proposal_partners`, `project_partners`
+`id` PK, `proposal_id` / `project_id` FK, `name`, `role`, `partner_status`, `country`,
+`total_cost`, `requested_ec_contribution`. (`data_json`, `source_key` not part of the contract.)
+
+### `proposal_project_links`
+`id` PK, `proposal_id`, `project_id`, `verified_at`, `note`.
+(A3/A4 may add `link_kind` / `link_source` additively.)
+
+## User data
+
+### `field_definitions`
+| column | notes |
+|---|---|
+| `id` | PK, UUID (client-chosen for `define_field`; seeded fields use fixed UUIDv5) |
+| `entity_type` | `proposal` \| `project` |
+| `key` | machine key, unique per `entity_type` (`^[a-z][a-z0-9_]{0,63}$`) |
+| `label` | display name |
+| `type` | `text` \| `number` \| `date` \| `bool` \| `choice` \| `user` |
+| `is_match_key` | 1 = used by the matcher; `pi` is predefined for both entity types |
+| `choices_json` | JSON array of strings for `choice`, else NULL |
+| `owner` | `user` (editable in the app) \| `portal` (reserved, read-only) |
+| `created_by`, `created_at` | author and time (`system` for seeded rows) |
+| `archived_at` | non-NULL = archived: hidden by default, values kept |
+
+### `entity_field_values`
+PK `(entity_type, entity_id, field_id)`; `value` (TEXT, NULL = cleared), `value_version`
+(starts at 1, +1 per applied change; the `base_value_version` of `set_value` refers to it;
+absence of a row = version 0), `updated_by`, `updated_at`. Value encoding in `value`: text and
+choice/user as is, number as decimal text, bool as `true`/`false`, date as `YYYY-MM-DD`.
+
+### `edit_log` (append-only; UPDATE/DELETE are blocked by triggers)
+`id`, `changeset_id`, `op_index`, `op`, `author`, `at`, `entity_type`, `entity_id`, `field_id`,
+`old_value`, `new_value`, `detail_json`. The app may show history from it.
+
+### `applied_changesets`
+`changeset_id` PK, `status` (`applied` \| `partial` \| `conflict` \| `rejected`), `reason`,
+`applied_at`, `author`, `results_json` (array of `{op_index, status, reason?}` per operation).
+After each new snapshot the app clears its pending queue for every changeset listed here and
+shows conflicts from `partial` / `conflict` / `rejected` rows.
+
+## Matching (read-only for the app; changed only through changesets)
+
+### `match_candidates`
+`id` PK, `kind` (`same_proposal` \| `duplicate` \| `resubmission` \| `proposal_project`),
+`left_id`, `right_id` (record ids; for `proposal_project` left = proposal, right = project),
+`score` (0..1), `evidence_json`, `status` (`open` \| `accepted` \| `rejected` \|
+`superseded`), `created_at`, `decided_by`, `decided_at`, `decision_changeset_id`.
+`decide_match.base_status` refers to `status`.
+
+### `merge_log`
+`id` PK, `entity_type`, `survivor_id`, `merged_id`, `candidate_id` (nullable), `merged_by`,
+`merged_at`, `undone_at`, `undone_by` (non-NULL = merge reversed; `merged_into` is cleared
+again), `detail_json`. `undo_merge.merge_id` refers to `id`.
+
+## Not in the contract
+Sync/import bookkeeping (`import_*`, `staging_records`, `record_*`, `change_events`,
+`sync_*`, `export_runs`, `excel_export_states`, `alembic_version`): the publisher may keep or
+strip them; the app must not depend on them.
+
+## Computed fields
+Never stored in the snapshot; computed locally by the app (see `field_ownership.md`).

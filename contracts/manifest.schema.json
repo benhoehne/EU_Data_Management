@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eu-data-management.invalid/contracts/manifest.schema.json",
+  "title": "Snapshot manifest (contract format_version 1, DRAFT until gateway G3)",
+  "description": "manifest.json: signed pointer to the current immutable snapshot, written LAST by the publisher. Authenticity comes from the detached minisign signature manifest.json.minisig (checked before this schema is applied); the snapshot file is then verified against sha256 and size.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format_version", "seq", "snapshot", "sha256", "size", "schema_version", "min_app_version", "published_at", "previous_seq", "counts"],
+  "properties": {
+    "format_version": { "const": 1 },
+    "seq": { "type": "integer", "minimum": 1, "description": "Strictly increasing publication number." },
+    "snapshot": {
+      "description": "File name below snapshots/ (never a path).",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\\.sqlite3$"
+    },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "size": { "type": "integer", "minimum": 1 },
+    "schema_version": {
+      "description": "PRAGMA user_version of the snapshot = contract schema version (contracts/schema.md).",
+      "type": "integer",
+      "minimum": 1
+    },
+    "min_app_version": {
+      "description": "Oldest Explorer version allowed to open this snapshot (semver).",
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"
+    },
+    "published_at": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$"
+    },
+    "previous_seq": {
+      "description": "seq of the preceding publication; null for the first one.",
+      "type": ["integer", "null"],
+      "minimum": 1
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["records", "field_values"],
+      "properties": {
+        "records": { "type": "integer", "minimum": 0, "description": "Visible (not merged) proposals + projects." },
+        "field_values": { "type": "integer", "minimum": 0, "description": "Rows in entity_field_values." }
+      }
+    }
+  }
+}
