@@ -63,9 +63,9 @@ def test_set_value_applies_and_bumps_version(env):
 
 def test_first_value_has_version_zero_base(env):
     prio = env.uid("f:priority")
-    env.write_changeset(101, [set_op(env, "p4", prio, 0, "low")])
+    env.write_changeset(101, [set_op(env, "p5", prio, 0, "low")])
     run_ingest(env)
-    assert value(env, "p4", prio)[:2] == ("low", 1)
+    assert value(env, "p5", prio)[:2] == ("low", 1)
 
 
 def test_duplicate_and_conflict_copy_are_noops(env):

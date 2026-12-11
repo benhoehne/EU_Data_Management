@@ -67,7 +67,7 @@ def test_recover_restores_user_data_matches_merges_and_links(env):
     assert dump(env.master, columns) == before
     # the stripped raw columns exist again (empty) so the importer can refill them
     con = env.db()
-    assert con.execute("SELECT COUNT(*) FROM proposals WHERE source_hash=''").fetchone()[0] == 4
+    assert con.execute("SELECT COUNT(*) FROM proposals WHERE source_hash=''").fetchone()[0] == 7
     # the new master continues the publication chain instead of tripping the preflight
     assert con.execute("SELECT seq, status FROM publish_log").fetchall() == [(1, "published")]
     con.close()
@@ -146,7 +146,7 @@ def test_status_on_the_fixture(env):
     # prepared() gave p4 a PI, so the p1/p4 resubmission pair now has PI on both sides
     assert kinds["resubmission"] == {"kind": "resubmission", "open": 1, "with_pi": 1,
                                      "without_pi": 0}
-    assert data["pi_coverage"] == (3, 3)  # p1, p2, p4 (p3 is merged away)
+    assert data["pi_coverage"] == (3, 6)  # PI on p1, p2, p4; six visible proposals (p3 is merged away, p7 other org)
     assert data["app_versions"] == [("0.1.0", 1)]
     assert data["changeset_problems"] == {"partial": 1, "conflict": 1, "rejected": 1}
     text = format_status(data)

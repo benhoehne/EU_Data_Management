@@ -49,7 +49,7 @@ def test_first_cycle_publishes_a_verified_whitelisted_snapshot(env):
     assert report.exit_code == 0, report.render()
     state = current(env)
     assert state.ok and state.manifest["seq"] == 1 and state.manifest["previous_seq"] is None
-    assert state.manifest["counts"] == {"records": 6, "field_values": 6}
+    assert state.manifest["counts"] == {"records": 11, "field_values": 12}
     snap = env.layout.snapshot_path(state.manifest["snapshot"])
     local = env.tmp / "snap.sqlite3"
     local.write_bytes(snap.read_bytes())
@@ -103,7 +103,7 @@ def test_ingested_changeset_becomes_visible_and_inbox_is_tidied(env):
     ).fetchone()[0]
     cycle(env)
     path = env.write_changeset(200, [{
-        "op": "set_value", "entity_type": "proposal", "entity_id": env.uid("p4"),
+        "op": "set_value", "entity_type": "proposal", "entity_id": env.uid("p5"),
         "field_id": pi, "base_value_version": 0, "value": "Neu, Person"}])
     report = cycle(env)
     assert report.exit_code == 0, report.render()
@@ -114,7 +114,7 @@ def test_ingested_changeset_becomes_visible_and_inbox_is_tidied(env):
     local.write_bytes(snap.read_bytes())
     db = sqlite3.connect(local)
     assert db.execute("SELECT value FROM entity_field_values WHERE entity_id=? AND field_id=?",
-                      (env.uid("p4"), pi)).fetchone() == ("Neu, Person",)
+                      (env.uid("p5"), pi)).fetchone() == ("Neu, Person",)
     assert db.execute("SELECT status FROM applied_changesets WHERE changeset_id=?",
                       (path.stem,)).fetchone() == ("applied",)
     db.close()
