@@ -204,6 +204,18 @@ fn user_field_columns_carry_the_team_key_like_python() {
         for (key, team) in actual {
             assert_eq!(expected[&key].as_str().map(str::to_string), team, "{key}");
         }
+        // contract v1.4: the creator of a personal field
+        let expected = spec["column_owner_users"][entity].as_object().unwrap();
+        let actual: Vec<(String, Option<String>)> = ctx
+            .columns()
+            .into_iter()
+            .filter(|c| c.key.starts_with("field:"))
+            .map(|c| (c.key, c.owner_user))
+            .collect();
+        assert_eq!(actual.len(), expected.len(), "{entity}");
+        for (key, owner) in actual {
+            assert_eq!(expected[&key].as_str().map(str::to_string), owner, "{key}");
+        }
     }
     // static columns never carry a team
     let ctx = Context::load(&conn, Entity::Proposals, fixture_db::ORG, fixture_db::TZ).unwrap();
@@ -211,5 +223,5 @@ fn user_field_columns_carry_the_team_key_like_python() {
         .columns()
         .iter()
         .filter(|c| !c.key.starts_with("field:"))
-        .all(|c| c.team_key.is_none()));
+        .all(|c| c.team_key.is_none() && c.owner_user.is_none()));
 }

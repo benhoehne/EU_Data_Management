@@ -134,6 +134,52 @@ describe("mock backend team shapes equal the real IPC shapes (B9)", () => {
     }
   });
 
+  // B9a: personal fields add owner_user (always) and scope / editable_by_me (user known)
+  it("personal fields carry owner_user and scope, as the owner and as somebody else", () => {
+    const m = call("view_columns", { entity: "proposals" });
+    expect(keys(byKey(m.columns, "field:private_todo"))).toEqual(shapes.ColumnPersonal);
+    expect(keys(byKey(m.user_fields, "private_todo"))).toEqual(shapes.UserFieldDefPersonal);
+    for (const [user, scope, editable] of [["Alice Example", "my_personal", true], ["Bob Sample", "others_personal", false]] as const) {
+      backend.state.settings.user = user;
+      const d = call("get_record", { entity: "proposals", id: "p-00001" });
+      const todo = byKey(d.user_fields, "private_todo");
+      expect(keys(todo)).toEqual(shapes.UserFieldValuePersonal);
+      expect([todo.scope, todo.editable_by_me]).toEqual([scope, editable]);
+      expect(byKey(d.user_fields, "review_state").scope).toBeDefined();
+      const state = call("edit_state", { entity: "proposals", id: "p-00001" });
+      const field = state.fields.find((f: any) => f.field.key === "private_todo");
+      expect(keys(field)).toEqual(shapes.EditFieldPersonal);
+      expect(keys(field.field)).toEqual(shapes.FieldDefPersonal);
+      expect([field.scope, field.editable_by_me]).toEqual([scope, editable]);
+      const list = call("list_fields");
+      expect(keys(byKey(list, "private_todo"))).toContain("scope");
+      expect(keys(list.find((f: any) => f.key === "private_todo"))).toEqual(shapes.FieldDefPersonalScoped);
+      expect(keys(list.find((f: any) => f.key === "review_state"))).toEqual(shapes.FieldDefTeamScoped);
+      expect(keys(list.find((f: any) => f.key === "pi"))).toEqual(shapes.FieldDef);
+    }
+  });
+
+  it("only the owner may change a personal field, the refusal has the ingest wording", () => {
+    backend.state.settings.user = "Bob Sample";
+    const field = call("list_fields").find((f: any) => f.key === "private_todo" && f.entity_type === "proposal");
+    expect(() => call("set_field_value", { entity: "proposals", id: "p-00001", fieldId: field.id, input: "x" })).toThrow(
+      "only Alice_Example can change this personal field",
+    );
+    backend.state.settings.user = "Alice Example";
+    expect(() => call("set_field_value", { entity: "proposals", id: "p-00001", fieldId: field.id, input: "x" })).not.toThrow();
+  });
+
+  it("a personal field can be defined by a user in no team, never together with a team", () => {
+    backend.state.settings.user = "tester";
+    const args = { entities: ["proposals"], key: "my_memo", label: "My memo", fieldType: "text", choices: null };
+    expect(() => call("define_field", { ...args, key: "both", team: "team_alpha", personal: true })).toThrow(/both personal and a team/);
+    const [id] = call("define_field", { ...args, personal: true });
+    const def = call("list_fields").find((f: any) => f.id === id);
+    expect([def.owner_user, def.scope]).toEqual(["tester", "my_personal"]);
+    backend.state.settings.user = "Bob Sample";
+    expect(call("list_fields").find((f: any) => f.id === id).scope).toBe("others_personal");
+  });
+
   it("teams and my teams", () => {
     backend.state.settings.user = "Bob Sample";
     const all = call("list_teams");

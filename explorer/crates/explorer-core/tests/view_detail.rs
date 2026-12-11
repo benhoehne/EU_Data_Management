@@ -13,7 +13,7 @@ use explorer_core::query::view::{
 };
 use explorer_core::query::{describe_filters, Cell, Context, Entity};
 use rusqlite::Connection;
-use serde_json::json;
+use serde_json::{json, Value};
 
 const ALPHA_PROPOSAL: &str = "86cf770c-9695-567f-8800-7fe06f9d4d42";
 const ALPHA_PROJECT: &str = "98770c2c-c094-537c-b2e0-1b3e852ec2dd";
@@ -359,6 +359,16 @@ fn expected(shapes: &serde_json::Value, name: &str) -> Vec<String> {
 /// The UI (TypeScript) and the backend meet only through JSON: the exact request the UI sends
 /// (with its explicit `null`s) must deserialise, and the answers must have the keys of `types.ts`
 /// (`ui/src/lib/ipc-shapes.json`, also checked against the mock in Vitest).
+/// A shared field of the list: team and personal fields carry optional keys of their own (their
+/// shapes are pinned in `ipc_teams.rs`).
+fn global_field(list: &Value) -> &Value {
+    list.as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["key"] == "notes")
+        .expect("the fixture's global field `notes`")
+}
+
 #[test]
 fn the_json_crossing_the_ipc_boundary_has_the_shape_the_ui_expects() {
     let Some((_tmp, conn)) = db() else { return };
@@ -395,7 +405,7 @@ fn the_json_crossing_the_ipc_boundary_has_the_shape_the_ui_expects() {
     assert_eq!(keys(&meta), expected(&shapes, "ViewMeta"));
     assert_eq!(keys(&meta["columns"][0]), expected(&shapes, "Column"));
     assert_eq!(
-        keys(&meta["user_fields"][0]),
+        keys(global_field(&meta["user_fields"])),
         expected(&shapes, "UserFieldDef")
     );
     let c = serde_json::to_value(counts(&conn, fixture_db::ORG).unwrap()).unwrap();
@@ -410,7 +420,7 @@ fn the_json_crossing_the_ipc_boundary_has_the_shape_the_ui_expects() {
     assert_eq!(keys(&d["links"][0]), expected(&shapes, "LinkedRecord"));
     assert_eq!(keys(&d["acronyms"][0]), expected(&shapes, "AcronymEntry"));
     assert_eq!(
-        keys(&d["user_fields"][0]),
+        keys(global_field(&d["user_fields"])),
         expected(&shapes, "UserFieldValue")
     );
     assert_eq!(d["entity"], "proposals");

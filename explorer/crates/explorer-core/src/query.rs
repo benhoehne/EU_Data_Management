@@ -134,6 +134,10 @@ pub struct Column {
     /// or hide a team's columns. `None` (and left out of the JSON) for every other column.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub team_key: Option<String>,
+    /// Contract v1.4: the creator of a personal field (user-field columns only; left out of the
+    /// JSON for every other column), so the UI can hide other users' personal columns.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub owner_user: Option<String>,
 }
 
 fn col(key: &str, label: &str, kind: Kind, filter: FilterKind, default: bool) -> Column {
@@ -156,6 +160,7 @@ fn col_attr(
         filter,
         default,
         team_key: None,
+        owner_user: None,
     }
 }
 
@@ -332,6 +337,9 @@ pub struct UserField {
     /// Contract v1.3: the owning team of a team field (left out of the JSON for a global field).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub team_key: Option<String>,
+    /// Contract v1.4: the creator of a personal field (left out of the JSON otherwise).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub owner_user: Option<String>,
 }
 
 impl UserField {
@@ -351,6 +359,7 @@ impl UserField {
             filter,
             default: false,
             team_key: self.team_key.clone(),
+            owner_user: self.owner_user.clone(),
         }
     }
 }
@@ -368,14 +377,20 @@ pub fn load_user_fields(conn: &Connection, entity: Entity) -> Result<Vec<UserFie
     if !table_exists(conn, "field_definitions")? {
         return Ok(Vec::new());
     }
-    // snapshots before contract v1.3 have no `team_key`: every field is global then
+    // snapshots before contract v1.3 / v1.4 have no `team_key` / `owner_user`: every field is
+    // global and not personal then
     let team = if crate::fields::column_exists(conn, "field_definitions", "team_key")? {
         "team_key"
     } else {
         "NULL"
     };
+    let owner = if crate::fields::column_exists(conn, "field_definitions", "owner_user")? {
+        "owner_user"
+    } else {
+        "NULL"
+    };
     let mut statement = conn.prepare(&format!(
-        "SELECT id, key, label, type, {team} FROM field_definitions \
+        "SELECT id, key, label, type, {team}, {owner} FROM field_definitions \
          WHERE entity_type = ?1 AND archived_at IS NULL ORDER BY key"
     ))?;
     let rows = statement.query_map([entity.singular()], |row| {
@@ -385,6 +400,7 @@ pub fn load_user_fields(conn: &Connection, entity: Entity) -> Result<Vec<UserFie
             label: row.get(2)?,
             field_type: row.get(3)?,
             team_key: row.get(4)?,
+            owner_user: row.get(5)?,
         })
     })?;
     Ok(rows.collect::<std::result::Result<_, _>>()?)

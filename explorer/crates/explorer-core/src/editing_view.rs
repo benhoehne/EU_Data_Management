@@ -31,7 +31,7 @@ use crate::overlay::{overlay_page, record_detail, FieldValue, MarkState};
 use crate::pending::{EntryState, PendingEntry, PendingQueue};
 use crate::query::view::{run_view, QueryRequest, ViewResult, DISPLAY_TIMEZONE};
 use crate::query::{inherited_source, Context, Page, Query};
-use crate::teams::field_team_info;
+use crate::teams::{field_access, FieldScope};
 
 fn fail<T>(message: impl Into<String>) -> Result<T> {
     Err(Error::Edit(message.into()))
@@ -280,6 +280,11 @@ pub struct EditField {
     pub team_label: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub editable_by_me: Option<bool>,
+    /// Team and personal fields (contract v1.4; left out for a shared field): who the field
+    /// belongs to from the current user's point of view. The creator of a personal field is
+    /// `field.owner_user`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scope: Option<FieldScope>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -354,18 +359,20 @@ pub fn edit_record(
             Some((v, f)) => (Some(v), Some(f)),
             None => (None, None),
         };
-        let (team_label, editable_by_me) =
-            match field_team_info(conn, value.field.team_key.as_deref(), Some(queue.user()))? {
-                Some((label, editable)) => (Some(label), editable),
-                None => (None, None),
-            };
+        let access = field_access(
+            conn,
+            value.field.team_key.as_deref(),
+            value.field.owner_user.as_deref(),
+            Some(queue.user()),
+        )?;
         fields.push(EditField {
             value,
             inherited_from,
             inherited_value,
             suggestions,
-            team_label,
-            editable_by_me,
+            team_label: access.team_label,
+            editable_by_me: access.editable_by_me,
+            scope: access.scope,
         });
     }
     Ok(Some(EditState {
@@ -387,6 +394,16 @@ pub fn field_catalogue(conn: &Connection, queue: &PendingQueue) -> Result<Vec<Fi
         apply_pending_choices(def, queue);
     }
     defs.extend(pending_field_defs(queue));
+    // who each field belongs to, for the current user (left out for shared fields)
+    for def in &mut defs {
+        def.scope = field_access(
+            conn,
+            def.team_key.as_deref(),
+            def.owner_user.as_deref(),
+            Some(queue.user()),
+        )?
+        .scope;
+    }
     Ok(defs)
 }
 
@@ -403,7 +420,15 @@ pub fn create_fields(
     field_type: FieldType,
     choices: Option<Vec<String>>,
 ) -> Result<Vec<String>> {
-    create_fields_for_team(editor, entities, key, label, field_type, choices, None)
+    create_fields_owned(
+        editor,
+        entities,
+        key,
+        label,
+        field_type,
+        choices,
+        Ownership::Shared,
+    )
 }
 
 /// Like [`create_fields`], for a team field (contract v1.3): the user must be a member of
@@ -417,6 +442,36 @@ pub fn create_fields_for_team(
     choices: Option<Vec<String>>,
     team: Option<&str>,
 ) -> Result<Vec<String>> {
+    let ownership = team.map_or(Ownership::Shared, Ownership::Team);
+    create_fields_owned(editor, entities, key, label, field_type, choices, ownership)
+}
+
+/// Who a new field belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ownership<'a> {
+    /// No team, not personal: everybody may change it.
+    Shared,
+    /// A team field (contract v1.3); the user must be a member.
+    Team(&'a str),
+    /// A personal field (contract v1.4): the owner is the current user (the changeset author).
+    Personal,
+}
+
+/// [`create_fields`] with an explicit [`Ownership`].
+pub fn create_fields_owned(
+    editor: &mut Editor<'_>,
+    entities: &[EntityType],
+    key: &str,
+    label: &str,
+    field_type: FieldType,
+    choices: Option<Vec<String>>,
+    ownership: Ownership<'_>,
+) -> Result<Vec<String>> {
+    let (team, personal) = match ownership {
+        Ownership::Shared => (None, false),
+        Ownership::Team(team) => (Some(team), false),
+        Ownership::Personal => (None, true),
+    };
     if entities.is_empty() {
         return fail("choose proposals, projects or both");
     }
@@ -444,6 +499,7 @@ pub fn create_fields_for_team(
             is_match_key: false,
             choices: choices.clone(),
             team: team.map(str::to_string),
+            personal,
         });
         match result {
             Ok(id) => made.push(id),

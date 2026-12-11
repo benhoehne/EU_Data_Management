@@ -90,6 +90,16 @@ pub struct FieldDef {
     /// is the one of older versions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub team_key: Option<String>,
+    /// Contract v1.4: the (sanitised) name of the creator of a personal field; only that user
+    /// can change it. `None` = not personal; mutually exclusive with `team_key`. Left out of the
+    /// JSON for a field that is not personal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner_user: Option<String>,
+    /// Who the field belongs to, from the point of view of the current user (see
+    /// [`crate::teams::FieldScope`]). Only set where the user is known (the field catalogue);
+    /// left out of the JSON for a shared field and where it is not computed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scope: Option<crate::teams::FieldScope>,
 }
 
 impl FieldDef {
@@ -137,19 +147,25 @@ fn row_to_def(row: &rusqlite::Row<'_>) -> rusqlite::Result<Option<FieldDef>> {
         archived: archived.is_some(),
         pending: false,
         team_key: row.get(9)?,
+        owner_user: row.get(10)?,
+        scope: None,
     }))
 }
 
-/// Explicit columns (a later minor may add more); `team_key` is NULL for snapshots without it.
+/// Explicit columns (a later minor may add more); `team_key` (v1.3) and `owner_user` (v1.4) are
+/// NULL for snapshots without them.
 fn field_sql(conn: &Connection) -> Result<String> {
-    let team = if column_exists(conn, "field_definitions", "team_key")? {
-        "team_key"
-    } else {
-        "NULL"
+    let optional = |column: &str| -> Result<String> {
+        Ok(if column_exists(conn, "field_definitions", column)? {
+            column.to_string()
+        } else {
+            "NULL".to_string()
+        })
     };
+    let (team, owner) = (optional("team_key")?, optional("owner_user")?);
     Ok(format!(
         "SELECT id, entity_type, key, label, type, is_match_key, choices_json, owner, \
-         archived_at, {team} FROM field_definitions"
+         archived_at, {team}, {owner} FROM field_definitions"
     ))
 }
 

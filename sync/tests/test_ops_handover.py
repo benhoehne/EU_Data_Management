@@ -232,7 +232,7 @@ def test_import_old_schema_is_upgraded(env):
     b = machine_b(env)
     result = do_import(b, old)
     assert result.comparison.kind == "equal"
-    assert b.db().execute("SELECT version_num FROM alembic_version").fetchone() == ("0009",)
+    assert b.db().execute("SELECT version_num FROM alembic_version").fetchone() == ("0010",)
 
 
 def test_import_without_shared_config_warns(env):

@@ -58,6 +58,16 @@
       "op": "add_choices",
       "field_id": "7d4f0c1e-8a52-4b3a-9c61-2f0e5a7b9d10",
       "choices": ["urgent", "low"]
+    },
+    {
+      "op": "define_field",
+      "field_id": "8e5a1d2f-9b63-4c4b-8d72-3a1f6b8c0e21",
+      "entity_type": "proposal",
+      "key": "my_reminder",
+      "label": "My reminder",
+      "type": "text",
+      "is_match_key": false,
+      "personal": true
     }
   ]
 }

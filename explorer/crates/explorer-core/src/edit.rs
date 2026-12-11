@@ -61,6 +61,8 @@ pub struct NewField {
     pub choices: Option<Vec<String>>,
     /// Contract v1.3: key of a team the user belongs to (`None` = global field).
     pub team: Option<String>,
+    /// Contract v1.4: a personal field of the current user (exclusive with `team`).
+    pub personal: bool,
 }
 
 /// One cell plan (pure; applied in one batch).
@@ -95,6 +97,7 @@ pub(crate) fn pending_field_defs(queue: &PendingQueue) -> Vec<FieldDef> {
                 is_match_key,
                 choices,
                 team,
+                personal,
             } => Some(FieldDef {
                 id: field_id.clone(),
                 entity_type: *entity_type,
@@ -107,6 +110,9 @@ pub(crate) fn pending_field_defs(queue: &PendingQueue) -> Vec<FieldDef> {
                 archived: false,
                 pending: true,
                 team_key: team.clone(),
+                // the owner of a pending personal field is the author of the queue
+                owner_user: personal.then(|| crate::fsutil::sanitize_user(queue.user())),
+                scope: None,
             }),
             _ => None,
         })
@@ -418,6 +424,7 @@ impl<'a> Editor<'a> {
             is_match_key: new.is_match_key,
             choices,
             team: new.team.clone(),
+            personal: new.personal,
         };
         operation.validate(0)?;
         if let Some(team) = new.team.as_deref() {

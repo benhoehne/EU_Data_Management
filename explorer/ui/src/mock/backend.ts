@@ -5,10 +5,11 @@
 // good enough to exercise the screens. It is never part of the production bundle (see main.ts).
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
-import { createEditing, MOCK_TEAMS, teamsOfUser } from "./editing";
+import { createEditing, isMockOwner, MOCK_PERSONAL_OWNER, MOCK_TEAMS, teamsOfUser } from "./editing";
 import type {
   Cell,
   Column,
+  FieldScope,
   Counts,
   Entity,
   FilterChip,
@@ -75,6 +76,8 @@ const COLUMNS: Column[] = [
   // B9: team fields (the columns carry `team_key`, like the real `Column`)
   { key: "field:review_state", label: "Review state", kind: "enum", filter: "multi", default: false, team_key: "team_alpha" },
   { key: "field:budget_note", label: "Budget note", kind: "text", filter: "contains", default: false, team_key: "team_beta" },
+  // B9a: a personal field (the column carries `owner_user`, like the real `Column`)
+  { key: "field:private_todo", label: "Private to-do", kind: "text", filter: "contains", default: false, owner_user: "Alice_Example" },
 ];
 
 interface Rec {
@@ -306,8 +309,23 @@ export function createBackend(options: MockOptions = {}) {
             team_key: team.key,
             team_label: team.label,
             editable_by_me: teamsOfUser(state.settings.user).some((t) => t.key === team.key),
+            scope: (teamsOfUser(state.settings.user).some((t) => t.key === team.key) ? "my_team" : "other_team") as FieldScope,
           };
         }),
+        {
+          id: `f-todo-${entity === "proposals" ? "p" : "q"}`,
+          key: "private_todo",
+          label: "Private to-do",
+          type: "text",
+          value: null,
+          value_version: 0,
+          updated_by: null,
+          updated_at: null,
+          inherited_from: null,
+          owner_user: MOCK_PERSONAL_OWNER,
+          editable_by_me: isMockOwner(state.settings.user),
+          scope: (isMockOwner(state.settings.user) ? "my_personal" : "others_personal") as FieldScope,
+        },
       ],
     };
   }
@@ -370,6 +388,7 @@ export function createBackend(options: MockOptions = {}) {
             { id: "f-due", key: "due_date", label: "Due date (user)", type: "date" },
             { id: "f-rst", key: "review_state", label: "Review state", type: "choice", team_key: "team_alpha" },
             { id: "f-bud", key: "budget_note", label: "Budget note", type: "text", team_key: "team_beta" },
+            { id: "f-todo", key: "private_todo", label: "Private to-do", type: "text", owner_user: "Alice_Example" },
           ],
           total: data[args.entity as Entity].length,
         };

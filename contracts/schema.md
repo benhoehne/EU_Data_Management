@@ -1,4 +1,4 @@
-# Contract schema (version 1, minor 1.3) - FROZEN v1 (G3, 2026-12-11)
+# Contract schema (version 1, minor 1.4) - FROZEN v1 (G3, 2026-12-11)
 
 **Status: frozen v1 (G3, 2026-12-11).** This file, `changeset.schema.json`, `manifest.schema.json`
 and `field_ownership.md` form contract v1. Change policy:
@@ -24,7 +24,7 @@ Source of truth for the DDL: the Alembic migrations (`sync/src/portal_sync/persi
 migrations/versions/`): `0005` (user fields, edit log, applied changesets, match candidates,
 merge log), `0006` (`applied_changesets.app_version`/`base_snapshot_seq`; `publish_log` is master
 only), `0007` (link provenance, `proposal_links`), `0009` (teams, v1.3; `0008` is operator-only
-bookkeeping) on top of `0001`-`0004`. The deterministic
+bookkeeping), `0010` (personal fields, v1.4) on top of `0001`-`0004`. The deterministic
 test database is built by `contracts/fixtures/build_fixture_db.py`.
 
 Conventions: ids are TEXT UUIDs; timestamps are ISO-8601 UTC strings; money is decimal TEXT;
@@ -86,6 +86,7 @@ Resubmission links between two proposals that stay separate records: `id` PK, `l
 | `created_by`, `created_at` | author and time (`system` for seeded rows) |
 | `archived_at` | non-NULL = archived: hidden by default, values kept |
 | `team_key` | v1.3, nullable: key of the owning team (`teams.key`); NULL = global field (editable by everyone, e.g. `pi`). Readers that do not know the column ignore it |
+| `owner_user` | v1.4, nullable: the (sanitised) name of the creator of a **personal field**; NULL = not personal. Mutually exclusive with `team_key`. Readers that do not know the column ignore it |
 
 ### `entity_field_values`
 PK `(entity_type, entity_id, field_id)`; `value` (TEXT, NULL = cleared), `value_version`
@@ -198,6 +199,49 @@ The manifest needs no change (no new key; `schema_version` stays 1).
 **Column attribute.** User-field columns of the query layer carry `team_key` (Python
 `explore.Column.team_key`, Rust `query::Column::team_key`; absent for all other columns) so the UI
 can group or hide a team's columns. Golden values: `column_team_keys` in
+`contracts/fixtures/query_cases.json`, checked by both sides.
+
+## Contract v1.4 (additive, 2026-12-11): personal fields (plan D18, step B9a)
+Every user can create **personal fields**: only the creator can set their values, add dropdown
+values or archive them. Others do not see them by default and can show them read-only (a UI
+matter), like another team's fields. They travel through changesets, the operator and the snapshot
+like every other field, so they are backed up. **Like teams, this is a guard against mistakes, not
+privacy or access control**: the author is a self-declared name and the snapshot stays readable by
+every user. A user who is in no team still cannot create *team* fields (v1.3), but can create
+personal ones. `format_version` and `user_version` stay 1; migration `0010` adds one nullable
+column, existing fields keep NULL, no value is touched.
+
+- `field_definitions.owner_user` (see above): the name of the creator, **sanitised** the way the app
+  writes it as changeset `author`. Names are compared with `user_key` (ASCII lower case of the
+  reduction), exactly like team membership (v1.3): owner `Person_1` is author `person_1`.
+- `define_field` takes an optional boolean `personal` (default false). `true` makes it a personal
+  field whose owner is the **changeset author**; there is no free-text owner in the format.
+  `personal: true` excludes `team` and `is_match_key: true` (schema violation). A definition that
+  finds an existing field of the same key merges only if type, choices, team and owner are equal;
+  otherwise it is a **conflict** (`key 'x' already exists as a personal field of <owner>` / `as a
+  shared field` / `as a team field`), the operator decides.
+- `set_value`, `add_choices` and `archive_field` on a field with `owner_user` by another author are a
+  **conflict** with the reason `only <owner_user> can change this personal field` (the stored name).
+  A member of the owner's team has no extra right. The check runs after the archived/entity checks
+  and before the value check, like the team check; the app checks the same rule locally and refuses
+  to queue such an edit.
+- Operator commands are not guarded (author `operator`). `fields apply` may define personal fields
+  for a named user (`personal_for = "<name>"` in a `[[field]]` table; the stored owner is the
+  sanitised name); it never changes the owner of an existing field and refuses a file that disagrees
+  with the stored owner. `teams apply` refuses to assign a personal field to a team.
+- The snapshot publishes `field_definitions.owner_user` with the rest of the table (no whitelist
+  change: `field_definitions` is already published as a whole).
+
+**Compatibility.** An app that predates v1.4 (0.0.4) ignores the column (explicit column lists) and
+shows personal fields as ordinary shared fields; its edits are conflicts at ingest with the reason
+above, visible in the Conflicts view. An ingest that predates v1.4 rejects a `define_field` with
+`personal` (schema `additionalProperties`), shown to the author; it would also not enforce the
+owner. The manifest needs no change (`schema_version` stays 1, `min_app_version` need not rise; same
+reasoning as v1.3).
+
+**Column attribute.** User-field columns of the query layer carry `owner_user` next to `team_key`
+(Python `explore.Column.owner_user`, Rust `query::Column::owner_user`; absent for all other
+columns) so the UI can hide other users' personal columns. Golden values: `column_owner_users` in
 `contracts/fixtures/query_cases.json`, checked by both sides.
 
 ## Aliases (published when present, not relied on by the app)

@@ -3,7 +3,7 @@
 //! A snapshot lists `teams` (`key`, `label`), `team_members` (`team_key`, `user`) and gives
 //! `field_definitions.team_key` (NULL = global field). Older snapshots have none of that: every
 //! field is global then. The check is a guard against mistakes, **not security**: the user name is
-//! self-declared. The operator's ingest repeats the same rule (`user_fields.team_edit_conflict`
+//! self-declared. The operator's ingest repeats the same rule (`user_fields.edit_conflict`
 //! in `sync/`); a change that passes here but not there comes back as a conflict.
 
 use rusqlite::Connection;
@@ -84,9 +84,18 @@ fn label_or_key(conn: &Connection, team_key: &str) -> Result<String> {
     Ok(team_label(conn, team_key)?.unwrap_or_else(|| team_key.to_string()))
 }
 
-/// Why `user` may not change this field, or `None` (global field, or a member of its team).
-/// Same wording as the ingest conflict reason.
+/// Why `user` may not change this field, or `None` (global field, a member of its team, or the
+/// owner of a personal field). Same wording as the ingest conflict reason.
+///
+/// Contract v1.4: a personal field (`owner_user` set) can only be changed by its creator; a
+/// member of the creator's team is refused like everybody else.
 pub fn edit_refusal(conn: &Connection, def: &FieldDef, user: &str) -> Result<Option<String>> {
+    if let Some(owner) = def.owner_user.as_deref() {
+        if user_key(owner) == user_key(user) {
+            return Ok(None);
+        }
+        return Ok(Some(format!("only {owner} can change this personal field")));
+    }
     let Some(team_key) = def.team_key.as_deref() else {
         return Ok(None);
     };
@@ -97,6 +106,52 @@ pub fn edit_refusal(conn: &Connection, def: &FieldDef, user: &str) -> Result<Opt
         "only members of {} can change this field",
         label_or_key(conn, team_key)?
     )))
+}
+
+/// Who a field belongs to, from the point of view of the current user (contract v1.3 / v1.4).
+/// Drives the UI: other teams' and other users' personal fields are hidden by default and shown
+/// read-only on request. A visibility convenience, **not access control**.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FieldScope {
+    /// No team, not personal: everybody may change it.
+    Shared,
+    /// A field of a team the user is a member of.
+    MyTeam,
+    /// A field of a team the user is not a member of (read-only).
+    OtherTeam,
+    /// A personal field the user created.
+    MyPersonal,
+    /// A personal field of another user (read-only).
+    OthersPersonal,
+}
+
+impl FieldScope {
+    /// Whether the user may change the field (the same rule as [`edit_refusal`]).
+    pub fn editable(self) -> bool {
+        !matches!(self, FieldScope::OtherTeam | FieldScope::OthersPersonal)
+    }
+}
+
+/// The scope of a field for `user`; a personal field wins over a team (they exclude each other).
+pub fn field_scope(
+    conn: &Connection,
+    team_key: Option<&str>,
+    owner_user: Option<&str>,
+    user: &str,
+) -> Result<FieldScope> {
+    if let Some(owner) = owner_user {
+        return Ok(if user_key(owner) == user_key(user) {
+            FieldScope::MyPersonal
+        } else {
+            FieldScope::OthersPersonal
+        });
+    }
+    Ok(match team_key {
+        None => FieldScope::Shared,
+        Some(team) if is_member(conn, team, user)? => FieldScope::MyTeam,
+        Some(_) => FieldScope::OtherTeam,
+    })
 }
 
 /// A team with its members, for the Settings identity picker and the UI's team grouping.
@@ -128,20 +183,44 @@ pub fn team_views(conn: &Connection, user: &str) -> Result<Vec<TeamView>> {
         .collect()
 }
 
-/// `(team_label, editable_by_me)` of a field for the UI; `None` for a global field.
-pub fn field_team_info(
+/// What the views say about the ownership of a field. Everything is `None` for a shared field,
+/// so the JSON of a shared field is the one of older versions.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FieldAccess {
+    /// Team fields: the team's label.
+    pub team_label: Option<String>,
+    /// Whether the current user may change the field; `None` when the user is unknown.
+    pub editable_by_me: Option<bool>,
+    /// `None` for a shared field.
+    pub scope: Option<FieldScope>,
+}
+
+/// Ownership info of a field for the UI (`user` is `None` where the caller does not know it).
+pub fn field_access(
     conn: &Connection,
     team_key: Option<&str>,
+    owner_user: Option<&str>,
     user: Option<&str>,
-) -> Result<Option<(String, Option<bool>)>> {
-    let Some(team_key) = team_key else {
-        return Ok(None);
-    };
-    let editable = match user {
-        Some(user) => Some(is_member(conn, team_key, user)?),
+) -> Result<FieldAccess> {
+    if team_key.is_none() && owner_user.is_none() {
+        return Ok(FieldAccess::default());
+    }
+    let team_label = match team_key {
+        Some(team) => Some(label_or_key(conn, team)?),
         None => None,
     };
-    Ok(Some((label_or_key(conn, team_key)?, editable)))
+    let (editable_by_me, scope) = match user {
+        Some(user) => {
+            let scope = field_scope(conn, team_key, owner_user, user)?;
+            (Some(scope.editable()), Some(scope))
+        }
+        None => (None, None),
+    };
+    Ok(FieldAccess {
+        team_label,
+        editable_by_me,
+        scope,
+    })
 }
 
 #[cfg(test)]
@@ -155,6 +234,41 @@ mod tests {
         assert_eq!(user_key("Jürgen Müller"), "j_rgen_m_ller");
         assert_eq!(user_key("  "), "user");
         assert_eq!(user_key(&"x".repeat(100)).len(), 40);
+    }
+
+    #[test]
+    fn scopes_of_shared_team_and_personal_fields() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE teams (key TEXT PRIMARY KEY, label TEXT NOT NULL);
+             CREATE TABLE team_members (team_key TEXT NOT NULL, \"user\" TEXT NOT NULL);
+             INSERT INTO teams VALUES ('team_a', 'Team A');
+             INSERT INTO team_members VALUES ('team_a', 'Alice Example'), ('team_a', 'Bob');",
+        )
+        .unwrap();
+        let scope = |team: Option<&str>, owner: Option<&str>, user: &str| {
+            field_scope(&conn, team, owner, user).unwrap()
+        };
+        assert_eq!(scope(None, None, "x"), FieldScope::Shared);
+        assert_eq!(scope(Some("team_a"), None, "Bob"), FieldScope::MyTeam);
+        assert_eq!(scope(Some("team_a"), None, "carol"), FieldScope::OtherTeam);
+        // the owner is compared the way a member is: sanitised, case-insensitive
+        let mine = scope(None, Some("Alice_Example"), "alice example");
+        assert_eq!(mine, FieldScope::MyPersonal);
+        // a team member who is not the owner has no more rights than anybody else
+        assert_eq!(
+            scope(None, Some("Alice_Example"), "Bob"),
+            FieldScope::OthersPersonal
+        );
+        assert!(mine.editable() && FieldScope::MyTeam.editable() && FieldScope::Shared.editable());
+        assert!(!FieldScope::OtherTeam.editable() && !FieldScope::OthersPersonal.editable());
+        // no info for a shared field; unknown user: no decision
+        assert_eq!(
+            field_access(&conn, None, None, Some("x")).unwrap(),
+            FieldAccess::default()
+        );
+        let anonymous = field_access(&conn, None, Some("alice"), None).unwrap();
+        assert_eq!((anonymous.scope, anonymous.editable_by_me), (None, None));
     }
 
     #[test]

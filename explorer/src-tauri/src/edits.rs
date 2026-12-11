@@ -7,7 +7,9 @@
 use explorer_core::changeset::{Decision, EntityType, FieldType, MatchKind};
 use explorer_core::db::open_readonly;
 use explorer_core::edit::{BulkOutcome, EditOutcome, Editor};
-use explorer_core::editing_view::{self, CandidateGroupEntry, EditState, Overlap, PendingSummary};
+use explorer_core::editing_view::{
+    self, CandidateGroupEntry, EditState, Overlap, Ownership, PendingSummary,
+};
 use explorer_core::fields::FieldDef;
 use explorer_core::matches::{list_merges, MergeView};
 use explorer_core::pending::PendingQueue;
@@ -296,8 +298,12 @@ pub async fn list_fields(app: AppHandle) -> CmdResult<Vec<FieldDef>> {
 }
 
 /// "Add field" (D13: everyone may). `team` (contract v1.3) makes it a team field; the user must
-/// be a member of that team (refused here and again by the ingest). `entities` has `proposals`, `projects` or both; the call is
+/// be a member of that team (refused here and again by the ingest). `personal` (contract v1.4)
+/// makes it a personal field of the current user (only they can change it; exclusive with
+/// `team`). `entities` has `proposals`, `projects` or both; the call is
 /// all or nothing. Archiving is deliberately not offered here.
+// one argument per field of the sheet; the UI calls it by name (`invoke("define_field", {...})`)
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn define_field(
     app: AppHandle,
@@ -307,21 +313,31 @@ pub async fn define_field(
     field_type: FieldType,
     choices: Option<Vec<String>>,
     team: Option<String>,
+    personal: Option<bool>,
 ) -> CmdResult<Vec<String>> {
+    let personal = personal.unwrap_or(false);
+    if personal && team.is_some() {
+        return Err("a field cannot be both personal and a team field".into());
+    }
     let entities = entities
         .iter()
         .map(|e| entity_type(e))
         .collect::<CmdResult<Vec<_>>>()?;
     with_queue(app, true, move |conn, snap, _, queue| {
+        let ownership = match team.as_deref() {
+            Some(team) => Ownership::Team(team),
+            None if personal => Ownership::Personal,
+            None => Ownership::Shared,
+        };
         let mut editor = Editor::new(conn, queue, snap.seq);
-        editing_view::create_fields_for_team(
+        editing_view::create_fields_owned(
             &mut editor,
             &entities,
             &key,
             &label,
             field_type,
             choices,
-            team.as_deref(),
+            ownership,
         )
         .map_err(err)
     })

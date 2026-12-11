@@ -145,6 +145,7 @@ fn the_editing_json_has_the_keys_the_ui_expects() {
                 is_match_key: false,
                 choices: None,
                 team: None,
+                personal: false,
             })
             .unwrap();
         e.set_value_from_input(EntityType::Proposal, P1, &id, "true")

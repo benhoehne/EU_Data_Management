@@ -7,7 +7,7 @@ mod fixture_db;
 
 use explorer_core::changeset::EntityType;
 use explorer_core::db::open_readonly;
-use explorer_core::editing_view::edit_record;
+use explorer_core::editing_view::{edit_record, field_catalogue};
 use explorer_core::pending::PendingQueue;
 use explorer_core::query::detail::record_detail_as;
 use explorer_core::query::view::view_meta;
@@ -131,4 +131,83 @@ fn team_fields_have_the_optional_keys_and_global_fields_do_not() {
         .unwrap();
     same(&shapes, "EditField", global);
     same(&shapes, "FieldDef", &global["field"]);
+}
+
+/// B9a (contract v1.4): the personal variants of the same shapes; `scope` (and `editable_by_me`)
+/// appear where the user is known. A shared field is unchanged (checked above).
+#[test]
+fn personal_fields_have_owner_user_and_scope() {
+    let tmp = tempfile::tempdir().unwrap();
+    let Some(path) = fixture_db::build(tmp.path()) else {
+        return;
+    };
+    let conn = open_readonly(&path).unwrap();
+    let shapes = shapes();
+    let find = |list: &Value, key: &str, field: &str| -> Value {
+        list.as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f[field] == key)
+            .unwrap_or_else(|| panic!("{key}"))
+            .clone()
+    };
+    let meta = serde_json::to_value(view_meta(&conn, Entity::Proposals, fixture_db::ORG).unwrap())
+        .unwrap();
+    let column = find(&meta["columns"], "field:alice_todo", "key");
+    same(&shapes, "ColumnPersonal", &column);
+    assert_eq!(column["owner_user"], "alice");
+    same(
+        &shapes,
+        "UserFieldDefPersonal",
+        &find(&meta["user_fields"], "alice_todo", "key"),
+    );
+
+    let ctx = Context::load(&conn, Entity::Proposals, fixture_db::ORG, fixture_db::TZ).unwrap();
+    let p1: String = conn
+        .query_row(
+            "SELECT id FROM proposals WHERE source_key = 'synthetic:p1'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let detail =
+        serde_json::to_value(record_detail_as(&conn, &ctx, &p1, Some("bob")).unwrap()).unwrap();
+    let value = find(&detail["user_fields"], "alice_todo", "key");
+    same(&shapes, "UserFieldValuePersonal", &value);
+    assert_eq!(
+        (value["scope"].as_str(), value["editable_by_me"].as_bool()),
+        (Some("others_personal"), Some(false))
+    );
+    // a team field now says whose it is, too
+    let team = find(&detail["user_fields"], "review_state", "key");
+    assert_eq!(team["scope"], "my_team");
+
+    let queue = PendingQueue::open(&tmp.path().join("appdata"), "alice").unwrap();
+    let state = serde_json::to_value(
+        edit_record(&conn, EntityType::Proposal, &p1, &queue)
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
+    let todo = state["fields"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["field"]["key"] == "alice_todo")
+        .unwrap();
+    same(&shapes, "EditFieldPersonal", todo);
+    same(&shapes, "FieldDefPersonal", &todo["field"]);
+    assert_eq!(todo["scope"], "my_personal");
+    assert_eq!(todo["editable_by_me"], true);
+
+    // the field list (add-field duplicate check, column chooser helper)
+    let list = serde_json::to_value(field_catalogue(&conn, &queue).unwrap()).unwrap();
+    let personal = find(&list, "alice_todo", "key");
+    same(&shapes, "FieldDefPersonalScoped", &personal);
+    same(
+        &shapes,
+        "FieldDefTeamScoped",
+        &find(&list, "review_state", "key"),
+    );
+    same(&shapes, "FieldDef", &find(&list, "notes", "key"));
 }
