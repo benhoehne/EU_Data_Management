@@ -52,6 +52,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: explorer/ui/package-lock.json
       - name: Install the Python publisher (used by a cross-language test)
         working-directory: sync
         run: python -m pip install -e ".[dev]" cryptography
@@ -61,6 +66,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: explorer
+      - name: UI tests and type check (Svelte + Vitest)
+        working-directory: explorer/ui
+        run: |
+          npm ci
+          npm run check
+          npm test
       - name: Format
         run: cargo fmt --all -- --check
       - name: Clippy
@@ -105,6 +116,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: explorer/ui/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}

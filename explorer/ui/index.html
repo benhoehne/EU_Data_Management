@@ -3,68 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>EU Data Explorer (prototype P0)</title>
-    <link rel="stylesheet" href="style.css" />
+    <title>EU Data Explorer</title>
   </head>
   <body>
-    <main>
-      <h1>EU Data Explorer <span class="tag">prototype P0</span></h1>
-      <p class="hint">
-        Throw-away prototype to test installation, shared-folder access and updates on managed
-        devices. No real data is shown.
-      </p>
-
-      <section aria-labelledby="h-folder">
-        <h2 id="h-folder">1. Shared folder</h2>
-        <p>
-          Folder:
-          <code id="folder">not set</code>
-        </p>
-        <div class="row">
-          <button id="pick" type="button">Choose folder…</button>
-          <label>
-            Your name
-            <input id="user" type="text" autocomplete="off" />
-          </label>
-        </div>
-        <p id="folder-status" role="status"></p>
-        <div id="create-offer" hidden>
-          <button id="create" type="button">Create the EU-Data-Explorer folder here</button>
-        </div>
-      </section>
-
-      <section aria-labelledby="h-snapshot">
-        <h2 id="h-snapshot">2. Snapshot</h2>
-        <div class="row">
-          <button id="load" type="button">Load snapshot</button>
-        </div>
-        <p id="snapshot-status" role="status"></p>
-        <dl id="snapshot" hidden></dl>
-      </section>
-
-      <section aria-labelledby="h-changeset">
-        <h2 id="h-changeset">3. Test changeset</h2>
-        <div class="row">
-          <button id="write" type="button">Write test changeset</button>
-        </div>
-        <p id="changeset-status" role="status"></p>
-      </section>
-
-      <section aria-labelledby="h-update">
-        <h2 id="h-update">4. Update</h2>
-        <div class="row">
-          <button id="check" type="button">Check for update</button>
-          <button id="install" type="button" hidden>Install update</button>
-        </div>
-        <p id="update-status" role="status"></p>
-      </section>
-
-      <footer>
-        <span id="version"></span>
-        <span>Settings: <code id="config-dir"></code></span>
-        <span>Cache: <code id="cache-dir"></code></span>
-      </footer>
-    </main>
-    <script src="app.js"></script>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
