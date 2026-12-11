@@ -1,0 +1,149 @@
+//! Parity of the Rust query layer with Python (`services/explore.py`): the shared case file
+//! `contracts/fixtures/query_cases.json` holds golden totals, ids (in order), visible rows and
+//! facet counts; `sync/tests/test_query_cases.py` checks the same values in Python.
+
+mod fixture_db;
+
+use explorer_core::db::open_readonly;
+use explorer_core::query::{facets, run_query, Cell, Context, Entity};
+use serde_json::Value;
+
+fn cell_matches(cell: &Cell, expected: &Value) -> bool {
+    match (cell, expected) {
+        (Cell::Null, Value::Null) => true,
+        (Cell::Text(a), Value::String(b)) => a == b,
+        // Numbers compare numerically: JSON has no int/float distinction in Python's output.
+        (Cell::Int(a), Value::Number(b)) => b.as_f64() == Some(*a as f64),
+        (Cell::Float(a), Value::Number(b)) => b.as_f64() == Some(*a),
+        _ => false,
+    }
+}
+
+pub fn pairs(params: &Value) -> Vec<(String, String)> {
+    params
+        .as_array()
+        .expect("params")
+        .iter()
+        .map(|pair| {
+            (
+                pair[0].as_str().expect("key").to_string(),
+                pair[1].as_str().expect("value").to_string(),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn rust_matches_the_golden_cases_shared_with_python() {
+    let tmp = tempfile::tempdir().unwrap();
+    let Some(db) = fixture_db::build(tmp.path()) else {
+        return;
+    };
+    let conn = open_readonly(&db).unwrap();
+    let spec: Value = serde_json::from_slice(
+        &std::fs::read(fixture_db::repo_root().join("contracts/fixtures/query_cases.json"))
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(spec["organisation_key"], fixture_db::ORG);
+    assert_eq!(spec["timezone"], fixture_db::TZ);
+
+    let mut failures = Vec::new();
+    let cases = spec["cases"].as_array().unwrap();
+    assert!(cases.len() > 90);
+    for case in cases {
+        let name = case["name"].as_str().unwrap();
+        let expect = &case["expect"];
+        let entity: Entity = case["entity"].as_str().unwrap().parse().unwrap();
+        let ctx = Context::load(&conn, entity, fixture_db::ORG, fixture_db::TZ).unwrap();
+        let params = pairs(&case["params"]);
+        let outcome = ctx
+            .parse_query(&params, 50)
+            .and_then(|query| run_query(&conn, &query, &ctx, false).map(|page| (query, page)));
+
+        if expect["error"] == true {
+            if outcome.is_ok() {
+                failures.push(format!("{name}: expected an error"));
+            }
+            continue;
+        }
+        let (query, page) = match outcome {
+            Ok(done) => done,
+            Err(error) => {
+                failures.push(format!("{name}: unexpected error {error}"));
+                continue;
+            }
+        };
+        if page.total != expect["total"].as_u64().unwrap() {
+            failures.push(format!(
+                "{name}: total {} != {}",
+                page.total, expect["total"]
+            ));
+        }
+        let ids: Vec<&str> = page.rows.iter().map(|r| r.id.as_str()).collect();
+        let want_ids: Vec<&str> = expect["ids"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap())
+            .collect();
+        if ids != want_ids {
+            failures.push(format!("{name}: ids {ids:?} != {want_ids:?}"));
+        }
+        let want_columns: Vec<&str> = expect["columns"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap())
+            .collect();
+        if page.columns != want_columns {
+            failures.push(format!("{name}: columns differ"));
+        }
+        for (row, want) in page.rows.iter().zip(expect["rows"].as_array().unwrap()) {
+            let want = want.as_array().unwrap();
+            let same = row.cells.len() == want.len()
+                && row.cells.iter().zip(want).all(|(c, w)| cell_matches(c, w));
+            if !same {
+                failures.push(format!(
+                    "{name}: row {} is {:?}, expected {want:?}",
+                    row.id, row.cells
+                ));
+            }
+        }
+        if case["facets"] == true {
+            let got = facets(&conn, &query, &ctx).unwrap();
+            let want = expect["facets"].as_object().expect("golden facets");
+            if got.len() != want.len() {
+                failures.push(format!("{name}: facet columns differ"));
+            }
+            for (key, items) in got {
+                let actual: Vec<(String, u64)> =
+                    items.into_iter().map(|i| (i.value, i.count)).collect();
+                let wanted: Vec<(String, u64)> = want
+                    .get(&key)
+                    .map(|v| {
+                        v.as_array()
+                            .unwrap()
+                            .iter()
+                            .map(|i| {
+                                (
+                                    i["value"].as_str().unwrap().to_string(),
+                                    i["count"].as_u64().unwrap(),
+                                )
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                if actual != wanted {
+                    failures.push(format!("{name}: facet {key}: {actual:?} != {wanted:?}"));
+                }
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "{} failures:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}

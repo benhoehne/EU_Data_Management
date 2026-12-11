@@ -212,8 +212,8 @@ def test_fixture_content_matches_contract(tmp_path):
     assert q("PRAGMA user_version") == [(1,)]
     assert q("PRAGMA integrity_check") == [("ok",)]
     assert q("PRAGMA foreign_key_check") == []
-    assert q("SELECT COUNT(*) FROM proposals") == [(4,)]
-    assert q("SELECT COUNT(*) FROM projects") == [(3,)]
+    assert q("SELECT COUNT(*) FROM proposals") == [(7,)]
+    assert q("SELECT COUNT(*) FROM projects") == [(5,)]
     assert {r[0] for r in q("SELECT status FROM match_candidates")} == {
         "open", "accepted", "rejected", "superseded"
     }

@@ -77,6 +77,9 @@ pub enum Error {
     Sqlite(#[from] rusqlite::Error),
     #[error("invalid version: {0}")]
     Version(#[from] semver::Error),
+    /// Invalid or unknown filter, sort or column parameter of a query.
+    #[error("{0}")]
+    Filter(String),
     #[error("{0}")]
     Other(String),
 }
