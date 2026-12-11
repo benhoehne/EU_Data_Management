@@ -217,7 +217,7 @@ look undersized next to the rounded-square neighbours in Dock and Finder).
 - Plate colour: **sand `#F4F1EA`** (CD palette, manual p. 10). Reasons (own judgement): `app-icons.md › Design` asks for
   "a simple background, such as a solid color" that "emphasizes foreground content"; sand is warmer than the white
   of windows and Finder, so the plate stays visible, and the brand red and the dark rim stand out clearly
-  against it (brand red on sand is already a checked pair in `design/contrast.py`). Pure white would merge with light surfaces.
+  against it (brand red on sand: contrast not separately checked; the plate is decorative, the seal is not text). Pure white would merge with light surfaces.
 - Shape: squircle (superellipse, exponent 5, close to the Apple icon curve), not a plain rounded rectangle.
 - macOS (`icon.icns`, `icon.png`, `32x32`, `64x64`, `128x128*.png`): plate 824 px on the 1024 canvas (macOS template
   proportion, 100 px margin), seal 76 % of the plate, soft shadow (offset 10 px, blur 14 px, 28 %) as in the
