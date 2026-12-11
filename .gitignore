@@ -247,3 +247,4 @@ Thumbs.db
 # synthetic CSV fixtures for tests are fine (real exports are not)
 !sync/tests/fixtures/*.csv
 !contracts/fixtures/*.csv
+.claude/worktrees/
