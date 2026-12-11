@@ -219,7 +219,7 @@ column, existing fields keep NULL, no value is touched.
   `personal: true` excludes `team` and `is_match_key: true` (schema violation). A definition that
   finds an existing field of the same key merges only if type, choices, team and owner are equal;
   otherwise it is a **conflict** (`key 'x' already exists as a personal field of <owner>` / `as a
-  shared field`), the operator decides.
+  shared field` / `as a team field`), the operator decides.
 - `set_value`, `add_choices` and `archive_field` on a field with `owner_user` by another author are a
   **conflict** with the reason `only <owner_user> can change this personal field` (the stored name).
   A member of the owner's team has no extra right. The check runs after the archived/entity checks

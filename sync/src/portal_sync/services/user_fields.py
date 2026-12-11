@@ -162,8 +162,9 @@ def define_field(
             return DefineOutcome(
                 "applied", f"merged into existing definition {by_key['id']}", by_key["id"])
         if not _same("owner_user", by_key["owner_user"], personal_for):
-            kind = (f"as a personal field of {by_key['owner_user']}" if by_key["owner_user"]
-                    else "as a shared field")
+            kind = ("as a team field" if by_key["team_key"] else "as a shared field")
+            if by_key["owner_user"]:
+                kind = f"as a personal field of {by_key['owner_user']}"
             return DefineOutcome(
                 "conflict",
                 f"key '{key}' already exists {kind} (this definition is "

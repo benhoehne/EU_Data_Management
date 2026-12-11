@@ -3,7 +3,7 @@
 //! A snapshot lists `teams` (`key`, `label`), `team_members` (`team_key`, `user`) and gives
 //! `field_definitions.team_key` (NULL = global field). Older snapshots have none of that: every
 //! field is global then. The check is a guard against mistakes, **not security**: the user name is
-//! self-declared. The operator's ingest repeats the same rule (`user_fields.team_edit_conflict`
+//! self-declared. The operator's ingest repeats the same rule (`user_fields.edit_conflict`
 //! in `sync/`); a change that passes here but not there comes back as a conflict.
 
 use rusqlite::Connection;

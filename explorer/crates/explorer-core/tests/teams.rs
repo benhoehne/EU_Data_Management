@@ -738,3 +738,56 @@ fn views_say_whose_field_it_is_from_the_point_of_view_of_the_user() {
         (Some("alice"), None, None)
     );
 }
+
+/// A snapshot written by a v1.3 operator: `team_key` exists, `owner_user` does not. Teams keep
+/// working, nothing is personal, everybody may edit what teams allow (the realistic middle case
+/// between "no teams" and the current contract).
+#[test]
+fn a_v1_3_snapshot_has_teams_but_no_personal_fields() {
+    let Some(fx) = setup() else { return };
+    let old = fx.dir.join("v13.sqlite3");
+    std::fs::copy(&fx.master, &old).unwrap();
+    {
+        let con = Connection::open(&old).unwrap();
+        con.execute_batch("ALTER TABLE field_definitions DROP COLUMN owner_user;")
+            .unwrap();
+    }
+    let conn = open_readonly(&old).unwrap();
+    assert_eq!(
+        field(&conn, "review_state").team_key.as_deref(),
+        Some("team_a")
+    );
+    let todo = field(&conn, "alice_todo");
+    assert!(todo.owner_user.is_none() && todo.scope.is_none());
+    let ctx = Context::load(&conn, Entity::Proposals, fixture_db::ORG, fixture_db::TZ).unwrap();
+    let columns = ctx.columns();
+    assert!(columns.iter().all(|c| c.owner_user.is_none()));
+    assert_eq!(
+        columns
+            .iter()
+            .find(|c| c.key == "field:review_state")
+            .and_then(|c| c.team_key.as_deref()),
+        Some("team_a")
+    );
+    let p1 = id_of(&conn, "p1");
+    // teams still guard the team field, the former personal field is open to everybody
+    let mut carol = fx.queue("carol");
+    let refused = Editor::new(&conn, &mut carol, 1).set_value_from_input(
+        EntityType::Proposal,
+        &p1,
+        &field(&conn, "review_state").id,
+        "done",
+    );
+    assert_eq!(refused.unwrap_err().to_string(), REASON);
+    assert!(Editor::new(&conn, &mut carol, 1)
+        .set_value_from_input(EntityType::Proposal, &p1, &todo.id, "x")
+        .is_ok());
+    let detail = record_detail_as(&conn, &ctx, &p1, Some("carol")).unwrap();
+    let review = detail
+        .user_fields
+        .iter()
+        .find(|f| f.key == "review_state")
+        .unwrap();
+    assert_eq!(review.scope, Some(FieldScope::OtherTeam));
+    assert!(detail.user_fields.iter().all(|f| f.owner_user.is_none()));
+}

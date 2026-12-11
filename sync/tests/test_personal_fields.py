@@ -83,6 +83,67 @@ def test_migration_0010_on_a_copy_keeps_fields_and_values_and_downgrades(tmp_pat
     con.close()
 
 
+def test_migration_0010_round_trip_on_a_copy_of_the_fixture_database(env, tmp_path):
+    """Built by the contract fixture (teams, a personal field, values, edit log): downgrade to 0009
+    and upgrade again on a copy; the live file is untouched."""
+    original = env.master.read_bytes()
+    copy_path = tmp_path / "copy.sqlite3"
+    shutil.copy2(env.master, copy_path)
+
+    def snapshot(path):
+        con = sqlite3.connect(path)
+        try:
+            return {
+                "fields": con.execute(
+                    "SELECT id, entity_type, key, label, type, is_match_key, choices_json, owner, "
+                    "created_by, created_at, archived_at, team_key FROM field_definitions "
+                    "ORDER BY id").fetchall(),
+                "values": con.execute("SELECT * FROM entity_field_values ORDER BY 1,2,3").fetchall(),
+                "teams": con.execute("SELECT * FROM team_members ORDER BY 1,2").fetchall(),
+                "log": con.execute("SELECT COUNT(*) FROM edit_log").fetchone(),
+            }
+        finally:
+            con.close()
+
+    def owners(path):
+        con = sqlite3.connect(path)
+        try:
+            return dict(con.execute("SELECT key, owner_user FROM field_definitions").fetchall())
+        finally:
+            con.close()
+
+    def healthy(path):
+        con = sqlite3.connect(path)
+        try:
+            return (con.execute("PRAGMA integrity_check").fetchone(),
+                    con.execute("PRAGMA foreign_key_check").fetchall(),
+                    con.execute("SELECT version_num FROM alembic_version").fetchone())
+        finally:
+            con.close()
+
+    before = snapshot(copy_path)
+    assert owners(copy_path)["alice_todo"] == "alice"
+    assert any(f[2] == "review_state" and f[11] == "team_a" for f in before["fields"])
+
+    engine = database.make_engine(copy_path)
+    command.downgrade(database._alembic_config(engine), "0009")
+    engine.dispose()
+    assert healthy(copy_path) == (("ok",), [], ("0009",))
+    assert snapshot(copy_path) == before  # fields, values, team_key, edit log survive
+    con = sqlite3.connect(copy_path)
+    assert "owner_user" not in {r[1] for r in con.execute("PRAGMA table_info(field_definitions)")}
+    con.close()
+
+    engine = database.make_engine(copy_path)
+    database.upgrade_db(engine)
+    engine.dispose()
+    assert healthy(copy_path) == (("ok",), [], ("0010",))
+    assert snapshot(copy_path) == before
+    # owner_user comes back NULL: a downgrade turns personal fields into shared ones
+    assert set(owners(copy_path).values()) == {None}
+    assert env.master.read_bytes() == original
+
+
 def test_snapshot_carries_the_owner(env, tmp_path):
     out = tmp_path / "snap.sqlite3"
     build_snapshot(env.master, out)
