@@ -52,6 +52,11 @@
     {
       "op": "undo_merge",
       "merge_id": "77777777-7777-4777-8777-777777777777"
+    },
+    {
+      "op": "add_choices",
+      "field_id": "7d4f0c1e-8a52-4b3a-9c61-2f0e5a7b9d10",
+      "choices": ["urgent", "low"]
     }
   ]
 }

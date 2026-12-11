@@ -208,6 +208,10 @@ pub fn record_detail(
         .filter(|d| d.entity_type == entity && !d.archived && d.owner == "user")
         .collect();
     if let Some(queue) = queue {
+        // choices queued with add_choices are offered before the operator ingests them
+        for def in &mut defs {
+            crate::edit::apply_pending_choices(def, queue);
+        }
         defs.extend(
             crate::edit::pending_field_defs(queue)
                 .into_iter()

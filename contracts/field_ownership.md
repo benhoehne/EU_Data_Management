@@ -7,7 +7,7 @@ Three kinds of fields. The kind decides who may change a value and where it live
 | Kind | Examples | Stored in | Who changes it | In the app |
 |---|---|---|---|---|
 | **Portal** | acronym, title, status, call, topic, dates, amounts, partners | `proposals`, `projects`, `*_partners` | only the sync import (from the EU portal) | read-only, never editable, never in a changeset |
-| **User** | `pi` and every field created with `define_field` (notes, priority, ...); types text, number, date, bool, choice, user (a user name) | `field_definitions` + `entity_field_values` (`owner = 'user'`) | every user, via `set_value` changesets | editable (typed input), conflict check by `value_version` |
+| **User** | `pi` and every field created with `define_field` (notes, priority, ...); types text, number, date, bool, choice, user (a user name) | `field_definitions` + `entity_field_values` (`owner = 'user'`) | every user, via `set_value` changesets; dropdown values via `add_choices` (v1.2); the operator may predefine fields and choices with `portal-sync fields apply` | editable (typed input), conflict check by `value_version` |
 | **Computed** | "PI missing", partner counts, days to deadline, display-only derived columns | nowhere (never in the snapshot) | nobody; recomputed locally | read-only; may be exported |
 
 Rules

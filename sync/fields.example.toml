@@ -1,0 +1,30 @@
+# Example for `portal-sync fields apply <file> [--dry-run]` (contract v1.2).
+# Copy to runtime/fields.toml (git-ignored) and put your own fields there.
+# One [[field]] per key; the same definition is created for every entity type listed.
+# Re-running is safe: missing fields are defined, missing dropdown values are appended,
+# a changed label is updated. Nothing is ever removed, renamed or archived.
+
+[[field]]
+key = "status"                       # ^[a-z][a-z0-9_]{0,63}$
+label = "Status"
+type = "choice"                      # text | number | date | bool | choice | user
+entity_types = ["proposal", "project"]
+choices = ["Status A", "Status B", "Status C"]   # required for choice, forbidden otherwise
+
+[[field]]
+key = "reviewer"
+label = "Reviewer"
+type = "user"
+entity_types = ["proposal"]
+
+[[field]]
+key = "budget_note"
+label = "Budget (EUR)"
+type = "number"
+entity_types = ["proposal", "project"]
+
+[[field]]
+key = "comment"
+label = "Comment"
+type = "text"
+entity_types = ["proposal", "project"]

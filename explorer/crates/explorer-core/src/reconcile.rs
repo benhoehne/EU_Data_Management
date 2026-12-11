@@ -322,6 +322,7 @@ pub enum ConflictKind {
     SetValue,
     DefineField,
     ArchiveField,
+    AddChoices,
     DecideMatch,
     CreateMatch,
     UndoMerge,
@@ -439,6 +440,10 @@ pub fn conflict_views(conn: &Connection, queue: &PendingQueue) -> Result<Vec<Con
                 view.field = lookup_field(conn, queue, field_id)?;
             }
             Operation::ArchiveField { .. } => view.kind = ConflictKind::ArchiveField,
+            Operation::AddChoices { field_id, .. } => {
+                view.kind = ConflictKind::AddChoices;
+                view.field = lookup_field(conn, queue, field_id)?;
+            }
         }
         views.push(view);
     }
