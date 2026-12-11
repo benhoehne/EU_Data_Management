@@ -5,7 +5,7 @@ name: release
 # builds the installers, signs the update list with the minisign key and publishes a GitHub
 # Release. The key is a secret of the protected environment "release": the job waits for a
 # required reviewer (the owner) before the secret becomes available.
-# Manual run (Actions > release > Run workflow) with publish=false only builds and signs and
+# Manual run (Actions > release > Run workflow) is always a dry run: it only builds and signs and
 # attaches the result as a workflow artifact, so the whole chain can be tested without a release.
 on:
   push:
@@ -15,10 +15,6 @@ on:
       version:
         description: "Version to build, e.g. 0.1.0 (dry run: nothing is published)"
         required: true
-      publish:
-        description: "Publish a GitHub Release (only meaningful when run from a v* tag)"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -39,7 +35,6 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
           INPUT_VERSION: ${{ inputs.version }}
-          INPUT_PUBLISH: ${{ inputs.publish }}
         run: |
           set -euo pipefail
           if [ "$REF_TYPE" = "tag" ]; then
@@ -98,6 +93,7 @@ jobs:
           [ -n "$MINISIGN_KEY" ] || { echo "::error::secret MINISIGN_KEY is not set in the 'release' environment"; exit 1; }
           umask 077
           key="$RUNNER_TEMP/minisign.key"
+          trap 'rm -f "$key"' EXIT
           printf '%s\n' "$MINISIGN_KEY" > "$key"
           # notes: the commit subjects since the previous tag
           prev=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || true)

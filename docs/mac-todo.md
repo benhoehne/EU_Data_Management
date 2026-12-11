@@ -9,7 +9,7 @@ as they come up; agents append here instead of editing `progress.md`.
 - [ ] `brew install gh`, then `gh auth login` (browser login, scope `repo`).
 - [ ] Clone/pull the repo: `git pull` (needs commit `24d0b2d` or later).
 - [ ] Create the environment `release` (GitHub › Settings › Environments) with yourself as
-      required reviewer; restrict deployment to tags `v*`:
+      required reviewer; restrict deployment to `main` and tags `v*`:
       `gh api -X PUT repos/benhoehne/EU_Data_Management/environments/release -f 'deployment_branch_policy[protected_branches]=false' -f 'deployment_branch_policy[custom_branch_policies]=true'`
       (or in the web UI; the CLI call does not add the reviewer, do that in the UI).
 - [ ] Store the signing key as environment secret `MINISIGN_KEY`. The key file is on the

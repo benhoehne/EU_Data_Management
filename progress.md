@@ -701,7 +701,7 @@ Done today:
   `explorer.yml`) -> job `sign-and-publish` waits for the owner's approval in environment `release`
   -> signs `latest.json` with secret `MINISIGN_KEY` -> draft release, all files attached, then
   published. `make_release.py` now refuses to sign if the key does not match the public key embedded
-  in the app. Manual run with publish=false = dry run (signed files as workflow artifact).
+  in the app. Manual run (always a dry run) = dry run (signed files as workflow artifact).
   **Plan D7 change:** the signing key is no longer "never in CI"; GitHub is still not trusted for
   *content* (app verifies signature + SHA-256), but anyone controlling the repo admin / the secret
   can now sign. Mitigation: required reviewer + 2FA. Not Authenticode: SmartScreen stays (D8).
