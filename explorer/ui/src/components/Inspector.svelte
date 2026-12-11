@@ -103,7 +103,7 @@
             {#each detail.user_fields as f (f.id)}
               <dt>{f.label}</dt>
               <dd>
-                {#if f.value === null}<span class="muted">(blank)</span>{:else}{f.value}{/if}
+                {#if f.value === null}<span class="muted">(blank)</span>{:else if f.inherited_from}<span class="muted" title="Inherited from the linked proposal; editing writes the project's own value">{f.value}</span> <span class="muted small">(from proposal)</span>{:else}{f.value}{/if}
                 {#if f.updated_by}<span class="muted small"> · {f.updated_by}, {brussels(f.updated_at)}</span>{/if}
               </dd>
             {/each}

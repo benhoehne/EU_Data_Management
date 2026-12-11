@@ -141,5 +141,43 @@ keys, because a strict reader would lock out every installed app as soon as a la
 version adds a key. It checks `format_version` first, so a breaking manifest gives the message
 "update the app" instead of a parse error. Required keys and all value rules stay enforced.
 
+## Derived columns and carry-over of user fields (app/query behaviour, 2026-12-11)
+No schema change: these are rules of the read side, implemented identically in
+`services/explore.py` and `explorer-core/src/query.rs` (shared golden cases in
+`contracts/fixtures/query_cases.json`).
+
+**Own organisation, per row.** The *own partner row* of a proposal/project is the partner row whose
+`source_key` (partner PIC) equals the record's own `organisation_key`. There is no global setting
+and no hardcoded PIC; if several rows qualify, the one with the smallest partner `id` is used.
+Read-only derived columns:
+- `own_role` ("Rolle"): `role` of the own row, upper-cased as in the portal (`COORDINATOR`,
+  `BENEFICIARY`, `ASSOCIATED`); multi-select filter and facet.
+- `own_total_cost`, `own_requested_ec` ("Requested EU contribution (own)"): `total_cost` /
+  `requested_ec_contribution` of the own row; range filter.
+- `granted_ec` ("Granted EU contribution (own)"): on projects `requested_ec_contribution` of the
+  project's own row; on proposals the same value of the project linked through
+  `proposal_project_links`, only if the proposal has **exactly one** link, otherwise NULL.
+- `call_year` ("Call year"): the first `-20YY` group (ASCII digits) in the abbreviation of
+  `call_identifier` (JSON object -> `abbreviation`, plain text -> the text itself), e.g.
+  `ERC-2026-STG` -> 2026, `HORIZON-CL4-2024-...` -> 2024; NULL without a match. Integer, range filter.
+
+**Carry-over of user fields from proposal to project.** User fields exist on both entity types
+under the same `key` (separate `field_definitions` rows). The *effective value* of the user field
+with key K on a project is
+1. the project's own value, if it has a non-blank one; otherwise
+2. the value of the proposal linked through `proposal_project_links`, **only if** the project has
+   exactly one link, that proposal is not merged (`merged_into IS NULL`), and the proposal has a
+   non-archived field with the same key **and the same type** holding a non-blank value;
+3. otherwise no value. Several links mean no carry-over at all.
+
+Sort, filters (contains/range/multi), facets and export use the effective value. Free-text search
+looks at own values only. Nothing is copied or stored: when the link, the merge state or the
+proposal's value changes, the effective value changes with the next snapshot. A cleared own value
+(NULL or blank) falls back to the inherited one again. The inspector (`query::detail`) marks an
+inherited value with `inherited_from: <proposal id>` so the UI can show it greyed out. Edits on a
+project row always target the project's own field (`set_value` with `entity_type: project` and
+the project's `base_value_version`, 0 if it has no own row yet); the proposal is never written.
+Proposals never inherit from projects.
+
 ## Computed fields
 Never stored in the snapshot; computed locally by the app (see `field_ownership.md`).

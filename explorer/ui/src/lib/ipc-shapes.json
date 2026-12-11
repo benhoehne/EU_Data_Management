@@ -15,5 +15,5 @@
   "HistoryEntry": ["at", "by", "detail", "field", "kind", "new", "old"],
   "LinkedRecord": ["acronym", "entity", "id", "note", "relation", "title"],
   "AcronymEntry": ["acronym", "first_seen_at", "last_seen_at"],
-  "UserFieldValue": ["id", "key", "label", "type", "updated_at", "updated_by", "value", "value_version"]
+  "UserFieldValue": ["id", "inherited_from", "key", "label", "type", "updated_at", "updated_by", "value", "value_version"]
 }
