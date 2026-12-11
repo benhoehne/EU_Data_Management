@@ -12,6 +12,11 @@
 //! - Portal dates are epoch milliseconds (text); day boundaries use the configured time zone.
 //! - Money is decimal text, cast to REAL only for comparing and sorting.
 //! - Records merged into another one (`merged_into`) are hidden.
+//! - Text search/contains is Unicode case-insensitive through the registered SQL function `ufold`
+//!   (`str::to_lowercase`, see `db.rs`); SQLite's `lower()`/`LIKE` fold ASCII only. `ß` does not
+//!   match `ss` (lower case, not casefold).
+//! - User fields of type number/date sort and filter by value (`unum`/`uday`); unparsable values
+//!   are blank for sorting/filtering and shown as text.
 
 use chrono::{DateTime, Duration, NaiveDate, NaiveDateTime, Offset, TimeZone, Utc};
 use chrono_tz::Tz;
@@ -19,6 +24,7 @@ use rusqlite::types::Value;
 use rusqlite::{params_from_iter, Connection};
 use serde::Serialize;
 
+use crate::db::{fold_text, parse_day_text, parse_number, register_functions};
 use crate::error::{Error, Result};
 
 pub const BLANK: &str = "(blank)";
@@ -89,6 +95,10 @@ pub enum Kind {
     Money,
     Int,
     Flag,
+    /// User field of type `number`: sorted/filtered as a number, unparsable = blank.
+    Number,
+    /// User field of type `date` (`YYYY-MM-DD`): calendar day without time zone, unparsable = blank.
+    Day,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -299,17 +309,19 @@ pub struct UserField {
 
 impl UserField {
     pub fn column(&self) -> Column {
-        let multi = matches!(self.field_type.as_str(), "choice" | "user" | "bool");
+        // number/date: sort and range-filter by value; choice/user/bool: multi-select.
+        let (kind, filter) = match self.field_type.as_str() {
+            "number" => (Kind::Number, FilterKind::Range),
+            "date" => (Kind::Day, FilterKind::Range),
+            "choice" | "user" | "bool" => (Kind::Enum, FilterKind::Multi),
+            _ => (Kind::Text, FilterKind::Contains),
+        };
         Column {
             key: format!("{USER_FIELD_PREFIX}{}", self.key),
             label: self.label.clone(),
-            kind: if multi { Kind::Enum } else { Kind::Text },
+            kind,
             attr: Some(self.id.clone()),
-            filter: if multi {
-                FilterKind::Multi
-            } else {
-                FilterKind::Contains
-            },
+            filter,
             default: false,
         }
     }
@@ -359,6 +371,8 @@ pub struct Context {
     pub latest_run_id: Option<String>,
     pub latest_finished_at: Option<String>,
     pub user_fields: Vec<UserField>,
+    /// Snapshots without `acronym_history` (older schema) just skip that part of the search.
+    pub has_acronym_history: bool,
 }
 
 impl Context {
@@ -368,6 +382,7 @@ impl Context {
         organisation_key: &str,
         timezone: &str,
     ) -> Result<Context> {
+        register_functions(conn)?;
         let tz: Tz = match timezone.parse() {
             Ok(tz) => tz,
             Err(_) => return filter_error(format!("Unknown timezone {timezone:?}")),
@@ -395,6 +410,7 @@ impl Context {
             latest_run_id: latest.as_ref().map(|(id, _)| id.clone()),
             latest_finished_at: latest.and_then(|(_, finished)| finished),
             user_fields: load_user_fields(conn, entity)?,
+            has_acronym_history: table_exists(conn, "acronym_history")?,
         })
     }
 
@@ -512,6 +528,8 @@ fn sort_expr(column: &Column, ctx: &Context, b: &mut Binder) -> String {
     match column.kind {
         Kind::DateMs | Kind::Int => format!("CAST({base} AS INTEGER)"),
         Kind::Money => format!("CAST({base} AS REAL)"),
+        Kind::Number => format!("unum({base})"),
+        Kind::Day => format!("uday({base})"),
         Kind::Text | Kind::Enum | Kind::Flag => format!("lower({base})"),
         Kind::DateIso => base,
     }
@@ -522,6 +540,8 @@ fn filter_expr(column: &Column, ctx: &Context, b: &mut Binder) -> String {
     match column.kind {
         Kind::DateMs | Kind::Int => format!("CAST({base} AS INTEGER)"),
         Kind::Money => format!("CAST({base} AS REAL)"),
+        Kind::Number => format!("unum({base})"),
+        Kind::Day => format!("uday({base})"),
         _ => base,
     }
 }
@@ -709,18 +729,7 @@ impl Query {
 // ----------------------------------------------------------------------------- filtering
 
 fn parse_day(name: &str, raw: &str) -> Result<NaiveDate> {
-    let shaped = raw.len() == 10
-        && raw.bytes().enumerate().all(|(i, b)| {
-            if i == 4 || i == 7 {
-                b == b'-'
-            } else {
-                b.is_ascii_digit()
-            }
-        });
-    match shaped
-        .then(|| NaiveDate::parse_from_str(raw, "%Y-%m-%d").ok())
-        .flatten()
-    {
+    match parse_day_text(raw) {
         Some(day) => Ok(day),
         None => filter_error(format!(
             "{name}: expected a date as YYYY-MM-DD, got {raw:?}"
@@ -803,6 +812,25 @@ fn range_clauses(
                 clauses.push(format!("{expr} {op} {}", b.bind(number)));
             }
         }
+        Kind::Day => {
+            // user date field: plain calendar day, no time zone, inclusive bounds
+            let expr = filter_expr(column, ctx, b);
+            for (raw, op) in [(low, ">="), (high, "<=")] {
+                let Some(raw) = raw else { continue };
+                let day = parse_day(&column.key, raw)?.format("%Y-%m-%d").to_string();
+                clauses.push(format!("{expr} {op} {}", b.bind(day)));
+            }
+        }
+        Kind::Number => {
+            let expr = filter_expr(column, ctx, b);
+            for (raw, op) in [(low, ">="), (high, "<=")] {
+                let Some(raw) = raw else { continue };
+                let Some(number) = parse_number(raw) else {
+                    return filter_error(format!("{}: not a number: {raw:?}", column.key));
+                };
+                clauses.push(format!("{expr} {op} {}", b.bind(number)));
+            }
+        }
         _ => {
             let expr = filter_expr(column, ctx, b);
             for (raw, op) in [(low, ">="), (high, "<=")] {
@@ -818,7 +846,7 @@ fn range_clauses(
 }
 
 fn search_clause(ctx: &Context, term: &str, b: &mut Binder) -> String {
-    let needle = term.to_lowercase();
+    let needle = fold_text(term);
     let mut parts: Vec<String> = Vec::new();
     let mut attrs = vec![
         "acronym",
@@ -831,24 +859,33 @@ fn search_clause(ctx: &Context, term: &str, b: &mut Binder) -> String {
         attrs.push("summary");
     }
     for attr in attrs {
-        parts.push(contains_sql(b, &format!("lower(m.{attr})"), &needle));
+        parts.push(contains_sql(b, &format!("ufold(m.{attr})"), &needle));
     }
     let statics = static_columns(ctx.entity);
     for key in CLASSIFICATION_KEYS {
         let column = statics.iter().find(|c| c.key == key).expect("column");
         let expr = raw_expr(column, ctx, b);
-        parts.push(contains_sql(b, &format!("lower({expr})"), &needle));
+        parts.push(contains_sql(b, &format!("ufold({expr})"), &needle));
     }
     // User-field values (non-archived fields only).
     let entity = b.bind(ctx.entity.singular().to_string());
-    let like = contains_sql(b, "lower(v.value)", &needle);
+    let like = contains_sql(b, "ufold(v.value)", &needle);
     parts.push(format!(
         "EXISTS (SELECT v.field_id FROM entity_field_values v JOIN field_definitions d \
          ON d.id = v.field_id WHERE v.entity_type = {entity} AND v.entity_id = m.id \
          AND d.archived_at IS NULL AND {like})"
     ));
+    // Earlier acronyms of the record (`acronym_history.entity_type` is the plural name).
+    if ctx.has_acronym_history {
+        let entity = b.bind(ctx.entity.as_str().to_string());
+        let like = contains_sql(b, "ufold(h.acronym)", &needle);
+        parts.push(format!(
+            "EXISTS (SELECT h.id FROM acronym_history h WHERE h.entity_type = {entity} \
+             AND h.entity_id = m.id AND {like})"
+        ));
+    }
     let (table, fk) = ctx.entity.partner_table();
-    let name_like = contains_sql(b, "lower(p.name)", &needle);
+    let name_like = contains_sql(b, "ufold(p.name)", &needle);
     let key_eq = b.bind(term.to_string());
     parts.push(format!(
         "EXISTS (SELECT p.id FROM {table} p WHERE p.{fk} = m.id AND ({name_like} OR p.source_key = {key_eq}))"
@@ -896,11 +933,7 @@ fn build_where(
     }
     for (key, text) in &query.contains {
         let expr = raw_expr(by_key(key), ctx, b);
-        clauses.push(contains_sql(
-            b,
-            &format!("lower({expr})"),
-            &text.to_lowercase(),
-        ));
+        clauses.push(contains_sql(b, &format!("ufold({expr})"), &fold_text(text)));
     }
     for (key, (low, high)) in &query.ranges {
         clauses.extend(range_clauses(
@@ -1022,6 +1055,8 @@ pub fn display_value(column: &Column, raw: &Value, tz: &Tz) -> Cell {
             Ok(n) if n.is_finite() => Cell::Float(n),
             _ => Cell::Null,
         },
+        // unparsable user numbers stay visible as text
+        Kind::Number => parse_number(&text).map_or(Cell::Text(text), Cell::Float),
         Kind::Int => match raw {
             Value::Real(r) => Cell::Int(*r as i64),
             _ => text.trim().parse::<i64>().map_or(Cell::Null, Cell::Int),

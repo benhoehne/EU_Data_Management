@@ -6790,6 +6790,1467 @@
    "expect": {
     "error": true
    }
+  },
+  {
+   "name": "search_unicode_lower_finds_upper",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "ökologie"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "EPSILON"
+    ],
+    "ids": [
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      null,
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "search_unicode_upper_finds_lower",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "ZÜRICH"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "EPSILON"
+    ],
+    "ids": [
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      null,
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "search_unicode_user_field_value",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "ÖKOLOGIE REVIEW"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "EPSILON"
+    ],
+    "ids": [
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      null,
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "search_sharp_s_exact",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "straße"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "EPSILON"
+    ],
+    "ids": [
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      null,
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "search_ss_does_not_match_sharp_s",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "STRASSE"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 0,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [],
+    "ids": [],
+    "rows": []
+   }
+  },
+  {
+   "name": "contains_unicode_user_field",
+   "entity": "proposals",
+   "params": [
+    [
+     "field:notes_contains",
+     "ÖKOLOGIE"
+    ],
+    [
+     "columns",
+     "acronym,field:notes"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "acronym",
+     "field:notes"
+    ],
+    "labels": [
+     "EPSILON"
+    ],
+    "ids": [
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      "EPSILON",
+      "needs Ökologie review"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "search_acronym_history",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "alpha-old"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ALPHA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "search_acronym_history_partial_case_insensitive",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "Alpha-O"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ALPHA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Submitted",
+      "Evaluation",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2026-01-10",
+      "2025-12-15",
+      200000.0,
+      250000.0,
+      "COORDINATOR",
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "search_acronym_history_unicode",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "äpsilon-alt"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "EPSILON"
+    ],
+    "ids": [
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      "00123",
+      "EPSILON",
+      "Synthetic Zürich-Straße Ökologie",
+      null,
+      null,
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-2",
+      "T-B",
+      "2025-01-01",
+      "2024-12-01",
+      0.0,
+      0.0,
+      null,
+      "no"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "search_acronym_history_projects",
+   "entity": "projects",
+   "params": [
+    [
+     "q",
+     "alpha-p0"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "start_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "partner_rows",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [
+     "ALPHA"
+    ],
+    "ids": [
+     "98770c2c-c094-537c-b2e0-1b3e852ec2dd"
+    ],
+    "rows": [
+     [
+      "SYN-100001",
+      "ALPHA",
+      "Synthetic Alpha Study",
+      "Ongoing",
+      "Grant Management",
+      "HORIZON",
+      "HORIZON-RIA",
+      "SYN-CALL-1",
+      "T-A",
+      "2024-01-01",
+      800000.0,
+      1000000.0,
+      2,
+      "COORDINATOR",
+      "yes"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "search_acronym_history_hidden_merged_record",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "beta-hist"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 0,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [],
+    "ids": [],
+    "rows": []
+   }
+  },
+  {
+   "name": "search_acronym_history_other_organisation",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "leak-old"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 0,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [],
+    "ids": [],
+    "rows": []
+   }
+  },
+  {
+   "name": "search_acronym_history_other_entity_type",
+   "entity": "proposals",
+   "params": [
+    [
+     "q",
+     "alpha-p0"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 0,
+    "columns": [
+     "source_number",
+     "acronym",
+     "title",
+     "status_code",
+     "phase",
+     "program_code",
+     "funding_scheme",
+     "call_identifier",
+     "topic",
+     "submission_date",
+     "call_closure_date",
+     "requested_ec_contribution",
+     "total_cost",
+     "own_role",
+     "in_latest_import"
+    ],
+    "labels": [],
+    "ids": [],
+    "rows": []
+   }
+  },
+  {
+   "name": "user_number_sort_asc_numeric_not_text",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,field:amount,field:due_date"
+    ],
+    [
+     "sort",
+     "field:amount"
+    ],
+    [
+     "dir",
+     "asc"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "acronym",
+     "field:amount",
+     "field:due_date"
+    ],
+    "labels": [
+     "ALPHA",
+     "BETA",
+     "GAMMA",
+     "EPSILON",
+     "ZETA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "d06354c9-b078-5ce1-8167-52cc859373f4",
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924"
+    ],
+    "rows": [
+     [
+      "ALPHA",
+      9.0,
+      "2026-03-09"
+     ],
+     [
+      "BETA",
+      10.0,
+      "2026-03-10"
+     ],
+     [
+      "GAMMA",
+      100.5,
+      "2025-12-31"
+     ],
+     [
+      "EPSILON",
+      "12,5",
+      "31.12.2025"
+     ],
+     [
+      "ZETA",
+      null,
+      "2026-02-30"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "user_number_sort_desc_blank_and_garbage_last",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,field:amount,field:due_date"
+    ],
+    [
+     "sort",
+     "field:amount"
+    ],
+    [
+     "dir",
+     "desc"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "acronym",
+     "field:amount",
+     "field:due_date"
+    ],
+    "labels": [
+     "GAMMA",
+     "BETA",
+     "ALPHA",
+     "EPSILON",
+     "ZETA"
+    ],
+    "ids": [
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "d06354c9-b078-5ce1-8167-52cc859373f4",
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924"
+    ],
+    "rows": [
+     [
+      "GAMMA",
+      100.5,
+      "2025-12-31"
+     ],
+     [
+      "BETA",
+      10.0,
+      "2026-03-10"
+     ],
+     [
+      "ALPHA",
+      9.0,
+      "2026-03-09"
+     ],
+     [
+      "EPSILON",
+      "12,5",
+      "31.12.2025"
+     ],
+     [
+      "ZETA",
+      null,
+      "2026-02-30"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "user_number_range_min",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,field:amount,field:due_date"
+    ],
+    [
+     "field:amount_min",
+     "10"
+    ],
+    [
+     "sort",
+     "acronym"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "acronym",
+     "field:amount",
+     "field:due_date"
+    ],
+    "labels": [
+     "GAMMA",
+     "BETA"
+    ],
+    "ids": [
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "70da863d-21bd-5ac7-9a81-053e533a16c1"
+    ],
+    "rows": [
+     [
+      "GAMMA",
+      100.5,
+      "2025-12-31"
+     ],
+     [
+      "BETA",
+      10.0,
+      "2026-03-10"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "user_number_range_max_numeric_not_text",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,field:amount,field:due_date"
+    ],
+    [
+     "field:amount_max",
+     "9.5"
+    ],
+    [
+     "sort",
+     "acronym"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "acronym",
+     "field:amount",
+     "field:due_date"
+    ],
+    "labels": [
+     "ALPHA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42"
+    ],
+    "rows": [
+     [
+      "ALPHA",
+      9.0,
+      "2026-03-09"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "user_number_range_both",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,field:amount,field:due_date"
+    ],
+    [
+     "field:amount_min",
+     "9"
+    ],
+    [
+     "field:amount_max",
+     "10"
+    ],
+    [
+     "sort",
+     "acronym"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "acronym",
+     "field:amount",
+     "field:due_date"
+    ],
+    "labels": [
+     "BETA",
+     "ALPHA"
+    ],
+    "ids": [
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "86cf770c-9695-567f-8800-7fe06f9d4d42"
+    ],
+    "rows": [
+     [
+      "BETA",
+      10.0,
+      "2026-03-10"
+     ],
+     [
+      "ALPHA",
+      9.0,
+      "2026-03-09"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "user_number_range_exponent_bound",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,field:amount,field:due_date"
+    ],
+    [
+     "field:amount_min",
+     "1e1"
+    ],
+    [
+     "sort",
+     "acronym"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "acronym",
+     "field:amount",
+     "field:due_date"
+    ],
+    "labels": [
+     "GAMMA",
+     "BETA"
+    ],
+    "ids": [
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "70da863d-21bd-5ac7-9a81-053e533a16c1"
+    ],
+    "rows": [
+     [
+      "GAMMA",
+      100.5,
+      "2025-12-31"
+     ],
+     [
+      "BETA",
+      10.0,
+      "2026-03-10"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "user_number_range_excludes_blank_and_unparsable",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,field:amount,field:due_date"
+    ],
+    [
+     "field:amount_min",
+     "-1"
+    ],
+    [
+     "sort",
+     "acronym"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 3,
+    "columns": [
+     "acronym",
+     "field:amount",
+     "field:due_date"
+    ],
+    "labels": [
+     "GAMMA",
+     "BETA",
+     "ALPHA"
+    ],
+    "ids": [
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "86cf770c-9695-567f-8800-7fe06f9d4d42"
+    ],
+    "rows": [
+     [
+      "GAMMA",
+      100.5,
+      "2025-12-31"
+     ],
+     [
+      "BETA",
+      10.0,
+      "2026-03-10"
+     ],
+     [
+      "ALPHA",
+      9.0,
+      "2026-03-09"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "user_date_sort_asc_chronological",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,field:amount,field:due_date"
+    ],
+    [
+     "sort",
+     "field:due_date"
+    ],
+    [
+     "dir",
+     "asc"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "acronym",
+     "field:amount",
+     "field:due_date"
+    ],
+    "labels": [
+     "GAMMA",
+     "ALPHA",
+     "BETA",
+     "EPSILON",
+     "ZETA"
+    ],
+    "ids": [
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "d06354c9-b078-5ce1-8167-52cc859373f4",
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924"
+    ],
+    "rows": [
+     [
+      "GAMMA",
+      100.5,
+      "2025-12-31"
+     ],
+     [
+      "ALPHA",
+      9.0,
+      "2026-03-09"
+     ],
+     [
+      "BETA",
+      10.0,
+      "2026-03-10"
+     ],
+     [
+      "EPSILON",
+      "12,5",
+      "31.12.2025"
+     ],
+     [
+      "ZETA",
+      null,
+      "2026-02-30"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "user_date_sort_desc_unparsable_last",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,field:amount,field:due_date"
+    ],
+    [
+     "sort",
+     "field:due_date"
+    ],
+    [
+     "dir",
+     "desc"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 5,
+    "columns": [
+     "acronym",
+     "field:amount",
+     "field:due_date"
+    ],
+    "labels": [
+     "BETA",
+     "ALPHA",
+     "GAMMA",
+     "EPSILON",
+     "ZETA"
+    ],
+    "ids": [
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "d06354c9-b078-5ce1-8167-52cc859373f4",
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924"
+    ],
+    "rows": [
+     [
+      "BETA",
+      10.0,
+      "2026-03-10"
+     ],
+     [
+      "ALPHA",
+      9.0,
+      "2026-03-09"
+     ],
+     [
+      "GAMMA",
+      100.5,
+      "2025-12-31"
+     ],
+     [
+      "EPSILON",
+      "12,5",
+      "31.12.2025"
+     ],
+     [
+      "ZETA",
+      null,
+      "2026-02-30"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "user_date_range_min",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,field:amount,field:due_date"
+    ],
+    [
+     "field:due_date_min",
+     "2026-03-09"
+    ],
+    [
+     "sort",
+     "acronym"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "acronym",
+     "field:amount",
+     "field:due_date"
+    ],
+    "labels": [
+     "BETA",
+     "ALPHA"
+    ],
+    "ids": [
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "86cf770c-9695-567f-8800-7fe06f9d4d42"
+    ],
+    "rows": [
+     [
+      "BETA",
+      10.0,
+      "2026-03-10"
+     ],
+     [
+      "ALPHA",
+      9.0,
+      "2026-03-09"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "user_date_range_max_inclusive",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,field:amount,field:due_date"
+    ],
+    [
+     "field:due_date_max",
+     "2026-03-09"
+    ],
+    [
+     "sort",
+     "acronym"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "acronym",
+     "field:amount",
+     "field:due_date"
+    ],
+    "labels": [
+     "GAMMA",
+     "ALPHA"
+    ],
+    "ids": [
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "86cf770c-9695-567f-8800-7fe06f9d4d42"
+    ],
+    "rows": [
+     [
+      "GAMMA",
+      100.5,
+      "2025-12-31"
+     ],
+     [
+      "ALPHA",
+      9.0,
+      "2026-03-09"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "user_date_range_window",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,field:amount,field:due_date"
+    ],
+    [
+     "field:due_date_min",
+     "2026-01-01"
+    ],
+    [
+     "field:due_date_max",
+     "2026-03-09"
+    ],
+    [
+     "sort",
+     "acronym"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 1,
+    "columns": [
+     "acronym",
+     "field:amount",
+     "field:due_date"
+    ],
+    "labels": [
+     "ALPHA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42"
+    ],
+    "rows": [
+     [
+      "ALPHA",
+      9.0,
+      "2026-03-09"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "user_date_range_excludes_unparsable",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,field:amount,field:due_date"
+    ],
+    [
+     "field:due_date_min",
+     "0001-01-01"
+    ],
+    [
+     "sort",
+     "acronym"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "total": 3,
+    "columns": [
+     "acronym",
+     "field:amount",
+     "field:due_date"
+    ],
+    "labels": [
+     "GAMMA",
+     "BETA",
+     "ALPHA"
+    ],
+    "ids": [
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "86cf770c-9695-567f-8800-7fe06f9d4d42"
+    ],
+    "rows": [
+     [
+      "GAMMA",
+      100.5,
+      "2025-12-31"
+     ],
+     [
+      "BETA",
+      10.0,
+      "2026-03-10"
+     ],
+     [
+      "ALPHA",
+      9.0,
+      "2026-03-09"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "error_typed_user_field_0",
+   "entity": "proposals",
+   "params": [
+    [
+     "field:amount_min",
+     "abc"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_typed_user_field_1",
+   "entity": "proposals",
+   "params": [
+    [
+     "field:amount_min",
+     "1,5"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_typed_user_field_2",
+   "entity": "proposals",
+   "params": [
+    [
+     "field:amount_max",
+     "nan"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_typed_user_field_3",
+   "entity": "proposals",
+   "params": [
+    [
+     "field:amount_contains",
+     "x"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_typed_user_field_4",
+   "entity": "proposals",
+   "params": [
+    [
+     "field:amount",
+     "1"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_typed_user_field_5",
+   "entity": "proposals",
+   "params": [
+    [
+     "field:due_date_min",
+     "31.12.2025"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_typed_user_field_6",
+   "entity": "proposals",
+   "params": [
+    [
+     "field:due_date_min",
+     "2026-02-30"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_typed_user_field_7",
+   "entity": "proposals",
+   "params": [
+    [
+     "field:due_date_min",
+     "20260101"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_typed_user_field_8",
+   "entity": "proposals",
+   "params": [
+    [
+     "field:due_date_max",
+     "0000-01-01"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_typed_user_field_9",
+   "entity": "proposals",
+   "params": [
+    [
+     "field:due_date_contains",
+     "2026"
+    ]
+   ],
+   "facets": false,
+   "expect": {
+    "error": true
+   }
   }
  ],
  "exports": [
@@ -8108,6 +9569,106 @@
      [
       "Search",
       "no-such-record"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "export_typed_user_fields_number_and_date",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,field:amount,field:due_date"
+    ],
+    [
+     "sort",
+     "field:amount"
+    ],
+    [
+     "dir",
+     "asc"
+    ]
+   ],
+   "now": "2026-03-15T10:00:00Z",
+   "expect": {
+    "sheet": "Proposals",
+    "rows": [
+     [
+      "Local ID",
+      "Acronym",
+      "Amount",
+      "Due date"
+     ],
+     [
+      "86cf770c-9695-567f-8800-7fe06f9d4d42",
+      "ALPHA",
+      9,
+      {
+       "date": "2026-03-09"
+      }
+     ],
+     [
+      "70da863d-21bd-5ac7-9a81-053e533a16c1",
+      "BETA",
+      10,
+      {
+       "date": "2026-03-10"
+      }
+     ],
+     [
+      "74a98380-017b-5117-845f-f2822851aac3",
+      "GAMMA",
+      100.5,
+      {
+       "date": "2025-12-31"
+      }
+     ],
+     [
+      "d06354c9-b078-5ce1-8167-52cc859373f4",
+      "EPSILON",
+      "12,5",
+      "31.12.2025"
+     ],
+     [
+      "9dac9a75-9221-5ee6-bbd6-3502ee458924",
+      "ZETA",
+      null,
+      "2026-02-30"
+     ]
+    ],
+    "filter": [
+     [
+      "Entity",
+      "proposals"
+     ],
+     [
+      "Exported",
+      "2026-03-15 11:00 CET"
+     ],
+     [
+      "Rows",
+      "5"
+     ],
+     [
+      "Latest import finished",
+      "2026-03-08 09:00"
+     ],
+     [
+      "Sorted by",
+      "Amount (asc)"
+     ],
+     [
+      "Timezone for dates",
+      "Europe/Brussels"
+     ],
+     [
+      null,
+      null
+     ],
+     [
+      "Filters",
+      "(none)"
      ]
     ]
    }

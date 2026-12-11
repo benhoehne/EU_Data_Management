@@ -456,3 +456,44 @@ def test_facet_style_columns_use_code_not_json(populated):
     ctx = explore.make_context(populated, EntityType.PROPOSALS, ORG, TZ)
     facets = explore.facets(populated, explore.parse_query(EntityType.PROPOSALS, []), ctx)
     assert {i["value"] for i in facets["program_code"]} == {"HORIZON", "H2020"}
+
+
+def test_merged_records_are_hidden_in_the_web_ui_like_in_the_explorer(client, example_config):
+    import sqlite3
+
+    rows = client.get("/api/proposals/rows", params={"page_size": 50}).json()
+    assert rows["total"] == 3
+    victim = next(r for r in rows["rows"] if r["acronym"] == "BETA")
+    survivor = next(r for r in rows["rows"] if r["acronym"] == "ALPHA")
+    con = sqlite3.connect(example_config.database.path)
+    with con:
+        con.execute("UPDATE proposals SET merged_into = ? WHERE id = ?", (survivor["_id"], victim["_id"]))
+    con.close()
+    after = client.get("/api/proposals/rows", params={"page_size": 50}).json()
+    assert after["total"] == 2 and "BETA" not in [r["acronym"] for r in after["rows"]]
+    assert client.get("/api/proposals/rows", params={"q": "beta"}).json()["total"] == 0
+    facet = client.get("/api/proposals/facets").json()
+    assert sum(item["count"] for item in facet["status_code"]) == 2
+    assert client.get(f"/api/proposals/record/{victim['_id']}").status_code == 404
+    assert client.get(f"/api/proposals/record/{survivor['_id']}").status_code == 200
+    export = client.get("/api/proposals/export.xlsx")
+    assert export.status_code == 200
+    sheet = load_workbook(BytesIO(export.content))["Proposals"]
+    assert sheet.max_row == 3  # header + 2 visible rows
+
+
+def test_sql_fold_and_typed_parsers_follow_the_documented_grammar():
+    """The Rust twins (``explorer-core/src/db.rs``) pin the same probe lists."""
+    assert [explore.fold_text(v) for v in ("Ökologie", "ÄÖÜ", "STRASSE", "Straße", "ẞ", "İ", "ΟΔΥΣΣΕΥΣ")] == [
+        "ökologie", "äöü", "strasse", "straße", "ß", "i̇", "οδυσσευς",
+    ]
+    assert explore.fold_text(None) is None and explore.fold_text(5) == 5
+    good = {"9": 9.0, "10": 10.0, "-1.5": -1.5, "+2": 2.0, ".5": 0.5, "5.": 5.0, "1e1": 10.0, "1E-1": 0.1}
+    for text, number in good.items():
+        assert explore.parse_number(text) == number, text
+    for bad in ("", " ", "abc", "12,5", "1 000", "1_0", "nan", "inf", "-", ".", "e5", "1e", "1e999", "--1",
+                "1.2.3", " 1", "1\t", "١٢"):
+        assert explore.parse_number(bad) is None, bad
+    assert explore.parse_day_text("2026-03-09") == "2026-03-09"
+    for bad in ("", "2026-3-9", "20260309", "2026-02-30", "0000-01-01", "31.12.2025", " 2026-03-09", "٢٠٢٦-٠٣-٠٩"):
+        assert explore.parse_day_text(bad) is None, bad

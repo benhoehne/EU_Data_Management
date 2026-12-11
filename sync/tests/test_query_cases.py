@@ -136,6 +136,8 @@ def test_cases_are_not_vacuous():
         "search_other_organisation", "search_partner_key_partial_is_not_a_match",
         "call_code_never_matches_json_keys", "call_code_never_matches_title_words",
         "submission_local_day_max_before", "changed_at_max_before",
+        "search_ss_does_not_match_sharp_s", "search_acronym_history_hidden_merged_record",
+        "search_acronym_history_other_organisation", "search_acronym_history_other_entity_type",
     }
     for case in interesting:
         total = case["expect"]["total"]

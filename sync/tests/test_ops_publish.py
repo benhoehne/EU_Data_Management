@@ -49,7 +49,7 @@ def test_first_cycle_publishes_a_verified_whitelisted_snapshot(env):
     assert report.exit_code == 0, report.render()
     state = current(env)
     assert state.ok and state.manifest["seq"] == 1 and state.manifest["previous_seq"] is None
-    assert state.manifest["counts"] == {"records": 11, "field_values": 12}
+    assert state.manifest["counts"] == {"records": 11, "field_values": 21}
     snap = env.layout.snapshot_path(state.manifest["snapshot"])
     local = env.tmp / "snap.sqlite3"
     local.write_bytes(snap.read_bytes())

@@ -178,7 +178,7 @@ fn write_cell(
     match cell {
         Cell::Null => {}
         Cell::Text(text) => {
-            let day = (kind == Kind::DateMs)
+            let day = matches!(kind, Kind::DateMs | Kind::Day)
                 .then(|| NaiveDate::parse_from_str(text, "%Y-%m-%d").ok())
                 .flatten();
             match day {
@@ -275,7 +275,8 @@ pub fn export_xlsx(
 pub struct CsvOptions {
     /// Field separator; `;` by default because German Excel expects it (D12).
     pub separator: u8,
-    /// Write numbers with a decimal comma (for `;` files opened in a German locale).
+    /// Decimal separator of numbers (money, user numbers): `,` by default (owner decision
+    /// 2026-12-11, German locale), `.` selectable. XLSX always holds real numbers.
     pub decimal_comma: bool,
 }
 
@@ -283,23 +284,47 @@ impl Default for CsvOptions {
     fn default() -> Self {
         CsvOptions {
             separator: b';',
-            decimal_comma: false,
+            decimal_comma: true,
         }
     }
 }
 
 impl CsvOptions {
-    /// Accepts `;`, `,`, tab and `|` (the separators the settings offer).
+    /// Accepts `;`, `,`, tab and `|` (the separators the settings offer). With `,` as field
+    /// separator the decimal separator is `.` (a decimal comma would be ambiguous); use
+    /// [`CsvOptions::with_decimal_separator`] to choose it explicitly.
     pub fn with_separator(separator: char) -> Result<Self> {
         match separator {
             ';' | ',' | '\t' | '|' => Ok(CsvOptions {
                 separator: separator as u8,
-                ..Default::default()
+                decimal_comma: separator != ',',
             }),
             other => Err(Error::Other(format!(
                 "unsupported CSV separator {other:?} (use ; , tab or |)"
             ))),
         }
+    }
+}
+
+impl CsvOptions {
+    /// Choose the decimal separator (`,` or `.`); `,` together with a `,` field separator is
+    /// refused.
+    pub fn with_decimal_separator(mut self, decimal: char) -> Result<Self> {
+        match decimal {
+            '.' => self.decimal_comma = false,
+            ',' if self.separator == b',' => {
+                return Err(Error::Other(
+                    "decimal comma and comma field separator cannot be combined".into(),
+                ))
+            }
+            ',' => self.decimal_comma = true,
+            other => {
+                return Err(Error::Other(format!(
+                    "unsupported decimal separator {other:?} (use , or .)"
+                )))
+            }
+        }
+        Ok(self)
     }
 }
 
@@ -403,14 +428,23 @@ mod tests {
     #[test]
     fn numbers_are_never_guarded() {
         let options = CsvOptions::default();
-        assert_eq!(csv_cell(&Cell::Float(-5.5), &options), "-5.5");
+        assert_eq!(csv_cell(&Cell::Float(-5.5), &options), "-5,5");
         assert_eq!(csv_cell(&Cell::Int(-3), &options), "-3");
         assert_eq!(csv_cell(&Cell::Text("-3".into()), &options), "'-3");
-        let comma = CsvOptions {
-            decimal_comma: true,
-            ..options
-        };
-        assert_eq!(csv_cell(&Cell::Float(75000.5), &comma), "75000,5");
+        assert_eq!(csv_cell(&Cell::Float(75000.5), &options), "75000,5");
+        let point = options.with_decimal_separator('.').unwrap();
+        assert_eq!(csv_cell(&Cell::Float(75000.5), &point), "75000.5");
+        assert_eq!(csv_cell(&Cell::Float(-5.5), &point), "-5.5");
+    }
+
+    #[test]
+    fn decimal_separator_defaults_to_comma_but_never_clashes_with_the_field_separator() {
+        assert!(CsvOptions::default().decimal_comma);
+        assert!(CsvOptions::with_separator('|').unwrap().decimal_comma);
+        let comma_fields = CsvOptions::with_separator(',').unwrap();
+        assert!(!comma_fields.decimal_comma);
+        assert!(comma_fields.with_decimal_separator(',').is_err());
+        assert!(CsvOptions::default().with_decimal_separator(';').is_err());
     }
 
     #[test]

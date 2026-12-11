@@ -6,9 +6,17 @@ Design rules:
 - All values are bound parameters; user text never reaches SQL as code.
 - Portal dates are epoch milliseconds (text); day boundaries use the configured zone.
 - Money is decimal text, cast to REAL only for comparing/sorting.
+- Text search/contains is Unicode case-insensitive: both sides are folded with the registered SQL
+  function ``ufold`` (``str.lower()``; the Rust twin uses ``str::to_lowercase``). SQLite's own
+  ``lower()``/``LIKE`` only fold ASCII. ``ß`` is NOT folded to ``ss`` (lowercase, not casefold).
+- User fields of type ``number``/``date`` sort and filter by value (registered SQL functions
+  ``unum``/``uday``); unparsable values are blank for sorting/filtering and shown as text.
 """
 from __future__ import annotations
 
+import math
+import re
+import sqlite3
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
@@ -16,11 +24,13 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import (
+    Engine,
     Float,
     Integer,
     case,
     cast,
     desc,
+    event,
     exists,
     func,
     or_,
@@ -30,6 +40,7 @@ from sqlalchemy.orm import Session
 
 from ..domain.entities import EntityType
 from ..persistence.models import (
+    AcronymHistory,
     EntityFieldValue,
     FieldDefinition,
     ImportRun,
@@ -71,11 +82,65 @@ class FilterError(ValueError):
     """Invalid or unknown filter/sort/column parameter."""
 
 
+# ----------------------------------------------------------------------------- SQL functions
+# Registered on every SQLite connection (see ``_register``). Rust registers the same functions
+# (``explorer-core/src/db.rs``); the grammar below must stay identical on both sides.
+
+_DAY_SHAPE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", re.ASCII)
+_NUMBER_CHARS = frozenset("0123456789+-.eE")
+
+
+def fold_text(value):
+    """Search/sort fold: Unicode lower case. NULL and non-text pass through unchanged."""
+    return value.lower() if isinstance(value, str) else value
+
+
+def parse_number(value) -> float | None:
+    """Strict decimal number or ``None``: ``[+-]digits[.digits][e[+-]digits]``, finite, no
+    thousands separators, no ``nan``/``inf``, no decimal comma."""
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, (int, float)):
+        number = float(value)
+    elif isinstance(value, str):
+        text = value
+        if not text or not all(c in _NUMBER_CHARS for c in text):
+            return None
+        try:
+            number = float(text)
+        except ValueError:
+            return None
+    else:
+        return None
+    return number if math.isfinite(number) else None
+
+
+def parse_day_text(value) -> str | None:
+    """``YYYY-MM-DD`` that is a real calendar date (year 1..9999) or ``None``."""
+    if not isinstance(value, str):
+        return None
+    text = value
+    if not _DAY_SHAPE.fullmatch(text):
+        return None
+    try:
+        return date.fromisoformat(text).isoformat()
+    except ValueError:
+        return None
+
+
+@event.listens_for(Engine, "connect")
+def _register(dbapi_conn, _record):
+    if isinstance(dbapi_conn, sqlite3.Connection):
+        dbapi_conn.create_function("ufold", 1, fold_text, deterministic=True)
+        dbapi_conn.create_function("unum", 1, parse_number, deterministic=True)
+        dbapi_conn.create_function("uday", 1, parse_day_text, deterministic=True)
+
+
 @dataclass(frozen=True)
 class Column:
     key: str
     label: str
-    kind: str  # text | enum | date_ms | date_iso | money | int | flag
+    kind: str  # text | enum | date_ms | date_iso | money | int | flag | number | day
     attr: str | None = None  # model attribute; None = derived
     filter: str | None = None  # None | multi | contains | range
     default: bool = True
@@ -165,11 +230,16 @@ def load_user_fields(session: Session, entity: EntityType) -> tuple[UserField, .
 
 
 def user_field_column(field_: UserField) -> Column:
-    enum = field_.type in ENUM_FIELD_TYPES
-    return Column(
-        USER_FIELD_PREFIX + field_.key, field_.label, "enum" if enum else "text",
-        field_.id, "multi" if enum else "contains", False,
-    )
+    """number/date fields sort and filter by value (range); choice/user/bool are multi-select."""
+    if field_.type == "number":
+        kind, filter_ = "number", "range"
+    elif field_.type == "date":
+        kind, filter_ = "day", "range"
+    elif field_.type in ENUM_FIELD_TYPES:
+        kind, filter_ = "enum", "multi"
+    else:
+        kind, filter_ = "text", "contains"
+    return Column(USER_FIELD_PREFIX + field_.key, field_.label, kind, field_.id, filter_, False)
 
 
 def columns_for(entity: EntityType, user_fields: tuple[UserField, ...] = ()) -> tuple[Column, ...]:
@@ -299,6 +369,10 @@ def sort_expr(column: Column, ctx: Context):
         return cast(base, Integer)
     if column.kind == "money":
         return cast(base, Float)
+    if column.kind == "number":
+        return func.unum(base)
+    if column.kind == "day":
+        return func.uday(base)
     if column.kind in ("text", "enum", "flag"):
         return func.lower(base)
     return base
@@ -310,6 +384,10 @@ def filter_expr(column: Column, ctx: Context):
         return cast(base, Integer)
     if column.kind == "money":
         return cast(base, Float)
+    if column.kind == "number":
+        return func.unum(base)
+    if column.kind == "day":
+        return func.uday(base)
     return base
 
 
@@ -407,10 +485,10 @@ def parse_query(
 
 
 def _parse_day(name: str, raw: str) -> date:
-    try:
-        return date.fromisoformat(raw)
-    except ValueError as exc:
-        raise FilterError(f"{name}: expected a date as YYYY-MM-DD, got {raw!r}") from exc
+    text = parse_day_text(raw)
+    if text is None or text != raw:
+        raise FilterError(f"{name}: expected a date as YYYY-MM-DD, got {raw!r}")
+    return date.fromisoformat(text)
 
 
 def _day_start_ms(day: date, tz: ZoneInfo) -> int:
@@ -447,6 +525,21 @@ def _range_clauses(column: Column, ctx: Context, low: str | None, high: str | No
             except InvalidOperation as exc:
                 raise FilterError(f"{column.key}: not a number: {raw!r}") from exc
             clauses.append(expr >= number if op == "ge" else expr <= number)
+    elif column.kind == "day":  # user date field: plain calendar day, no time zone, inclusive
+        expr = filter_expr(column, ctx)
+        if low:
+            clauses.append(expr >= _parse_day(column.key, low).isoformat())
+        if high:
+            clauses.append(expr <= _parse_day(column.key, high).isoformat())
+    elif column.kind == "number":  # user number field
+        expr = filter_expr(column, ctx)
+        for raw, op in ((low, "ge"), (high, "le")):
+            if not raw:
+                continue
+            number = parse_number(raw)
+            if number is None:
+                raise FilterError(f"{column.key}: not a number: {raw!r}")
+            clauses.append(expr >= number if op == "ge" else expr <= number)
     else:  # int
         expr = filter_expr(column, ctx)
         for raw, op in ((low, "ge"), (high, "le")):
@@ -461,10 +554,10 @@ def _range_clauses(column: Column, ctx: Context, low: str | None, high: str | No
 
 
 def _search_clause(ctx: Context, term: str):
-    needle = term.lower()
+    needle = fold_text(term)
     model = ctx.model
     parts = [
-        func.lower(getattr(model, attr)).contains(needle, autoescape=True)
+        func.ufold(getattr(model, attr)).contains(needle, autoescape=True)
         for attr in SEARCH_ATTRS
         if hasattr(model, attr)
     ]
@@ -477,12 +570,22 @@ def _search_clause(ctx: Context, term: str):
                 EntityFieldValue.entity_type == SINGULAR[ctx.entity],
                 EntityFieldValue.entity_id == model.id,
                 FieldDefinition.archived_at.is_(None),
-                func.lower(EntityFieldValue.value).contains(needle, autoescape=True),
+                func.ufold(EntityFieldValue.value).contains(needle, autoescape=True),
+            )
+        )
+    )
+    # Earlier acronyms of the record (``acronym_history``; entity_type is the plural name).
+    parts.append(
+        exists(
+            select(AcronymHistory.id).where(
+                AcronymHistory.entity_type == ctx.entity.value,
+                AcronymHistory.entity_id == model.id,
+                func.ufold(AcronymHistory.acronym).contains(needle, autoescape=True),
             )
         )
     )
     parts.extend(
-        func.lower(raw_expr(by_key[key], ctx)).contains(needle, autoescape=True)
+        func.ufold(raw_expr(by_key[key], ctx)).contains(needle, autoescape=True)
         for key in CLASSIFICATION_PARTS
     )
     partner, fk = PARTNERS[ctx.entity]
@@ -491,7 +594,7 @@ def _search_clause(ctx: Context, term: str):
             select(partner.id).where(
                 getattr(partner, fk) == model.id,
                 or_(
-                    func.lower(partner.name).contains(needle, autoescape=True),
+                    func.ufold(partner.name).contains(needle, autoescape=True),
                     partner.source_key == term,
                 ),
             )
@@ -522,7 +625,7 @@ def build_where(query: Query, ctx: Context, *, skip_multi: str | None = None) ->
         clauses.append(or_(*options))
     for key, text_value in query.contains.items():
         expr = raw_expr(columns[key], ctx)
-        clauses.append(func.lower(expr).contains(text_value.lower(), autoescape=True))
+        clauses.append(func.ufold(expr).contains(fold_text(text_value), autoescape=True))
     for key, (low, high) in query.ranges.items():
         clauses.extend(_range_clauses(columns[key], ctx, low, high))
     return clauses
@@ -576,6 +679,9 @@ def display_value(column: Column, raw: Any, tz: ZoneInfo) -> Any:
             return int(raw)
         except (TypeError, ValueError):
             return None
+    if column.kind == "number":  # unparsable values stay visible as text
+        number = parse_number(raw)
+        return number if number is not None else str(raw)
     return str(raw)
 
 
