@@ -126,7 +126,14 @@ if ($ContentCheck) {
 $exe = Get-ChildItem $expected -Filter '*.exe' | Where-Object { $_.Name -notmatch 'uninstall' } | Select-Object -First 1
 $hashBefore = @(Snapshot-Hashes $expected)
 $app = Start-Process -FilePath $exe.FullName -PassThru
-Start-Sleep -Seconds 8
+# a cold start on a fresh runner (Defender scanning the new exe, WebView2 start-up) can take longer
+# than a few seconds before the app's setup creates its folders: wait for them, up to 60 s
+$deadline = (Get-Date).AddSeconds(60)
+do {
+  Start-Sleep -Seconds 2
+  if ($app.HasExited) { break }
+} until (((Test-Path $roamingData) -and (Test-Path $localData)) -or ((Get-Date) -gt $deadline))
+Start-Sleep -Seconds 3
 if ($app.HasExited) { throw "the app exited immediately (code $($app.ExitCode))" }
 Write-Host "OK: the app is running (pid $($app.Id))"
 Stop-Process -Id $app.Id -Force
