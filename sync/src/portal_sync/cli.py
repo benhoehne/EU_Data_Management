@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 from pathlib import Path
 from typing import Annotated
 
@@ -12,7 +13,7 @@ from .acquisition.json_file import acquire_from_file
 from .adapters.excel import export_excel
 from .config import AppConfig, load_config, resolve_local_path
 from .domain.entities import ALL_ENTITY_TYPES, entity_type_from
-from .errors import PortalSyncError, SourceSchemaChangedError, StaleMasterError
+from .errors import ConfigurationError, PortalSyncError, SourceSchemaChangedError, StaleMasterError
 from .fields_cli import fields_app
 from .matches_cli import matches_app
 from .persistence import database
@@ -50,11 +51,22 @@ def _load_config(path: str | None) -> AppConfig:
         raise typer.Exit(code=exc.exit_code) from exc
 
 
-def _refuse_if_handed_over(cfg: AppConfig) -> None:
-    from .ops.handover import ensure_not_handed_over
+def _guard_write(cfg: AppConfig) -> None:
+    """Operator guards before a command writes the master: 36, then 2, then 35 (no auto-migrate)."""
+    from .ops.write_guards import guard_master_write
 
     try:
-        ensure_not_handed_over(cfg.database_path())
+        guard_master_write(cfg, note=lambda line: typer.echo(line, err=True))
+    except PortalSyncError as exc:
+        typer.echo(f"error [{exc.code}]: {exc}", err=True)
+        raise typer.Exit(code=exc.exit_code) from exc
+
+
+def _guard_read(cfg: AppConfig) -> None:
+    from .ops.write_guards import guard_master_read
+
+    try:
+        guard_master_read(cfg)
     except PortalSyncError as exc:
         typer.echo(f"error [{exc.code}]: {exc}", err=True)
         raise typer.Exit(code=exc.exit_code) from exc
@@ -68,12 +80,28 @@ def doctor(config: ConfigOpt = None) -> None:
     for name in ("proposal_list", "proposal_export", "project_list", "project_export"):
         typer.echo(f"  {name}: {cfg.portal.endpoint(name)}")
 
-    engine = database.make_engine(cfg.database_path())
+    exit_code = 0
+    from .ops.schema import ensure_schema_current
+
+    db_path = cfg.database_path()
     try:
-        with engine.connect():
-            typer.echo(f"database: ok ({cfg.database.path})")
-    except Exception as exc:  # noqa: BLE001 - doctor is deliberately diagnostic
+        if not db_path.is_file():
+            raise ConfigurationError(
+                f"database not found: {db_path}; run `portal-sync db upgrade` to create it")
+        engine = database.make_readonly_engine(db_path)
+        try:
+            with engine.connect() as connection:
+                connection.exec_driver_sql("SELECT count(*) FROM sqlite_master").fetchone()
+        finally:
+            engine.dispose()
+        ensure_schema_current(db_path)
+        typer.echo(f"database: ok ({cfg.database.path})")
+    except PortalSyncError as exc:
         typer.echo(f"database: error: {exc}", err=True)
+        exit_code = exc.exit_code
+    except Exception as exc:  # noqa: BLE001 - doctor is deliberately diagnostic
+        typer.echo(f"database: error: cannot open {cfg.database.path}: {exc}", err=True)
+        exit_code = 2
 
     optional = {}
     for module in ("playwright",):
@@ -83,6 +111,8 @@ def doctor(config: ConfigOpt = None) -> None:
         except ImportError:
             optional[module] = "missing"
     typer.echo("optional: " + ", ".join(f"{key}={value}" for key, value in optional.items()))
+    if exit_code:
+        raise typer.Exit(code=exit_code)
 
 
 @app.command()
@@ -105,13 +135,12 @@ def import_json(
 ) -> None:
     """Import an offline JSON export into the staging/delta pipeline."""
     cfg = _load_config(config)
-    _refuse_if_handed_over(cfg)
+    _guard_write(cfg)
     try:
         entity_type = entity_type_from(entity)
         acquired = acquire_from_file(file, entity_type)
 
         engine = database.make_engine(cfg.database_path())
-        database.upgrade_db(engine)
         factory = database.make_session_factory(engine)
         with factory() as session:
             outcome = ingest_payload(
@@ -142,13 +171,11 @@ def ui(
     cfg = _load_config(config)
     if importlib.util.find_spec("fastapi") is None or importlib.util.find_spec("uvicorn") is None:
         typer.echo("error: the UI needs `pip install -e '.[ui]'`", err=True)
-        raise typer.Exit(code=22)
+        raise typer.Exit(code=2)
     if port is not None:
         cfg.ui.port = port
+    _guard_read(cfg)  # read-only explorer: never migrates; schema behind -> exit 2 `db upgrade`
     try:
-        engine = database.make_engine(cfg.database_path())
-        database.upgrade_db(engine)  # explorer reads partner columns added by migrations
-        engine.dispose()
         from zoneinfo import ZoneInfo
 
         ZoneInfo(cfg.ui.timezone)
@@ -219,10 +246,16 @@ def identity_report(config: ConfigOpt = None) -> None:
 @db_app.command()
 def upgrade(config: ConfigOpt = None) -> None:
     """Create or upgrade the database schema."""
+    from .ops.schema import current_revision, head_revision, upgrade_message
+
     cfg = _load_config(config)
-    engine = database.make_engine(cfg.database_path())
+    path = cfg.database_path()
+    before = current_revision(path) if path.is_file() else None
+    engine = database.make_engine(path)
     database.upgrade_db(engine)
-    typer.echo(f"schema ready: {cfg.database_path()}")
+    engine.dispose()
+    typer.echo(upgrade_message(before, head_revision()))
+    typer.echo(f"schema ready: {path}")
 
 
 @db_app.command("rebuild-partners")
@@ -235,8 +268,8 @@ def rebuild_partners_command(config: ConfigOpt = None) -> None:
     from .services.rebuild import rebuild_partners
 
     cfg = _load_config(config)
+    _guard_write(cfg)
     engine = database.make_engine(cfg.database_path())
-    database.upgrade_db(engine)
     factory = database.make_session_factory(engine)
     with factory() as session:
         results = rebuild_partners(
@@ -262,9 +295,42 @@ def db_backup(dest: str, config: ConfigOpt = None) -> None:
 @db_app.command()
 def restore(source: str, config: ConfigOpt = None) -> None:
     """Restore a backup over the configured database path."""
+    import shutil
+
+    from .ops.handover import ensure_not_handed_over
+    from .ops.lock import FileLock
+    from .ops.schema import UPGRADE_HINT, current_revision, head_revision
+    from .publishing.files import now_iso
+
     cfg = _load_config(config)
-    database.restore_database(source, cfg.database_path())
-    typer.echo(f"restored: {cfg.database_path()}")
+    target = cfg.database_path()
+    src = Path(source)
+    try:
+        with FileLock(resolve_local_path("runtime/cycle.lock")):
+            ensure_not_handed_over(target)  # exit 36: do not overwrite a handed-over master
+            if not src.is_file():
+                raise PortalSyncError(f"backup not found: {src}")
+            try:
+                database._check_integrity(src)  # refuse a damaged file before touching the master
+            except (ValueError, sqlite3.DatabaseError) as exc:
+                raise PortalSyncError(f"backup is not a usable database, master untouched: {exc}") from exc
+            kept = None
+            if target.is_file():
+                kept = target.with_name(f"{target.name}.before-restore-{now_iso().replace(':', '')}")
+                shutil.copy2(target, kept)
+            database.restore_database(src, target)
+    except PortalSyncError as exc:
+        code = exc.exit_code if exc.code != "UNKNOWN" else 2
+        typer.echo(f"error [{exc.code}]: {exc}", err=True)
+        raise typer.Exit(code=code) from exc
+    if kept is not None:
+        typer.echo(f"previous master kept as {kept}")
+    typer.echo(f"restored: {target}")
+    try:
+        if current_revision(target) != head_revision():
+            typer.echo(f"note: the restored database is not at the current schema; {UPGRADE_HINT}")
+    except sqlite3.DatabaseError:
+        pass
 
 
 @export_app.command()
@@ -276,9 +342,9 @@ def excel(
 ) -> None:
     """Write a full snapshot or latest-state delta with a change sheet."""
     cfg = _load_config(config)
+    _guard_write(cfg)  # the export records its state in the master
     try:
         engine = database.make_engine(cfg.database_path())
-        database.upgrade_db(engine)
         factory = database.make_session_factory(engine)
         with factory() as session:
             result = export_excel(
@@ -371,7 +437,7 @@ def fetch(
 ) -> None:
     """Capture the portal export(s) in a live browser and import them."""
     cfg = _load_config(config)
-    _refuse_if_handed_over(cfg)
+    _guard_write(cfg)  # before the browser opens: a refused machine must not capture anything
     try:
         entities = (
             list(ALL_ENTITY_TYPES) if entity.strip().lower() == "all" else [entity_type_from(entity)]
@@ -391,7 +457,6 @@ def fetch(
     if result.exports:
         try:
             engine = database.make_engine(cfg.database_path())
-            database.upgrade_db(engine)
             factory = database.make_session_factory(engine)
         except PortalSyncError as exc:
             typer.echo(f"error: {exc}", err=True)
@@ -429,11 +494,12 @@ def fetch(
         raise typer.Exit(code=next(iter(errors.values())).exit_code)
 
 
-def _browser_fetcher(cfg: AppConfig):
-    """Fetcher for ``cycle --fetch``: manual-login browser capture + import into ``factory``."""
+def _browser_fetcher(cfg: AppConfig, *, auto: bool = False):
+    """Fetcher for ``cycle --fetch``: browser capture (manual login; ``auto`` clicks the exports
+    itself and falls back to manual) + import into ``factory``."""
 
     def run(factory) -> str:
-        result = BrowserAcquirer(cfg, notify=typer.echo).acquire(list(ALL_ENTITY_TYPES), auto=False)
+        result = BrowserAcquirer(cfg, notify=typer.echo).acquire(list(ALL_ENTITY_TYPES), auto=auto)
         if result.errors:
             raise next(iter(dict(result.errors).values()))
         lines = []
@@ -448,13 +514,14 @@ def _browser_fetcher(cfg: AppConfig):
     return run
 
 
-def _run_cycle_command(config, **options) -> None:
+def _run_cycle_command(config, *, auto: bool = False, **options) -> None:
     from .ops.cycle import run_cycle
 
     cfg = _load_config(config)
     try:
-        report = run_cycle(cfg, fetcher=_browser_fetcher(cfg) if options.get("fetch") else None,
-                           **options)
+        report = run_cycle(
+            cfg, fetcher=_browser_fetcher(cfg, auto=auto) if options.get("fetch") else None,
+            **options)
     except PortalSyncError as exc:
         typer.echo(f"error [{exc.code}]: {exc}", err=True)
         raise typer.Exit(code=exc.exit_code) from exc
@@ -474,7 +541,8 @@ def _run_cycle_command(config, **options) -> None:
 
 @app.command()
 def cycle(
-    fetch: Annotated[bool, typer.Option("--fetch", help="Also run phase 2: browser fetch of the portal exports (you log in by hand; no --auto here)")] = False,
+    fetch: Annotated[bool, typer.Option("--fetch", help="Also run phase 2: browser fetch of the portal exports (you log in by hand)")] = False,
+    auto: Annotated[bool, typer.Option("--auto", help="With --fetch: after you log in, the tool clicks the portal exports itself; falls back to manual")] = False,
     dry_run: Annotated[bool, typer.Option("--dry-run", help="Run on a throw-away copy of the master; writes nothing to the master or the shared folder (no publish)")] = False,
     until: Annotated[str | None, typer.Option("--until", help="Stop after this phase: a number 0-8 or a name (preflight, ingest, fetch, matching, lists, build, guards, publish, tidy)")] = None,
     config: ConfigOpt = None,
@@ -493,7 +561,10 @@ def cycle(
     except PortalSyncError as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(code=exc.exit_code) from exc
-    _run_cycle_command(config, fetch=fetch, dry_run=dry_run, until=limit)
+    if auto and not fetch:
+        typer.echo("error: --auto only makes sense together with --fetch", err=True)
+        raise typer.Exit(code=2)
+    _run_cycle_command(config, auto=auto, fetch=fetch, dry_run=dry_run, until=limit)
 
 
 @app.command()

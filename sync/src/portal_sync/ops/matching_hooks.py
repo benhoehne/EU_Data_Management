@@ -1,7 +1,8 @@
 """Pluggable matching hook (cycle phase 3 and ingest of match operations).
 
-Step A3 (parallel) provides the merge/match functions.  This module is the only place that knows
-about them, so A6 works before and after A3 lands:
+The merge/match functions live in ``services.match_decisions`` and ``services.matching`` (step A3,
+done).  This module is the only place that knows about them, so the cycle and the changeset ingest
+keep one narrow interface (and tests can inject fakes):
 
 * ``load_hooks()`` adapts A3's functions (``services.match_decisions``, ``services.matching``)
   to this interface:
@@ -14,8 +15,9 @@ about them, so A6 works before and after A3 lands:
   Each ``apply_*`` returns ``None`` / ``{"status": "applied"|"noop"|"conflict", "reason": ...}``
   or raises ``MatchConflict`` (a conflict, recorded for the author).  ``generate_candidates``
   returns an optional summary dict.  The functions must not commit (ingest owns the transaction).
-* Without them every hook is ``None``: phase 3 is a no-op and changesets that contain match
-  operations stay in ``inbox/`` (reported as pending) instead of being half-applied.
+* ``load_hooks()`` returns hooks that are all ``None`` only if those modules cannot be imported
+  (then phase 3 is a no-op and changesets with match operations stay in ``inbox/``, reported as
+  pending, instead of being half-applied).
 """
 from __future__ import annotations
 

@@ -14,35 +14,41 @@ Run `portal-sync <command> --help` for every option. `--config/-c <file>` exists
 
 | Command | Use | Writes to |
 |---|---|---|
-| `doctor` | Print the config, check that the database opens, list optional dependencies. Run it first when something is odd | nothing |
-| `db upgrade` | Create or upgrade the master's schema (run after every `git pull` that brings a migration) | master |
+| `doctor` | Print the config, check that the database opens read-only and its schema is current, list optional dependencies. Exit 2 if the database is missing, unreadable or behind (it says what to do). Run it first when something is odd | nothing |
+| `db upgrade` | Create or upgrade the master's schema (run after every `git pull` that brings a migration); prints `upgraded schema from X to Y` or `schema already current (Y)`. This is the only place (besides `handover import` and `recover`, see below) where a schema is migrated | master |
 | `db backup <file>` / `backup <file>` | Online backup of the master (same thing) | the file |
-| `db restore <file>` | Copy a backup over the configured master path (no checks; prefer `recover` or `handover import`) | master |
-| `db rebuild-partners` | Re-derive partner rows from retained raw payloads (needs `retain_raw_exports = true` at import time) | master |
+| `db restore <file>` | Copy a backup over the configured master path. Refuses a handed-over master (36) and a damaged or missing file (integrity check, master untouched); the replaced master is kept as `<name>.before-restore-<time>` next to it. Does not migrate: if the backup is older, run `db upgrade` | master |
+| `db rebuild-partners` | (guards 36, 2, 35) Re-derive partner rows from retained raw payloads (needs `retain_raw_exports = true` at import time) | master |
 | `auth login` | Open the persistent browser profile to log in to EU Login (once per machine) | browser profile |
 | `auth discover` | Developer tool: record portal clicks to build UI automation; not part of the routine | `runtime/discovery/` |
-| `fetch [--entity proposals\|projects\|all] [--dry-run] [--auto]` | Capture the portal export(s) in a browser and import them into the master **without publishing**. `--auto` drives *Download > Download Json* after you log in (falls back to manual). The weekly routine uses `cycle --fetch` instead | master |
-| `import-json --entity proposals\|projects --file <json> [--dry-run]` | Import an offline portal export file | master |
-| `cycle [--fetch] [--dry-run] [--until <phase>]` | The weekly run: preflight, ingest inbox, optional fetch, matching, build, guards, publish, tidy | master, shared folder, `runtime/` |
+| `fetch [--entity proposals\|projects\|all] [--dry-run] [--auto]` | (guards 36, 2, 35, checked before the browser opens) Capture the portal export(s) in a browser and import them into the master **without publishing**. `--auto` drives *Download > Download Json* after you log in (falls back to manual). The weekly routine uses `cycle --fetch` instead | master |
+| `import-json --entity proposals\|projects --file <json> [--dry-run]` | (guards 36, 2, 35) Import an offline portal export file | master |
+| `cycle [--fetch [--auto]] [--dry-run] [--until <phase>]` | The weekly run: preflight, ingest inbox, optional fetch (`--auto` as for `fetch`: the tool clicks the exports after you log in, falls back to manual), matching, build, guards, publish, tidy | master, shared folder, `runtime/` |
 | `publish [--dry-run]` | Short form: preflight, build, guards, publish; no inbox, no fetch | master log, shared folder |
 | `status` | Read-only overview: operator role, last fetch/publish, inbox, conflicts, suggestions, PI coverage | nothing |
 | `fields apply <file> [--dry-run]` | Predefine fields and dropdown values (section below) | master |
 | `teams apply <file> [--dry-run] [--remove-missing] [--move-fields]` | Teams, members, field assignments (section below) | master |
-| `matches list\|show\|accept\|reject\|undo\|merges\|generate` | Operator-side match decisions (`accept`/`reject`/`undo` take `--by`, default `operator`). `generate` creates automatic number links and refreshes suggestions; it merges nothing. Nothing merges without `accept` | master |
-| `handover export <file>` / `handover import <file> [--replace-local]` | Move the operator role to the other machine (section below) | master, the file |
-| `recover --from-snapshot <file> [--force]` | Rebuild a lost master from a published snapshot (section below) | master |
+| `matches list\|show\|accept\|reject\|undo\|merges\|generate` | `accept`/`reject`/`undo`/`generate` run guards 36, 2, 35; `list`/`show`/`merges` run 36, 2 and open the master read-only. Operator-side match decisions (`accept`/`reject`/`undo` take `--by`, default `operator`). `generate` creates automatic number links and refreshes suggestions; it merges nothing. Nothing merges without `accept` | master |
+| `handover export <file>` / `handover import <file> [--replace-local]` | `export` needs a current schema (2, no silent migration); `import` may bring an older file to head and prints `upgraded schema from X to Y`. Move the operator role to the other machine (section below) | master, the file |
+| `recover --from-snapshot <file> [--force]` | Rebuild (creates a new database at the current schema and says `upgraded schema from a new database to Y`) a lost master from a published snapshot (section below) | master |
 | `release mirror <version> [--from <dir>] [--repo owner/name] [--public-key <file>] [--dry-run]` | Copy a verified GitHub release into the shared folder's `releases/` (section below) | shared folder |
 | `identity-report` | Counts-only analysis of proposal identities over retained raw exports (decision D1); exit 3 if none retained | nothing |
 | `changes <run_id>` | List the change events of an import run | nothing |
-| `export excel <file> [--profile standard] [--mode snapshot\|delta]` | Excel export of the master | the file |
-| `ui [--port N] [--no-open]` | Local read-only explorer on 127.0.0.1 (needs `pip install -e '.[ui]'`) | nothing |
+| `export excel <file> [--profile standard] [--mode snapshot\|delta]` | Excel export of the master (guards 36, 2, 35: it records its export state in the master) | the file, master |
+| `ui [--port N] [--no-open]` | Local read-only explorer on 127.0.0.1 (needs `pip install -e '.[ui]'`, else exit 2). Opens the master read-only; refuses a handed-over master (36) and a schema that is behind (2), never migrates | nothing |
 | `sync lists` | Microsoft Lists sync: scaffold only, not implemented | nothing |
 
-Commands that publish or change the operator state (`cycle`, `publish`, `fields apply`,
-`teams apply`) check, in this order, under the cycle lock: handed over (36), schema current (2),
-shared folder not ahead (35). `fetch`, `import-json` and `matches ...` refuse on a handed-over master
-(36) but do not check the schema revision or the shared folder (see open points in
-`docs/status/runbook-audit.md`).
+Every command that **writes the master** (`cycle`, `publish`, `fields apply`, `teams apply`,
+`fetch`, `import-json`, `export excel`, `db rebuild-partners`, `matches accept|reject|undo|generate`,
+`handover export`) runs the same guards, in this order, before it touches anything:
+handed over (36), schema current (2: `portal-sync db upgrade`), shared folder not ahead of this master
+(35). Nothing migrates a database as a side effect. If `[shared]` or the signing key is not
+configured, the stale check (35) cannot run: one line `note: stale-master check skipped (...)` goes
+to stderr and the command goes on (`cycle` and `publish` need `[shared]` anyway). Read-only commands
+(`ui`, `matches list|show|merges`) run 36 and 2 and open the database read-only. `db restore` checks
+36 and the integrity of the file. The only commands that bring a database to the current schema are
+`db upgrade`, `handover import` (the file comes from the other machine, possibly one revision
+older) and `recover` (builds a new database from a snapshot); each prints `upgraded schema from X to Y`.
 
 ## One-time setup (per machine)
 
@@ -349,8 +355,8 @@ portal data) is re-fetched.
 
 ## Schema behind the code (after updating portal-sync)
 
-`cycle`, `publish`, `fields apply` and `teams apply` check the master's Alembic revision first and
-stop with exit 2 and one line, without migrating anything:
+Every master-writing command (see the command overview) and `ui`, `doctor`, `matches list|show|merges`
+check the master's Alembic revision first and stop with exit 2 and one line, without migrating anything:
 `database schema is behind; run `portal-sync db upgrade``. Run `portal-sync db upgrade` (take a
 `db backup` first), then repeat the command. A master that is *newer* than the code stops with
 "update portal-sync on this machine".
@@ -382,17 +388,17 @@ One table for all commands (`portal-sync <cmd>; echo $?`).
 |---|---|---|
 | 0 | ok | all |
 | 1 | generic error: invalid `--entity`, unexpected failure | `fetch`, `import-json`, others |
-| 2 | configuration: no/invalid config, missing `[shared]`, wrong `subfolder`, missing master or key, bad `--until`, invalid fields/teams file, **database schema behind or newer than the code** | all |
+| 2 | configuration: no/invalid config, missing `[shared]`, wrong `subfolder`, missing master or key, bad `--until`, invalid fields/teams file, **database schema behind or newer than the code**, `ui` extra not installed, `doctor` cannot open the database, `db restore` with a damaged or missing file, `cycle --auto` without `--fetch` | all |
 | 3 | `identity-report`: no retained raw exports; `matches accept/reject/undo`: conflict | those |
 | 10 / 11 | portal login required / access denied | `fetch`, `cycle --fetch`, `auth login` |
-| 20 / 21 / 22 / 23 | portal export: schema changed / incomplete / unavailable / validation failed. 22 is also returned by `ui` when its extra is not installed | `fetch`, `cycle --fetch` |
+| 20 / 21 / 22 / 23 | portal export: schema changed / incomplete / unavailable / validation failed. | `fetch`, `cycle --fetch` |
 | 30 | shared folder preflight problem (see below) | `cycle`, `publish` |
 | 31 | a publish guard failed, nothing published | `cycle`, `publish` |
 | 32 | publish failed (checksum mismatch after writing; old manifest untouched) | `cycle`, `publish` |
 | 33 | another run holds `runtime/cycle.lock` | `cycle`, `publish`, `recover`, `fields/teams apply`, `handover` |
 | 34 | recovery refused or failed | `recover` |
-| 35 | stale master: the shared folder is ahead of this master (nothing was touched) | `cycle`, `publish`, `fields/teams apply`, `handover import` |
-| 36 | this master was handed over to another machine (writing commands refuse) | `cycle`, `publish`, `fetch`, `import-json`, `matches`, `fields/teams apply`, `release mirror`, `handover export` |
+| 35 | stale master: the shared folder is ahead of this master (nothing was touched) | every master-writing command, `handover import` |
+| 36 | this master was handed over to another machine (writing commands refuse) | every master-writing command, `ui`, `matches list/show/merges`, `db restore`, `release mirror`, `handover export` |
 | 37 | `handover export/import` refused (nothing was changed) | `handover` |
 | 38 | `release mirror` refused: download, signature or checksum problem (nothing was written) | `release mirror` |
 
@@ -409,7 +415,9 @@ Messages as printed (`error [CODE]: ...` on stderr; the run report shows them on
 | `database schema is newer than this portal-sync ... update portal-sync on this machine` (2) | `git pull` and reinstall (`pip install -e "sync[dev]"`) on this machine; do not downgrade the master |
 | `[shared] section missing in the config` (2) | add `[shared]` to `runtime/config.toml` (see setup) |
 | `[shared] subfolder must be 'EU-Data-Explorer'` (2) | remove the setting or set that exact name; rename the folder |
-| `master database not found: ...` (2) | wrong `[database] path`, or a new machine: `handover import` or `recover` |
+| `master database not found: ...` (2) | wrong `[database] path`, or a new machine: `handover import` or `recover` (or `db upgrade` to start an empty one) |
+| `backup is not a usable database, master untouched` (2) | the file is damaged or not a SQLite database; pick another backup, the master was not changed |
+| `note: stale-master check skipped (...)` (stderr, not an error) | `[shared]` or the signing key is not configured on this machine; the command went on without checking the shared folder |
 | `the secret key is password-encrypted` (2) | use an unencrypted minisign key (`minisign -G -W`) |
 | `contracts/ folder not found next to sync/` (2) | run `portal-sync` from a checkout of the monorepo |
 | `another portal-sync run holds the lock` (33) | wait for the other run to finish; the lock is an OS lock released when the process ends, so an empty leftover `cycle.lock` file is harmless |

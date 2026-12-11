@@ -33,6 +33,7 @@ from ..publishing.minisign import KeyPair, load_secret_key
 from .contract import CONTRACT_SCHEMA_VERSION
 from .layout import SharedLayout, read_current
 from .lock import FileLock
+from .schema import current_revision, ensure_schema_current, head_revision, upgrade_message
 
 HANDOVER_HINT = "take over with `portal-sync handover import <file>`"
 
@@ -200,11 +201,7 @@ def export_handover(cfg: AppConfig, dest: Path, *, lock_path: Path | None = None
                             "use a USB stick or a private folder")
     with FileLock(lock_path or resolve_local_path("runtime/cycle.lock")):  # LockError if held
         ensure_not_handed_over(master)
-        engine = database.make_engine(master)
-        try:
-            database.upgrade_db(engine)  # makes sure handover_log exists
-        finally:
-            engine.dispose()
+        ensure_schema_current(master)  # exit 2: `portal-sync db upgrade` first (no silent migration)
         state = read_master_state(master)
         lines: list[str] = []
         layout, pair, why = _shared_pair(cfg)
@@ -270,10 +267,12 @@ def import_handover(cfg: AppConfig, source: Path, *, replace_local: bool = False
             except (ValueError, sqlite3.DatabaseError) as exc:
                 raise HandoverError(f"hand-over file is not a usable database: {exc}") from exc
             _verify_revision(staging)
+            revision_before = current_revision(staging)
             engine = database.make_engine(staging)
-            database.upgrade_db(engine)
+            database.upgrade_db(engine)  # purpose of the import: bring an older master to head
             engine.dispose()
             engine = None
+            lines.append(upgrade_message(revision_before, head_revision()))
             user_version = _user_version(staging)
             if user_version != CONTRACT_SCHEMA_VERSION:
                 raise HandoverError(
