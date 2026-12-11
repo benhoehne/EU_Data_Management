@@ -109,6 +109,8 @@ test.describe("German at 700 px", () => {
 });
 
 test.describe("axe in German (light and dark, 1280 and 700 px)", () => {
+  // 28 axe scans in one test: the Windows CI runner needs well over the default 30 s
+  test.describe.configure({ timeout: 180_000 });
   test("table, filters, inspector, export, matches, settings, about", async ({ page }) => {
     await readyIn(page, "de");
     await expectNoSeriousViolationsEverywhere(page, "Tabelle (de)");
