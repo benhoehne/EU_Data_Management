@@ -82,11 +82,11 @@ def main(argv: list[str]) -> int:
     if cmd == "ingest":
         ingest(Path(argv[2]), Path(argv[3]))
     elif cmd == "direct":
-        direct(Path(argv[2]), argv[3], json.load(sys.stdin))
+        direct(Path(argv[2]), argv[3], json.load(sys.stdin.buffer))
     elif cmd == "dump":
         dump(Path(argv[2]))
     elif cmd == "normalise":
-        print(json.dumps([normalise_pi(p) for p in json.load(sys.stdin)]))
+        print(json.dumps([normalise_pi(p) for p in json.load(sys.stdin.buffer)]))
     else:
         raise SystemExit(f"unknown command {cmd}")
     return 0
