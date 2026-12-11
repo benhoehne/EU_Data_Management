@@ -256,3 +256,7 @@ contracts/fixtures/fixture.sqlite3
 # university-network only; the CD manual is not ours to redistribute (docs/local-files.md)
 docs/hd_logo_*
 docs/corporate_design-handbuch.pdf
+
+# Explorer UI (Svelte/Vite)
+explorer/ui/node_modules/
+explorer/ui/dist/

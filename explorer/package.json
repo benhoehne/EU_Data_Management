@@ -1,0 +1,10 @@
+{
+  "name": "eu-data-explorer-workspace",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Marker so that `cargo tauri` runs its before-commands in this directory no matter where it is started (see docs/status/B1.md). Dependencies live in ui/.",
+  "scripts": {
+    "ui:build": "npm --prefix ui ci && npm --prefix ui run build",
+    "ui:dev": "npm --prefix ui run dev"
+  }
+}

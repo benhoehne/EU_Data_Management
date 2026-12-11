@@ -4,14 +4,17 @@
   "version": "0.0.1",
   "identifier": "de.eudatamanagement.explorer",
   "build": {
-    "frontendDist": "../ui"
+    "beforeDevCommand": "npm run ui:dev",
+    "beforeBuildCommand": "npm run ui:build",
+    "devUrl": "http://localhost:1420",
+    "frontendDist": "../ui/dist"
   },
   "app": {
-    "withGlobalTauri": true,
+    "withGlobalTauri": false,
     "windows": [
       {
         "label": "main",
-        "title": "EU Data Explorer (prototype P0)",
+        "title": "EU Data Explorer",
         "width": 920,
         "height": 700,
         "minWidth": 640,
@@ -19,7 +22,8 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:",
+      "devCsp": "default-src 'self'; connect-src 'self' ws://localhost:1420 http://localhost:1420; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
     }
   },
   "bundle": {
