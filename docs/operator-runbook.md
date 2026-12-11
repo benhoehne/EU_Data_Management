@@ -7,42 +7,90 @@ git-ignored `sync/runtime/`. No real path, key or record ever goes into Git.
 For the end users of the app (install, first start, editing, PIs, matches), point them to
 [`docs/user-guide.md`](user-guide.md). Edits they send reach everyone only after your next run.
 
+## Command overview
+
+Run `portal-sync <command> --help` for every option. `--config/-c <file>` exists on every command
+(default: `sync/runtime/config.toml`, then `sync/config.toml`).
+
+| Command | Use | Writes to |
+|---|---|---|
+| `doctor` | Print the config, check that the database opens, list optional dependencies. Run it first when something is odd | nothing |
+| `db upgrade` | Create or upgrade the master's schema (run after every `git pull` that brings a migration) | master |
+| `db backup <file>` / `backup <file>` | Online backup of the master (same thing) | the file |
+| `db restore <file>` | Copy a backup over the configured master path (no checks; prefer `recover` or `handover import`) | master |
+| `db rebuild-partners` | Re-derive partner rows from retained raw payloads (needs `retain_raw_exports = true` at import time) | master |
+| `auth login` | Open the persistent browser profile to log in to EU Login (once per machine) | browser profile |
+| `auth discover` | Developer tool: record portal clicks to build UI automation; not part of the routine | `runtime/discovery/` |
+| `fetch [--entity proposals\|projects\|all] [--dry-run] [--auto]` | Capture the portal export(s) in a browser and import them into the master **without publishing**. `--auto` drives *Download > Download Json* after you log in (falls back to manual). The weekly routine uses `cycle --fetch` instead | master |
+| `import-json --entity proposals\|projects --file <json> [--dry-run]` | Import an offline portal export file | master |
+| `cycle [--fetch] [--dry-run] [--until <phase>]` | The weekly run: preflight, ingest inbox, optional fetch, matching, build, guards, publish, tidy | master, shared folder, `runtime/` |
+| `publish [--dry-run]` | Short form: preflight, build, guards, publish; no inbox, no fetch | master log, shared folder |
+| `status` | Read-only overview: operator role, last fetch/publish, inbox, conflicts, suggestions, PI coverage | nothing |
+| `fields apply <file> [--dry-run]` | Predefine fields and dropdown values (section below) | master |
+| `teams apply <file> [--dry-run] [--remove-missing] [--move-fields]` | Teams, members, field assignments (section below) | master |
+| `matches list\|show\|accept\|reject\|undo\|merges\|generate` | Operator-side match decisions (`accept`/`reject`/`undo` take `--by`, default `operator`). `generate` creates automatic number links and refreshes suggestions; it merges nothing. Nothing merges without `accept` | master |
+| `handover export <file>` / `handover import <file> [--replace-local]` | Move the operator role to the other machine (section below) | master, the file |
+| `recover --from-snapshot <file> [--force]` | Rebuild a lost master from a published snapshot (section below) | master |
+| `release mirror <version> [--from <dir>] [--repo owner/name] [--public-key <file>] [--dry-run]` | Copy a verified GitHub release into the shared folder's `releases/` (section below) | shared folder |
+| `identity-report` | Counts-only analysis of proposal identities over retained raw exports (decision D1); exit 3 if none retained | nothing |
+| `changes <run_id>` | List the change events of an import run | nothing |
+| `export excel <file> [--profile standard] [--mode snapshot\|delta]` | Excel export of the master | the file |
+| `ui [--port N] [--no-open]` | Local read-only explorer on 127.0.0.1 (needs `pip install -e '.[ui]'`) | nothing |
+| `sync lists` | Microsoft Lists sync: scaffold only, not implemented | nothing |
+
+Commands that publish or change the operator state (`cycle`, `publish`, `fields apply`,
+`teams apply`) check, in this order, under the cycle lock: handed over (36), schema current (2),
+shared folder not ahead (35). `fetch`, `import-json` and `matches ...` refuse on a handed-over master
+(36) but do not check the schema revision or the shared folder (see open points in
+`docs/status/runbook-audit.md`).
+
 ## One-time setup (per machine)
 
 1. `sync/runtime/config.toml`: add the shared folder (see `sync/config.example.toml`):
    ```toml
    [shared]
    root = "<path to the linked OneDrive/Teams folder>"   # D10; the app uses the same root
-   subfolder = "EU-Data-Explorer"
-   keep_snapshots = 5
+   subfolder = "EU-Data-Explorer"       # must be exactly this (or omitted), see below
+   keep_snapshots = 5                   # newest snapshots kept in snapshots/ (minimum 2)
    signing_key = "runtime/keys/minisign.key"
    changeset_quarantine_hours = 24
+   # min_app_version = "0.0.2"          # optional, see "min_app_version" below
+   # releases_repo = "<owner>/<name>"   # optional, source of `release mirror`
+   # size_tolerance = 0.5               # optional, guard 6 (+-50 %)
    ```
+   `subfolder` must be `EU-Data-Explorer`: the app always reads `<root>/EU-Data-Explorer`, so any
+   other name would publish where no app looks. The config is rejected otherwise ("`[shared] subfolder
+   must be 'EU-Data-Explorer'`", exit 2). Create the folder (or let the first `cycle` do it) inside
+   the linked library, and rename an existing folder with a different name.
 2. Signing key: `runtime/keys/minisign.key` must exist (unencrypted minisign key, owner-only
    permissions). Never copy it into the shared folder, Git, mail or chat. Back it up offline once;
    losing it means every installed app must be reinstalled (it only trusts this key).
-3. `portal-sync db upgrade` once after every update of the tool (applies migrations, incl. `0006`).
+3. `portal-sync db upgrade` once on a new machine and **after every `git pull` that brings a
+   migration** (see "Schema behind the code"). `cycle`, `publish`, `fields apply` and `teams apply`
+   never migrate on their own. Then `portal-sync doctor` to check.
 4. Paths: umlauts, spaces and more than 260 characters are handled (D16). SQLite never opens a file
    in the shared folder: the snapshot is built locally and copied.
 
 ## Weekly routine: `portal-sync cycle --fetch`
 
+0. Once after a `git pull`: `portal-sync db upgrade` (a no-op if there is no new migration).
+   `portal-sync status` first tells you whether this machine is the active operator.
 1. Optional rehearsal: `portal-sync cycle --fetch --dry-run` (browser still opens; nothing is
    written to the master or the shared folder, the guards still run).
 2. `portal-sync cycle --fetch`: log in when the browser opens and press the export buttons as in
    `fetch`. Phases: 0 preflight (lock, shared folder reachable, signed manifest equals the last
    publish, backup in `runtime/backup/`), 1 ingest `inbox/**/*.json`, 2 fetch + import, 3 matching
-   (hook, no-op until step A3 is merged), 4 Lists (not enabled), 5 build, 6 guards, 7 publish,
+   (refreshes match suggestions; merges nothing), 4 Lists (not enabled), 5 build, 6 guards, 7 publish,
    8 tidy (processed changesets go to `runtime/changesets/`).
 3. Read the report (also saved to `runtime/reports/`): new/changed records, ingested changesets,
    conflicts, rejected files, guard results. If the fetch failed, the run still publishes the
-   ingested edits and exits with the fetch error code.
+   ingested edits and exits with the fetch error code (10, 11, 20-23).
 4. `portal-sync status` for the overview. It starts with the operator role: `active`, or
    `HANDED OVER at <time> (by host <name>)` when this master was handed over (writing commands refuse
    here), followed by the last published seq of this master next to the seq of the manifest in the
    shared folder and a one-line verdict (in step / this master is behind / ahead / unverifiable).
 
-   In the run report, detail lines (rejected changesets under phase 1, one `guard ...` line per guard
+   **Run report layout.** The report ends with `exit code: N`. Detail lines (rejected changesets under phase 1, one `guard ...` line per guard
    under phase 6) are indented directly below their phase, for example:
 
    ```
@@ -52,7 +100,11 @@ For the end users of the app (install, first start, editing, PIs, matches), poin
          guard 6 size: ok - 90112 bytes vs previous 90000 (allowed 45000..135000)
      phase 7 publish    ok       published seq 4 (explorer-4.sqlite3)
    ```
-   A failed guard shows its `FAILED` line under phase 6, which is marked `failed`.
+   A failed guard shows its `FAILED` line under phase 6, which is marked `failed`; the error
+  message names the failed guards (see "What the guards stop"). Phase 2 (fetch) failing is shown as
+  `warning` and the run goes on with an ingest-only publish. Phase 7 reads `skipped  nothing changed
+  since seq N` when neither content nor `min_app_version` changed. `--dry-run` reports `DRY RUN`,
+  skips phase 7 and 8 and saves nothing to `runtime/reports/`.
 
 ## Ad hoc: `portal-sync cycle`
 
@@ -62,6 +114,16 @@ and publishes the current master (no ingest). `--until <phase>` stops after a ph
 name); `--dry-run` works on a temporary copy.
 
 If nothing changed since the last publication, nothing is published ("nothing changed").
+
+## `min_app_version` (force an app update)
+
+Every manifest carries `min_app_version`: apps older than this show "Please update" and keep their
+cache. It comes from `[shared] min_app_version` (default `0.0.2`, the first release that reads
+contract v1 and trusts the production key). Raise it only when a new snapshot needs a newer app (a
+contract change). To roll it out: edit the value in `config.toml`, run `portal-sync cycle`; the run
+republishes **even if nothing else changed** (the "nothing changed" check also compares
+`min_app_version` with the published manifest) and the new seq carries the new value. Lowering it
+republishes the same way. Check the result with `portal-sync status` and the app.
 
 ## What the guards stop (phase 6) and what to do
 
@@ -110,8 +172,9 @@ Files arrive in `inbox/<user>/`. Rules (details in `docs/entwicklungsplan_v2.md`
   is a conflict for the operator: decide which definition stays and tell both users,
 - `add_choices` (contract v1.2) appends values to a `choice` field; known values are ignored; it
   conflicts if the field is unknown, archived or not a choice field,
-- match operations (`decide_match`, `create_match`, `undo_merge`) need the matching module (A3);
-  until it exists, such changesets stay in `inbox/` as "pending".
+- match operations (`decide_match`, `create_match`, `undo_merge`) are applied by the matching
+  module; a changeset with such an operation stays in `inbox/` as "pending" only if that module
+  cannot be loaded (not the case in a normal install).
 
 ## Predefining fields and dropdown values: `portal-sync fields apply`
 
@@ -313,20 +376,62 @@ when GitHub is unreachable) is filled by **`portal-sync release mirror <version>
 
 ## Exit codes
 
-| Code | Meaning |
-|---|---|
-| 0 | ok |
-| 2 | configuration (incl. missing `[shared]`, bad `--until`, database schema behind/newer than the code) |
-| 10 / 11 | portal login required / access denied |
-| 20-23 | portal export: schema changed / incomplete / unavailable / validation |
-| 30 | shared folder preflight problem (see above) |
-| 31 | a publish guard failed, nothing published |
-| 32 | publish failed (checksum mismatch after writing; old manifest untouched) |
-| 33 | another run holds the lock |
-| 34 | recovery refused or failed |
-| 35 | stale master: the shared folder is ahead of this master (nothing was touched) |
-| 36 | this master was handed over to another machine (writing commands refuse) |
-| 37 | `handover export/import` refused (nothing was changed) |
-| 38 | `release mirror` refused: download, signature or checksum problem (nothing was written) |
+One table for all commands (`portal-sync <cmd>; echo $?`).
 
-A fetch error code is returned after a run that still published.
+| Code | Meaning | Where |
+|---|---|---|
+| 0 | ok | all |
+| 1 | generic error: invalid `--entity`, unexpected failure | `fetch`, `import-json`, others |
+| 2 | configuration: no/invalid config, missing `[shared]`, wrong `subfolder`, missing master or key, bad `--until`, invalid fields/teams file, **database schema behind or newer than the code** | all |
+| 3 | `identity-report`: no retained raw exports; `matches accept/reject/undo`: conflict | those |
+| 10 / 11 | portal login required / access denied | `fetch`, `cycle --fetch`, `auth login` |
+| 20 / 21 / 22 / 23 | portal export: schema changed / incomplete / unavailable / validation failed. 22 is also returned by `ui` when its extra is not installed | `fetch`, `cycle --fetch` |
+| 30 | shared folder preflight problem (see below) | `cycle`, `publish` |
+| 31 | a publish guard failed, nothing published | `cycle`, `publish` |
+| 32 | publish failed (checksum mismatch after writing; old manifest untouched) | `cycle`, `publish` |
+| 33 | another run holds `runtime/cycle.lock` | `cycle`, `publish`, `recover`, `fields/teams apply`, `handover` |
+| 34 | recovery refused or failed | `recover` |
+| 35 | stale master: the shared folder is ahead of this master (nothing was touched) | `cycle`, `publish`, `fields/teams apply`, `handover import` |
+| 36 | this master was handed over to another machine (writing commands refuse) | `cycle`, `publish`, `fetch`, `import-json`, `matches`, `fields/teams apply`, `release mirror`, `handover export` |
+| 37 | `handover export/import` refused (nothing was changed) | `handover` |
+| 38 | `release mirror` refused: download, signature or checksum problem (nothing was written) | `release mirror` |
+
+A fetch error code is returned after a run that still published (`cycle --fetch`). Per-command
+usage errors (missing argument) use the exit code 2 of the CLI parser.
+
+## Troubleshooting
+
+Messages as printed (`error [CODE]: ...` on stderr; the run report shows them on the failed phase).
+
+| Message (start) | What to do |
+|---|---|
+| `database schema is behind; run portal-sync db upgrade` (2) | `portal-sync db backup <file>`, `portal-sync db upgrade`, repeat |
+| `database schema is newer than this portal-sync ... update portal-sync on this machine` (2) | `git pull` and reinstall (`pip install -e "sync[dev]"`) on this machine; do not downgrade the master |
+| `[shared] section missing in the config` (2) | add `[shared]` to `runtime/config.toml` (see setup) |
+| `[shared] subfolder must be 'EU-Data-Explorer'` (2) | remove the setting or set that exact name; rename the folder |
+| `master database not found: ...` (2) | wrong `[database] path`, or a new machine: `handover import` or `recover` |
+| `the secret key is password-encrypted` (2) | use an unencrypted minisign key (`minisign -G -W`) |
+| `contracts/ folder not found next to sync/` (2) | run `portal-sync` from a checkout of the monorepo |
+| `another portal-sync run holds the lock` (33) | wait for the other run to finish; the lock is an OS lock released when the process ends, so an empty leftover `cycle.lock` file is harmless |
+| `shared.root is not reachable` (30) | the OneDrive/Teams library is not synced or linked on this machine; fix and rerun |
+| `current manifest cannot be verified (...)` (30) | sync delay: wait and rerun; if it stays, someone edited or placed files in the folder |
+| `foreign file in snapshots/` / `snapshots/... is newer than the current manifest` (30) | inspect the file; remove it by hand (never edit in place), rerun |
+| `manifest.json is missing in the shared folder although publication N was made` (30) | not synced yet, or deleted: wait; if gone, decide (Recovery); nothing is overwritten |
+| `the manifest in the shared folder (seq N) differs from the one recorded at the last publish` (30) | someone else published, or this master is older: see "Moving the operator role" |
+| `the manifest in the shared folder was not published by this master` (30) | this master is not the publisher: `handover import` from the real operator machine, or `recover` |
+| `interrupted publish N: ... does not match the recorded checksum` (30) | remove the named snapshot file after checking it, rerun |
+| `an interrupted publish (seq N) is pending; run portal-sync publish ...` (30) | `portal-sync publish` (not `--dry-run`) completes it |
+| `publish guards failed, nothing was published: [..]` (31) | see "What the guards stop" |
+| `this master is behind: the shared folder has seq N ...` (35) | someone published since: `handover import` a fresh file from that machine; do not run a cycle |
+| `this master was handed over to another machine (...)` (36) | work on the other machine, or `handover import` a newer file here |
+| `a local master exists at ... and is not marked handed over` (37) | check it is not the current one, then `handover import --replace-local` |
+| `<file> already exists; choose a new file name` / `must not be written into the shared folder` (37) | pick a new path on a USB stick or private folder |
+| `hand-over file is at schema revision X, unknown to this version` (37) | update `portal-sync` (git pull, reinstall) and import again |
+| `an interrupted publish (seq N) is pending; run portal-sync publish first, then export` (37) | `portal-sync publish`, then export |
+| `master database exists ...; use --force to replace it` (34) | only if you mean it: `recover ... --force` (old file kept in `backup/`) |
+| `manifest signature invalid` / `snapshot does not match the checksum in the signed manifest` (34) | wrong or damaged snapshot; use the one the signed manifest names |
+| `latest.json signature is NOT valid` / `size/sha256 do not match` (38) | nothing was written; rerun later, check the release assets, or use `--from <folder>` |
+| `releases/ already offers X, newer than Y; not downgrading` (38) | expected; nothing to do |
+| `fields not applied, nothing written: ...` / `teams not applied, nothing written: ...` (2) | fix the named entries in the file (type mismatch, archived field, portal column, unknown field key); rerun |
+| `fields file invalid` / `teams file invalid` / `not valid TOML` (2) | fix the file; start from the `.example.toml` |
+| `error [SOURCE_SCHEMA_CHANGED]: ...` (20) | the portal export changed; the structure printout (keys and types only) is for the developer; nothing was imported for that entity |
