@@ -25,6 +25,7 @@ from . import changesets
 from . import publish as pub
 from .build import build_snapshot
 from .guards import raise_on_failure, run_guards
+from .handover import ensure_not_handed_over, guard_not_stale
 from .layout import SharedLayout, fetch_local
 from .lock import FileLock
 from .matching_hooks import MatchingHooks, load_hooks
@@ -119,6 +120,9 @@ def run_cycle(
         report.add(n, "skipped", why)
 
     with FileLock(lock_path or resolve_local_path("runtime/cycle.lock")):
+        # Operator-role guards: before anything touches the master, inbox or shared folder.
+        ensure_not_handed_over(master)  # exit 36
+        guard_not_stale(master, layout, pair)  # exit 35: shared folder is ahead of this master
         work_root = work_root or resolve_local_path("runtime/tmp")
         work_root.mkdir(parents=True, exist_ok=True)
         workdir = Path(tempfile.mkdtemp(prefix="cycle-", dir=work_root))

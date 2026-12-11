@@ -73,3 +73,25 @@ class LockError(PortalSyncError):
 class RecoveryError(PortalSyncError):
     code = "RECOVERY"
     exit_code = 34
+
+
+
+class StaleMasterError(PortalSyncError):
+    """The shared folder is ahead of this master: another machine published since hand-over."""
+
+    code = "STALE_MASTER"
+    exit_code = 35
+
+
+class HandedOverError(PortalSyncError):
+    """This local master was handed over to another machine and must not write any more."""
+
+    code = "HANDED_OVER"
+    exit_code = 36
+
+
+class HandoverError(PortalSyncError):
+    """A ``handover export/import`` step was refused (nothing was changed)."""
+
+    code = "HANDOVER"
+    exit_code = 37
