@@ -2,6 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { api, errorText } from "./api";
 import { browse } from "./browse.svelte";
 import { edits } from "./edit.svelte";
+import { applyLanguagePref, msg } from "./i18n/index.svelte";
 import type {
   Counts,
   Entity,
@@ -53,9 +54,16 @@ class AppState {
   async init() {
     try {
       this.settings = await api.getSettings();
+      this.applyLanguage();
     } catch (e) {
       this.snapshotStatus = { kind: "error", text: errorText(e) };
     }
+  }
+
+  /** Applies the stored language to this window and tells the shell, which relabels the native menu. */
+  applyLanguage() {
+    const locale = applyLanguagePref(this.settings?.language);
+    void api.setUiLanguage(locale).catch(() => {});
   }
 
   /** Main window start: settings, then snapshot and first view. */
@@ -74,8 +82,8 @@ class AppState {
       this.latestSeq = snap.seq;
       this.snapshotStatus =
         snap.source.kind === "cached"
-          ? { kind: "warning", text: `showing the last good local copy - ${snap.source.reason}` }
-          : { kind: "ok", text: "signature and checksum verified; local copy opened read-only." };
+          ? msg("warning", "snapshot.cached", { reason: snap.source.reason })
+          : msg("ok", "snapshot.verified");
       this.counts = await api.collectionCounts();
       // the new snapshot was reconciled with the unsent changes by the backend: show the outcome
       await edits.refreshSummary();
@@ -101,8 +109,8 @@ class AppState {
       this.snapshot = await api.loadSnapshot();
       this.snapshotStatus =
         this.snapshot.source.kind === "cached"
-          ? { kind: "warning", text: `showing the last good local copy - ${this.snapshot.source.reason}` }
-          : { kind: "ok", text: "signature and checksum verified; local copy opened read-only." };
+          ? msg("warning", "snapshot.cached", { reason: this.snapshot.source.reason })
+          : msg("ok", "snapshot.verified");
     } catch (e) {
       this.snapshotStatus = { kind: "error", text: errorText(e) };
     }
@@ -162,6 +170,12 @@ class AppState {
       window.removeEventListener("focus", check);
       clearInterval(this.pollTimer);
     };
+  }
+
+  /** Settings window and About: follow a language chosen in another window (`settings-changed`). */
+  async listenSettings(): Promise<() => void> {
+    const off = await listen("settings-changed", () => void this.init());
+    return () => safeOff(off);
   }
 
   /** Backend events: settings saved (maybe a new folder) and snapshot loaded from the Settings window. */

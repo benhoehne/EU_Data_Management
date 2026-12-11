@@ -5,6 +5,7 @@
   // apply on Enter or blur (`change`), checkboxes at once.
   import { browse } from "../lib/browse.svelte";
   import { count } from "../lib/format";
+  import { columnLabel, t } from "../lib/i18n/index.svelte";
   import type { Column } from "../lib/types";
   import ErrorNote from "./ErrorNote.svelte";
 
@@ -30,9 +31,9 @@
 </script>
 
 <div class="panel-head">
-  <h2>Filters</h2>
+  <h2>{t("filters.title")}</h2>
   {#if browse.chips.length}
-    <button type="button" class="link" onclick={() => browse.clearFilters()}>Clear all</button>
+    <button type="button" class="link" onclick={() => browse.clearFilters()}>{t("filters.clearAll")}</button>
   {/if}
 </div>
 <ErrorNote />
@@ -40,8 +41,8 @@
   {@const list = items(column)}
   <details open={active(column)} class="facet">
     <summary>
-      {column.label}
-      {#if active(column)}<span class="facet-active">(active)</span>{/if}
+      {columnLabel(column.key, column.label)}
+      {#if active(column)}<span class="facet-active">{t("filters.active")}</span>{/if}
     </summary>
     {#if column.filter === "multi"}
       <ul class="facet-list">
@@ -61,15 +62,15 @@
       </ul>
       {#if list.length > LIMIT}
         <button type="button" class="link" onclick={() => (expanded[column.key] = !expanded[column.key])}>
-          {expanded[column.key] ? "Show fewer" : `Show all ${list.length}`}
+          {expanded[column.key] ? t("filters.showFewer") : t("filters.showAll", { n: list.length })}
         </button>
       {/if}
     {:else if column.filter === "contains"}
       <label class="field">
-        <span class="visually-hidden">{column.label} contains</span>
+        <span class="visually-hidden">{t("filters.contains", { column: columnLabel(column.key, column.label) })}</span>
         <input
           type="text"
-          placeholder="contains…"
+          placeholder={t("filters.containsPlaceholder")}
           autocomplete="off"
           value={browse.contains[column.key] ?? ""}
           onchange={(e) => browse.setContains(column.key, e.currentTarget.value)}
@@ -79,23 +80,23 @@
       {@const range = browse.ranges[column.key] ?? { min: "", max: "" }}
       <div class="range">
         <label class="field">
-          <span>From</span>
+          <span>{t("filters.from")}</span>
           <input
             type={inputType(column)}
             inputmode={inputType(column) === "text" ? "decimal" : undefined}
             autocomplete="off"
-            aria-label="{column.label} from"
+            aria-label={t("filters.fromAria", { column: columnLabel(column.key, column.label) })}
             value={range.min}
             onchange={(e) => browse.setRange(column.key, e.currentTarget.value, range.max)}
           />
         </label>
         <label class="field">
-          <span>To</span>
+          <span>{t("filters.to")}</span>
           <input
             type={inputType(column)}
             inputmode={inputType(column) === "text" ? "decimal" : undefined}
             autocomplete="off"
-            aria-label="{column.label} to"
+            aria-label={t("filters.toAria", { column: columnLabel(column.key, column.label) })}
             value={range.max}
             onchange={(e) => browse.setRange(column.key, range.min, e.currentTarget.value)}
           />

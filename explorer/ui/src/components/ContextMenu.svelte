@@ -4,6 +4,7 @@
   // Copy ID / Copy row are own judgement (not in the menu bar). "Match with..." is hidden for a bulk selection
   // (it needs exactly one record) and Set PI says how many rows it applies to.
   import { browse } from "../lib/browse.svelte";
+  import { t } from "../lib/i18n/index.svelte";
   import { ui } from "../lib/ui.svelte";
   import { runCommand } from "../lib/commands";
 
@@ -50,29 +51,29 @@
   <ul
     class="context-menu"
     role="menu"
-    aria-label="Row actions"
+    aria-label={t("ctx.aria")}
     bind:this={menu}
     style:left="{target.x}px"
     style:top="{target.y}px"
     onkeydown={onKey}
     tabindex="-1"
   >
-    <li role="none"><button role="menuitem" type="button" onclick={() => run("edit-value")}>Edit…</button></li>
+    <li role="none"><button role="menuitem" type="button" onclick={() => run("edit-value")}>{t("ctx.edit")}</button></li>
     <li role="none">
       <button role="menuitem" type="button" onclick={() => run("set-pi")}>
-        {browse.marked.length > 1 ? `Set PI for ${browse.marked.length} rows…` : "Set PI…"}
+        {browse.marked.length > 1 ? t("ctx.setPiN", { n: browse.marked.length }) : t("ctx.setPi")}
       </button>
     </li>
     {#if browse.marked.length <= 1}
-      <li role="none"><button role="menuitem" type="button" onclick={() => run("match-with")}>Match with…</button></li>
+      <li role="none"><button role="menuitem" type="button" onclick={() => run("match-with")}>{t("ctx.matchWith")}</button></li>
     {/if}
     <li role="separator" aria-hidden="true"></li>
-    <li role="none"><button role="menuitem" type="button" onclick={() => copy(row?.id)}>Copy ID</button></li>
+    <li role="none"><button role="menuitem" type="button" onclick={() => copy(row?.id)}>{t("ctx.copyId")}</button></li>
     <li role="none">
-      <button role="menuitem" type="button" onclick={() => copy(row?.cells.map((c) => c ?? "").join("\t"))}>Copy row</button>
+      <button role="menuitem" type="button" onclick={() => copy(row?.cells.map((c) => c ?? "").join("\t"))}>{t("ctx.copyRow")}</button>
     </li>
     <li role="none">
-      <button role="menuitem" type="button" onclick={() => { ui.inspectorOpen = true; ui.contextMenu = null; }}>Show inspector</button>
+      <button role="menuitem" type="button" onclick={() => { ui.inspectorOpen = true; ui.contextMenu = null; }}>{t("ctx.showInspector")}</button>
     </li>
   </ul>
 {/if}

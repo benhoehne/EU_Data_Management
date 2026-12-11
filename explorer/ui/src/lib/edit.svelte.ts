@@ -4,6 +4,7 @@
 import { api, errorText } from "./api";
 import { app } from "./app-state.svelte";
 import { browse } from "./browse.svelte";
+import { msg, t } from "./i18n/index.svelte";
 import type {
   CandidateGroupEntry,
   ConflictAction,
@@ -112,7 +113,7 @@ class Edits {
 
   private async doSetValue(fieldId: string, input: string): Promise<string | null> {
     const id = browse.selectedId;
-    if (!id) return "Select a row first.";
+    if (!id) return t("field.selectRowFirst");
     try {
       await api.setFieldValue(browse.entity, id, fieldId, input);
       this.error = null;
@@ -151,17 +152,11 @@ class Edits {
       await Promise.allSettled([...this.inflight]);
       const out = await api.sendChanges();
       if (out.offline) {
-        this.notice = {
-          kind: "warning",
-          text: `The shared folder is not reachable. ${out.remaining} change${out.remaining === 1 ? " is" : "s are"} kept on this computer and will be sent when you choose Send changes again.`,
-        };
+        this.notice = msg("warning", "send.offline", { n: out.remaining });
       } else if (out.files === 0) {
-        this.notice = { kind: "info", text: "Nothing to send." };
+        this.notice = msg("info", "send.nothing");
       } else {
-        this.notice = {
-          kind: "ok",
-          text: `Sent ${out.operations} change${out.operations === 1 ? "" : "s"} to the shared folder. They show here once the operator has published the next snapshot.`,
-        };
+        this.notice = msg("ok", "send.done", { n: out.operations });
       }
       await this.afterChange();
     } catch (e) {
@@ -183,15 +178,10 @@ class Edits {
   async resolve(entryId: string, action: ConflictAction): Promise<string | null> {
     try {
       const outcome = await api.resolveConflict(entryId, action);
-      this.notice = {
-        kind: "info",
-        text:
-          outcome === "requeued"
-            ? "Queued again on the current value. Send changes to apply it."
-            : outcome === "already_current"
-              ? "The current value already is what you wanted; nothing left to do."
-              : "Change discarded.",
-      };
+      this.notice = msg(
+        "info",
+        outcome === "requeued" ? "resolve.requeued" : outcome === "already_current" ? "resolve.alreadyCurrent" : "resolve.discarded",
+      );
       await this.afterChange();
       return null;
     } catch (e) {

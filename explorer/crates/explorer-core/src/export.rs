@@ -9,6 +9,8 @@
 //! The data sheet equals the Python export (`adapters/excel_query.py`); the Rust Filter sheet
 //! additionally names the snapshot. `tests/export_parity.rs` checks both against a shared golden.
 
+use std::collections::HashMap;
+
 use chrono::{DateTime, NaiveDate, Utc};
 use rusqlite::Connection;
 use rust_xlsxwriter::{ExcelDateTime, Format, Workbook, Worksheet};
@@ -218,7 +220,40 @@ pub fn export_xlsx(
     ctx: &Context,
     meta: &ExportMeta,
 ) -> Result<(Vec<u8>, u64)> {
-    let Prepared { page, columns } = prepare(conn, query, ctx)?;
+    export_xlsx_with_headers(conn, query, ctx, meta, &Headers::new())
+}
+
+/// Column header texts by column key (plus `local_id`); a key that is missing keeps the core label.
+/// Lets the app write the headers in its own language while the core labels (and the parity
+/// cases that depend on them) stay English.
+pub type Headers = HashMap<String, String>;
+
+fn relabel(columns: &mut [Column], headers: &Headers) {
+    for column in columns {
+        if let Some(text) = headers.get(&column.key).filter(|t| !t.trim().is_empty()) {
+            column.label = text.clone();
+        }
+    }
+}
+
+fn local_id_header(headers: &Headers) -> &str {
+    headers
+        .get("local_id")
+        .map(String::as_str)
+        .filter(|t| !t.trim().is_empty())
+        .unwrap_or("Local ID")
+}
+
+/// [`export_xlsx`] with translated column headers.
+pub fn export_xlsx_with_headers(
+    conn: &Connection,
+    query: &Query,
+    ctx: &Context,
+    meta: &ExportMeta,
+    headers: &Headers,
+) -> Result<(Vec<u8>, u64)> {
+    let Prepared { page, mut columns } = prepare(conn, query, ctx)?;
+    relabel(&mut columns, headers);
     let formats = Formats {
         money: Format::new().set_num_format(MONEY_FORMAT),
         date: Format::new().set_num_format(DATE_FORMAT),
@@ -232,7 +267,7 @@ pub fn export_xlsx(
         let mut title = query.entity.as_str().to_string();
         title[..1].make_ascii_uppercase();
         data.set_name(title).map_err(xlsx_error)?;
-        data.write_string_with_format(0, 0, "Local ID", &header)
+        data.write_string_with_format(0, 0, local_id_header(headers), &header)
             .map_err(xlsx_error)?;
         for (index, column) in columns.iter().enumerate() {
             data.write_string_with_format(0, index as u16 + 1, clip(&column.label), &header)
@@ -363,14 +398,26 @@ pub fn export_csv(
     ctx: &Context,
     options: &CsvOptions,
 ) -> Result<(Vec<u8>, u64)> {
-    let Prepared { page, columns } = prepare(conn, query, ctx)?;
+    export_csv_with_headers(conn, query, ctx, options, &Headers::new())
+}
+
+/// [`export_csv`] with translated column headers.
+pub fn export_csv_with_headers(
+    conn: &Connection,
+    query: &Query,
+    ctx: &Context,
+    options: &CsvOptions,
+    headers: &Headers,
+) -> Result<(Vec<u8>, u64)> {
+    let Prepared { page, mut columns } = prepare(conn, query, ctx)?;
+    relabel(&mut columns, headers);
     let mut writer = csv::WriterBuilder::new()
         .delimiter(options.separator)
         .terminator(csv::Terminator::CRLF)
         .from_writer(vec![0xEF, 0xBB, 0xBF]);
     let csv_error =
         |error: csv::Error| Error::Other(format!("could not write the CSV file: {error}"));
-    let mut header = vec![csv_guard("Local ID")];
+    let mut header = vec![csv_guard(local_id_header(headers))];
     header.extend(columns.iter().map(|c| csv_guard(&c.label)));
     writer.write_record(&header).map_err(csv_error)?;
     for row in &page.rows {

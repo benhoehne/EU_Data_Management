@@ -10,9 +10,10 @@
   import { api } from "../lib/api";
   import { app } from "../lib/app-state.svelte";
   import { browse } from "../lib/browse.svelte";
-  import { briefName, humanSignal, KIND_LABEL } from "../lib/briefs";
+  import { briefName, humanSignal, kindEffect, kindLabel } from "../lib/briefs";
   import { edits } from "../lib/edit.svelte";
   import { brussels } from "../lib/format";
+  import { columnLabel, intlTag, msg, t } from "../lib/i18n/index.svelte";
   import type { CandidateEntry, MergeView, RecordBrief } from "../lib/types";
   import OverlapList from "./OverlapList.svelte";
   import Sheet from "./Sheet.svelte";
@@ -32,13 +33,13 @@
   const total = $derived((edits.candidates ?? []).reduce((n, g) => n + g.candidates.length, 0));
   const merges = $derived(edits.merges.filter((m) => showUndone || !m.undone_at));
 
-  const FIELDS: [string, (b: RecordBrief) => string | null][] = [
-    ["Acronym", (b) => b.acronym],
-    ["Title", (b) => b.title],
-    ["Number", (b) => b.source_number],
-    ["Status", (b) => b.status_code],
-    ["Call", (b) => b.call_identifier],
-    ["PI", (b) => b.pi],
+  const FIELDS: [string, string, (b: RecordBrief) => string | null][] = [
+    ["acronym", "Acronym", (b) => b.acronym],
+    ["title", "Title", (b) => b.title],
+    ["source_number", "Number", (b) => b.source_number],
+    ["status_code", "Status", (b) => b.status_code],
+    ["call_identifier", "Call", (b) => b.call_identifier],
+    ["pi", "PI", (b) => b.pi],
   ];
 
   async function decide(c: CandidateEntry, decision: "accept" | "reject") {
@@ -46,10 +47,11 @@
     try {
       await api.decideCandidate(c.id, decision);
       confirm = null;
-      edits.notice = {
-        kind: "info",
-        text: `${decision === "accept" ? c.effect : "Rejection"} queued for ${briefName(c.left)} and ${briefName(c.right)}. Send changes to share it.`,
-      };
+      edits.notice = msg("info", "matches.queuedNotice", {
+        what: decision === "accept" ? kindEffect(c.kind) : t("matches.rejection"),
+        left: briefName(c.left),
+        right: briefName(c.right),
+      });
       await edits.afterChange();
     } catch (e) {
       problem = errorText(e);
@@ -71,10 +73,7 @@
     try {
       await api.undoMerge(m.id);
       undoing = null;
-      edits.notice = {
-        kind: "info",
-        text: `Undo requested for ${briefName(m.merged)} and ${briefName(m.survivor)}. Send changes to share it. The pair will not be suggested again.`,
-      };
+      edits.notice = msg("info", "matches.undoNotice", { merged: briefName(m.merged), survivor: briefName(m.survivor) });
       await edits.afterChange();
     } catch (e) {
       problem = errorText(e);
@@ -89,46 +88,46 @@
 </script>
 
 <div class="view wide-view">
-  <h2>Match suggestions</h2>
+  <h2>{t("matches.title")}</h2>
   <p class="muted">
-    {total === 0 ? "No open suggestions." : `${total} open suggestion${total === 1 ? "" : "s"}.`}
-    Your decisions are queued and applied with the next snapshot. Not sure? Skip it: nothing is sent.
+    {total === 0 ? t("matches.noneOpen") : t("matches.open", { n: total })}
+    {t("matches.hint")}
   </p>
   <p>
-    <button type="button" class="link" onclick={showMissingPi}>Show proposals without a PI</button>
+    <button type="button" class="link" onclick={showMissingPi}>{t("matches.showMissingPi")}</button>
     {#if edits.skipped.length}
       · <button type="button" class="link" onclick={() => (showSkipped = !showSkipped)}>
-        {showSkipped ? "Hide" : "Show"} {edits.skipped.length} skipped
+        {t(showSkipped ? "matches.hideSkipped" : "matches.showSkipped", { n: edits.skipped.length })}
       </button>
     {/if}
   </p>
   {#if problem}
-    <p class="status status-error" role="alert"><TriangleAlert size={16} aria-hidden="true" /> <span><strong>Error:</strong> {problem}</span></p>
+    <p class="status status-error" role="alert"><TriangleAlert size={16} aria-hidden="true" /> <span><strong>{t("status.error")}</strong> {problem}</span></p>
   {/if}
 
   {#each groups as group (group.kind)}
-    <h3 class="kind-title">{KIND_LABEL[group.kind]} ({group.candidates.length})</h3>
+    <h3 class="kind-title">{kindLabel(group.kind)} ({group.candidates.length})</h3>
     {#each group.candidates as c (c.id)}
       <article class="candidate" aria-labelledby="cand-{c.id}">
         <div class="candidate-head">
-          <h4 id="cand-{c.id}">{briefName(c.left)} and {briefName(c.right)}</h4>
-          <span class="muted small">Score {c.score.toFixed(2)}{c.created_by_user ? " · made by hand" : ""}</span>
+          <h4 id="cand-{c.id}">{t("matches.pair", { left: briefName(c.left), right: briefName(c.right) })}</h4>
+          <span class="muted small">{t("matches.score", { score: new Intl.NumberFormat(intlTag(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(c.score) })}{c.created_by_user ? ` · ${t("matches.byHand")}` : ""}</span>
         </div>
         <div class="pair">
           {#each [c.left, c.right] as rec, side (side)}
             <div>
-              <h5 class="visually-hidden">{side === 0 ? "First record" : "Second record"}</h5>
+              <h5 class="visually-hidden">{side === 0 ? t("matches.first") : t("matches.second")}</h5>
               <dl>
-                {#each FIELDS as [label, get] (label)}
-                  <dt>{label}</dt>
-                  <dd>{rec ? (get(rec) ?? "(blank)") : "(not found)"}</dd>
+                {#each FIELDS as [key, label, get] (key)}
+                  <dt>{columnLabel(key, label)}</dt>
+                  <dd>{rec ? (get(rec) ?? t("common.blank")) : t("common.notFound")}</dd>
                 {/each}
               </dl>
             </div>
           {/each}
         </div>
         {#if c.signals.length}
-          <ul class="signals" aria-label="Why this was suggested">
+          <ul class="signals" aria-label={t("matches.why")}>
             {#each c.signals as s (s.name)}<li>{humanSignal(s.name, s.value)}</li>{/each}
           </ul>
         {/if}
@@ -136,46 +135,51 @@
           <p class="status status-info" role="status">
             <Clock size={14} aria-hidden="true" />
             <span>
-              {c.pending.sent ? "Sent" : "Queued"}: {c.pending.decision === "accept" ? c.effect : "Reject"}.
-              {c.pending.sent ? "Waiting for the operator." : "You can still change it."}
+              {c.pending.sent
+                ? c.pending.decision === "accept"
+                  ? t("matches.sentAccept", { effect: kindEffect(c.kind) })
+                  : t("matches.sentReject")
+                : c.pending.decision === "accept"
+                  ? t("matches.queuedAccept", { effect: kindEffect(c.kind) })
+                  : t("matches.queuedReject")}
             </span>
           </p>
         {/if}
         {#if c.merges && c.overlaps.length && !c.pending}
-          <p class="small muted"><TriangleAlert size={14} aria-hidden="true" /> Accepting also supersedes {c.overlaps.length} other suggestion{c.overlaps.length === 1 ? "" : "s"}.</p>
+          <p class="small muted"><TriangleAlert size={14} aria-hidden="true" /> {t("matches.supersedes", { n: c.overlaps.length })}</p>
         {/if}
         {#if c.already_merged}
-          <p class="small muted"><TriangleAlert size={14} aria-hidden="true" /> These records already resolve to one record, so there is nothing left to accept. You can reject the suggestion.</p>
+          <p class="small muted"><TriangleAlert size={14} aria-hidden="true" /> {t("matches.alreadyMerged")}</p>
         {/if}
         <div class="candidate-actions">
-          <button type="button" class="primary" disabled={c.pending?.sent || c.already_merged} onclick={() => accept(c)}>Accept: {c.effect}</button>
-          <button type="button" disabled={c.pending?.sent} onclick={() => decide(c, "reject")}>Reject</button>
-          {#if !c.pending}<button type="button" onclick={() => skip(c)}>Skip</button>{/if}
+          <button type="button" class="primary" disabled={c.pending?.sent || c.already_merged} onclick={() => accept(c)}>{t("matches.accept", { effect: kindEffect(c.kind) })}</button>
+          <button type="button" disabled={c.pending?.sent} onclick={() => decide(c, "reject")}>{t("matches.reject")}</button>
+          {#if !c.pending}<button type="button" onclick={() => skip(c)}>{t("matches.skip")}</button>{/if}
         </div>
       </article>
     {:else}
-      <p class="muted">None.</p>
+      <p class="muted">{t("common.none")}</p>
     {/each}
   {/each}
 
-  <h3 class="kind-title">Merge history</h3>
+  <h3 class="kind-title">{t("matches.history")}</h3>
   <p class="muted small">
-    <label class="check"><input type="checkbox" bind:checked={showUndone} /> Show merges that were undone</label>
+    <label class="check"><input type="checkbox" bind:checked={showUndone} /> {t("matches.showUndone")}</label>
   </p>
   {#if merges.length === 0}
-    <p class="muted">No merges.</p>
+    <p class="muted">{t("matches.noMerges")}</p>
   {:else}
     <ul class="plain">
       {#each merges as m (m.id)}
         <li class="candidate">
           <div class="candidate-head">
-            <span><GitMerge size={14} aria-hidden="true" /> <strong>{briefName(m.merged)}</strong> was merged into <strong>{briefName(m.survivor)}</strong></span>
-            <span class="muted small">{m.merged_by ?? "operator"}, {brussels(m.merged_at)}</span>
+            <span><GitMerge size={14} aria-hidden="true" /> <strong>{t("matches.mergedInto", { merged: briefName(m.merged), survivor: briefName(m.survivor) })}</strong></span>
+            <span class="muted small">{t("matches.byAt", { by: m.merged_by ?? t("matches.operator"), when: brussels(m.merged_at) })}</span>
           </div>
           {#if m.undone_at}
-            <p class="muted small">Undone by {m.undone_by ?? "operator"}, {brussels(m.undone_at)}. The pair is not suggested again.</p>
+            <p class="muted small">{t("matches.undone", { by: m.undone_by ?? t("matches.operator"), when: brussels(m.undone_at) })}</p>
           {:else}
-            <button type="button" onclick={() => (undoing = m)}>Undo merge…</button>
+            <button type="button" onclick={() => (undoing = m)}>{t("matches.undoButton")}</button>
           {/if}
         </li>
       {/each}
@@ -183,32 +187,24 @@
   {/if}
 </div>
 
-<Sheet open={confirm !== null} title="Accept this merge?" id="confirm-accept" onclose={() => (confirm = null)}>
+<Sheet open={confirm !== null} title={t("matches.confirmTitle")} id="confirm-accept" onclose={() => (confirm = null)}>
   {#if confirm}
-    <p>
-      <strong>{briefName(confirm.left)}</strong> and <strong>{briefName(confirm.right)}</strong> become one record.
-    </p>
+    <p>{t("matches.confirmText", { left: briefName(confirm.left), right: briefName(confirm.right) })}</p>
     <OverlapList overlaps={confirm.overlaps} />
     <div class="sheet-actions">
-      <button type="button" onclick={() => (confirm = null)}>Cancel</button>
-      <button type="button" class="primary" onclick={() => confirm && decide(confirm, "accept")}>Accept and merge</button>
+      <button type="button" onclick={() => (confirm = null)}>{t("common.cancel")}</button>
+      <button type="button" class="primary" onclick={() => confirm && decide(confirm, "accept")}>{t("matches.confirmButton")}</button>
     </div>
   {/if}
 </Sheet>
 
-<Sheet open={undoing !== null} title="Undo this merge?" id="confirm-undo" onclose={() => (undoing = null)}>
+<Sheet open={undoing !== null} title={t("matches.undoTitle")} id="confirm-undo" onclose={() => (undoing = null)}>
   {#if undoing}
-    <p>
-      <strong>{briefName(undoing.merged)}</strong> comes back as its own record, separate from <strong>{briefName(undoing.survivor)}</strong>,
-      once the operator has applied your request.
-    </p>
-    <p class="muted">
-      The pair will not be suggested again: the suggestion that led to this merge is closed as rejected. If it was a mistake, use
-      "Match with…" on one of the records to link them again.
-    </p>
+    <p>{t("matches.undoText", { merged: briefName(undoing.merged), survivor: briefName(undoing.survivor) })}</p>
+    <p class="muted">{t("matches.undoHint")}</p>
     <div class="sheet-actions">
-      <button type="button" onclick={() => (undoing = null)}>Cancel</button>
-      <button type="button" class="primary" onclick={() => undoing && undo(undoing)}>Request undo</button>
+      <button type="button" onclick={() => (undoing = null)}>{t("common.cancel")}</button>
+      <button type="button" class="primary" onclick={() => undoing && undo(undoing)}>{t("matches.undoConfirm")}</button>
     </div>
   {/if}
 </Sheet>

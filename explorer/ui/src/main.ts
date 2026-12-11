@@ -13,7 +13,10 @@ async function boot() {
       peekSeq: p.has("mockPeek") ? Number(p.get("mockPeek")) : undefined,
       proposals: p.has("mockRows") ? Number(p.get("mockRows")) : undefined,
       offline: p.has("mockOffline"),
-      settings: p.get("mockRoot") === "none" ? { shared_root: null } : undefined,
+      settings: {
+        ...(p.get("mockRoot") === "none" ? { shared_root: null } : {}),
+        ...(p.has("mockLang") ? { language: p.get("mockLang")! } : {}),
+      },
     });
   }
   mount(App, { target: document.getElementById("app")! });

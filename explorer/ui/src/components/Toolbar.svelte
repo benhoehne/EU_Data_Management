@@ -13,12 +13,13 @@
   import { app } from "../lib/app-state.svelte";
   import { browse } from "../lib/browse.svelte";
   import { edits } from "../lib/edit.svelte";
+  import { t } from "../lib/i18n/index.svelte";
   import { ui } from "../lib/ui.svelte";
   import ColumnsPanel from "./ColumnsPanel.svelte";
   import FiltersPanel from "./FiltersPanel.svelte";
   import Popover from "./Popover.svelte";
 
-  const TITLES = { proposals: "Proposals", projects: "Projects", matches: "Match suggestions", conflicts: "Conflicts" } as const;
+  const TITLES = { proposals: "nav.proposals", projects: "nav.projects", matches: "nav.matches", conflicts: "nav.conflicts" } as const;
   const isList = $derived(app.view === "proposals" || app.view === "projects");
   const hasPi = $derived(!!browse.meta?.columns.some((c) => c.key === "field:pi"));
 
@@ -37,7 +38,7 @@
 </script>
 
 <header class="toolbar">
-  <h1 id="view-title" class="toolbar-title">{TITLES[app.view]}</h1>
+  <h1 id="view-title" class="toolbar-title">{t(TITLES[app.view])}</h1>
   <form
     role="search"
     class="search"
@@ -51,8 +52,8 @@
     <input
       id="search"
       type="search"
-      aria-label="Search"
-      placeholder="Search acronym, title, PI, ID"
+      aria-label={t("toolbar.search")}
+      placeholder={t("toolbar.searchPlaceholder")}
       autocomplete="off"
       value={text}
       oninput={(e) => typed(e.currentTarget.value)}
@@ -68,7 +69,7 @@
         aria-haspopup="dialog"
         aria-expanded={ui.filtersOpen}
         aria-controls="filters-panel"
-        title="Filters"
+        title={t("toolbar.filters")}
         disabled={!isList}
         onclick={() => {
           ui.columnsOpen = false;
@@ -76,11 +77,11 @@
         }}
       >
         <SlidersHorizontal size={16} aria-hidden="true" />
-        <span class="tool-label">Filters</span>
-        {#if browse.filterCount}<span class="badge">{browse.filterCount}<span class="visually-hidden"> active</span></span>{/if}
+        <span class="tool-label">{t("toolbar.filters")}</span>
+        {#if browse.filterCount}<span class="badge">{browse.filterCount}<span class="visually-hidden"> {t("toolbar.active")}</span></span>{/if}
       </button>
       {#if ui.filtersOpen}
-        <Popover id="filters-panel" label="Filters" onclose={() => (ui.filtersOpen = false)}><FiltersPanel /></Popover>
+        <Popover id="filters-panel" label={t("toolbar.filters")} onclose={() => (ui.filtersOpen = false)}><FiltersPanel /></Popover>
       {/if}
     </div>
 
@@ -91,7 +92,7 @@
         aria-haspopup="dialog"
         aria-expanded={ui.columnsOpen}
         aria-controls="columns-panel"
-        title="Columns"
+        title={t("toolbar.columns")}
         disabled={!isList}
         onclick={() => {
           ui.filtersOpen = false;
@@ -99,10 +100,10 @@
         }}
       >
         <Columns3 size={16} aria-hidden="true" />
-        <span class="tool-label">Columns</span>
+        <span class="tool-label">{t("toolbar.columns")}</span>
       </button>
       {#if ui.columnsOpen}
-        <Popover id="columns-panel" label="Columns" onclose={() => (ui.columnsOpen = false)}><ColumnsPanel /></Popover>
+        <Popover id="columns-panel" label={t("toolbar.columns")} onclose={() => (ui.columnsOpen = false)}><ColumnsPanel /></Popover>
       {/if}
     </div>
 
@@ -112,11 +113,11 @@
         class="tool"
         aria-pressed={browse.piMissing}
         disabled={!isList}
-        title="Show only rows without a PI"
+        title={t("toolbar.piMissingTip")}
         onclick={() => browse.setPiMissing(!browse.piMissing)}
       >
         <UserRoundX size={16} aria-hidden="true" />
-        <span class="tool-label">PI missing</span>
+        <span class="tool-label">{t("toolbar.piMissing")}</span>
       </button>
     {/if}
 
@@ -125,23 +126,23 @@
       class="tool"
       class:primary={edits.unsent > 0}
       disabled={edits.unsent === 0 || edits.sending}
-      title="Send your changes to the shared folder (⌘S / Ctrl+S)"
+      title={t("toolbar.sendTip")}
       onclick={() => edits.send()}
     >
       <Send size={16} aria-hidden="true" />
-      <span class="tool-label">Send changes</span>
-      {#if edits.unsent}<span class="badge">{edits.unsent}<span class="visually-hidden"> unsent</span></span>{/if}
+      <span class="tool-label">{t("toolbar.send")}</span>
+      {#if edits.unsent}<span class="badge">{edits.unsent}<span class="visually-hidden"> {t("toolbar.unsent")}</span></span>{/if}
     </button>
 
     <button
       type="button"
       class="tool"
       disabled={!isList || browse.total === 0 || browse.piMissing}
-      title={browse.piMissing ? "Export is off while PI missing is on: it would export all rows. Turn PI missing off first." : "Export"}
+      title={browse.piMissing ? t("toolbar.exportOffPi") : t("toolbar.export")}
       onclick={() => (ui.exportOpen = true)}
     >
       <Download size={16} aria-hidden="true" />
-      <span class="tool-label">Export</span>
+      <span class="tool-label">{t("toolbar.export")}</span>
     </button>
   </div>
 </header>

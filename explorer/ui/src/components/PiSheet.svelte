@@ -5,6 +5,7 @@
   import { browse } from "../lib/browse.svelte";
   import { count } from "../lib/format";
   import { edits } from "../lib/edit.svelte";
+  import { msg, t } from "../lib/i18n/index.svelte";
   import { ui } from "../lib/ui.svelte";
   import Sheet from "./Sheet.svelte";
 
@@ -42,22 +43,16 @@
     if (failed) return (problem = failed);
     ui.piOpen = false;
     browse.clearMarks();
-    edits.notice = {
-      kind: "info",
-      text: text.trim()
-        ? `PI “${text.trim()}” queued for ${count(ids.length)} row${ids.length === 1 ? "" : "s"}. Send changes to share it.`
-        : `PI cleared for ${count(ids.length)} row${ids.length === 1 ? "" : "s"}. Send changes to share it.`,
-    };
+    edits.notice = text.trim()
+      ? msg("info", "pi.queued", { pi: text.trim(), n: ids.length })
+      : msg("info", "pi.cleared", { n: ids.length });
   }
 </script>
 
-<Sheet open={ui.piOpen} title={ids.length === 1 ? "Set PI" : `Set PI for ${count(ids.length)} rows`} id="pi" onclose={() => (ui.piOpen = false)}>
+<Sheet open={ui.piOpen} title={ids.length === 1 ? t("pi.title") : t("pi.titleN", { n: count(ids.length) })} id="pi" onclose={() => (ui.piOpen = false)}>
   <form onsubmit={submit} novalidate>
-    <p class="muted">
-      The same name for {ids.length === 1 ? "this row" : `all ${count(ids.length)} rows`}. It goes out as one file with one change per row.
-      Rows that already have exactly this PI are skipped.
-    </p>
-    <label class="field">PI
+    <p class="muted">{ids.length === 1 ? t("pi.introOne") : t("pi.introMany", { n: count(ids.length) })}</p>
+    <label class="field">{t("pi.label")}
       <input
         type="text"
         bind:value={text}
@@ -71,14 +66,14 @@
     </label>
     <datalist id="pi-sheet-list">{#each options as o (o.value)}<option value={o.value}>{o.value} ({o.count})</option>{/each}</datalist>
     {#if !text.trim()}
-      <p class="small muted">Leave empty to clear the PI of the selected rows.</p>
+      <p class="small muted">{t("pi.clearHint")}</p>
     {/if}
     {#if problem}
-      <p class="status status-error" role="alert"><TriangleAlert size={16} aria-hidden="true" /> <span><strong>Error:</strong> {problem}</span></p>
+      <p class="status status-error" role="alert"><TriangleAlert size={16} aria-hidden="true" /> <span><strong>{t("status.error")}</strong> {problem}</span></p>
     {/if}
     <div class="sheet-actions">
-      <button type="button" onclick={() => (ui.piOpen = false)}>Cancel</button>
-      <button type="submit" class="primary" disabled={busy || ids.length === 0}>{text.trim() ? "Set PI" : "Clear PI"}</button>
+      <button type="button" onclick={() => (ui.piOpen = false)}>{t("common.cancel")}</button>
+      <button type="submit" class="primary" disabled={busy || ids.length === 0}>{text.trim() ? t("pi.set") : t("pi.clear")}</button>
     </div>
   </form>
 </Sheet>

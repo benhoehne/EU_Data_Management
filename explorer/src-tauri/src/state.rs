@@ -40,6 +40,8 @@ pub struct AppState {
     pub queue: Mutex<Option<PendingQueue>>,
     /// Why the last `reconcile` against a new snapshot failed (shown in the status line).
     pub reconcile_error: Mutex<Option<String>>,
+    /// Resolved interface language (`en`, `de`, `fr`, `es`) of the native menu and the window titles.
+    pub ui_language: Mutex<String>,
     pub http: HttpClient,
     pub github: GithubChannel,
 }
@@ -53,6 +55,8 @@ impl AppState {
         let public_key = parse_public_key(PUBLIC_KEY).map_err(|e| e.to_string())?;
         let settings = Settings::load(&config_dir);
         let prefs = Prefs::load(&config_dir);
+        // an explicit choice is known now; `system` is resolved by the UI (it knows the OS language)
+        let initial_language = crate::menu::known_language(&prefs.language).to_string();
         let http =
             HttpClient::new(&format!("EU-Data-Explorer/{version}")).map_err(|e| e.to_string())?;
         Ok(Self {
@@ -65,6 +69,7 @@ impl AppState {
             current: Mutex::new(None),
             queue: Mutex::new(None),
             reconcile_error: Mutex::new(None),
+            ui_language: Mutex::new(initial_language),
             http,
             github: GithubChannel::official(),
             version,

@@ -10,15 +10,10 @@
   import { tick } from "svelte";
   import FieldEditor from "./FieldEditor.svelte";
   import { brussels, cellText } from "../lib/format";
+  import { columnLabel, t, tOptional } from "../lib/i18n/index.svelte";
   import { ui } from "../lib/ui.svelte";
 
-  const RELATION: Record<string, string> = {
-    project: "Linked project",
-    proposal: "Linked proposal",
-    resubmission: "Resubmission",
-    merged_from: "Merged into this record",
-    merged_into: "Merged into",
-  };
+  const relation = (key: string) => tOptional(`relation.${key}`) ?? key;
 
   const detail = $derived(browse.detail);
   const open = $derived(ui.inspectorOpen);
@@ -74,7 +69,7 @@
 <aside
   class="inspector"
   class:open
-  aria-label="Inspector"
+  aria-label={t("inspector.aria")}
   inert={!open}
   tabindex="-1"
   bind:this={panel}
@@ -87,82 +82,82 @@
 >
   <div class="inspector-inner">
     <div class="inspector-head">
-      <button type="button" class="icon-btn" aria-label="Close inspector" onclick={() => (ui.inspectorOpen = false)}>
+      <button type="button" class="icon-btn" aria-label={t("inspector.close")} onclick={() => (ui.inspectorOpen = false)}>
         <X size={16} aria-hidden="true" />
       </button>
     </div>
 
     {#if browse.detailError}
-      <p class="status status-error" role="alert"><strong>Error:</strong> {browse.detailError}</p>
+      <p class="status status-error" role="alert"><strong>{t("status.error")}</strong> {browse.detailError}</p>
     {:else if !detail}
-      <p class="muted">{browse.selectedId ? "Loading…" : "Select a row to see its details."}</p>
+      <p class="muted">{browse.selectedId ? t("common.loading") : t("inspector.select")}</p>
     {:else}
-      <h2 class="inspector-title">{header?.acronym ?? "(no acronym)"}</h2>
-      <p class="muted">{detail.entity === "projects" ? "Project" : "Proposal"} · {header?.number ?? ""}</p>
+      <h2 class="inspector-title">{header?.acronym ?? t("inspector.noAcronym")}</h2>
+      <p class="muted">{detail.entity === "projects" ? t("inspector.project") : t("inspector.proposal")} · {header?.number ?? ""}</p>
       <p class="inspector-subtitle">{header?.title ?? ""}</p>
 
       {#if detail.merged_into}
         <p class="notice">
           <Info size={16} aria-hidden="true" />
-          <span><strong>Merged:</strong> this record was merged into another one and is hidden from the list.</span>
+          <span><strong>{t("inspector.merged")}</strong> {t("inspector.mergedText")}</span>
         </p>
       {/if}
 
       <section aria-labelledby="i-details">
-        <h3 id="i-details">Details</h3>
+        <h3 id="i-details">{t("inspector.details")}</h3>
         <dl>
           {#each fields as field (field.key)}
             {@const col = columns.find((c) => c.key === field.key)}
-            {@const t = col ? cellText(col, field.value) : (field.value as string | null)}
-            <dt>{field.label}</dt>
+            {@const text = col ? cellText(col, field.value) : (field.value as string | null)}
+            <dt>{columnLabel(field.key, field.label)}</dt>
             <dd class:num={col?.kind === "money" || col?.kind === "int"}>
-              {#if t === null}<span class="muted">(blank)</span>{:else}{t}{/if}
+              {#if text === null}<span class="muted">{t("common.blank")}</span>{:else}{text}{/if}
             </dd>
           {/each}
         </dl>
       </section>
 
       <section aria-labelledby="i-user">
-        <h3 id="i-user">User fields</h3>
+        <h3 id="i-user">{t("inspector.userFields")}</h3>
         {#if edits.state && edits.stateFor === browse.selectedId && edits.state.fields.length}
           {#each edits.state.fields as f (f.field.id)}
             <FieldEditor field={f} />
           {/each}
         {:else if edits.state && edits.stateFor === browse.selectedId}
-          <p class="muted">No user fields defined.</p>
+          <p class="muted">{t("inspector.noUserFields")}</p>
         {:else}
-          <p class="muted">Loading…</p>
+          <p class="muted">{t("common.loading")}</p>
         {/if}
-        <button type="button" class="link small" onclick={() => (ui.addFieldOpen = true)}>Add field…</button>
+        <button type="button" class="link small" onclick={() => (ui.addFieldOpen = true)}>{t("inspector.addField")}</button>
       </section>
 
       <section aria-labelledby="i-partners">
-        <h3 id="i-partners">Partners ({detail.partners.length})</h3>
+        <h3 id="i-partners">{t("inspector.partners", { n: detail.partners.length })}</h3>
         {#if detail.partners.length}
           <ul class="plain">
             {#each detail.partners as p, i (i)}
               <li>
-                <strong>{p.name ?? "(unnamed)"}</strong>{#if p.own} <span class="tag">our organisation</span>{/if}
+                <strong>{p.name ?? t("inspector.unnamed")}</strong>{#if p.own} <span class="tag">{t("inspector.ownOrg")}</span>{/if}
                 <div class="muted small">
                   {[p.role, p.country, p.pic].filter(Boolean).join(" · ")}
-                  {#if p.total_cost !== null} · cost {money(p.total_cost)}{/if}
-                  {#if p.requested_ec !== null} · EC {money(p.requested_ec)}{/if}
+                  {#if p.total_cost !== null} · {t("inspector.cost", { value: money(p.total_cost) })}{/if}
+                  {#if p.requested_ec !== null} · {t("inspector.ec", { value: money(p.requested_ec) })}{/if}
                 </div>
               </li>
             {/each}
           </ul>
         {:else}
-          <p class="muted">No partners listed.</p>
+          <p class="muted">{t("inspector.noPartners")}</p>
         {/if}
       </section>
 
       <section aria-labelledby="i-links">
-        <h3 id="i-links">Linked records</h3>
+        <h3 id="i-links">{t("inspector.links")}</h3>
         {#if detail.links.length}
           <ul class="plain">
             {#each detail.links as l (l.relation + l.id)}
               <li>
-                <span class="muted small">{RELATION[l.relation] ?? l.relation}</span><br />
+                <span class="muted small">{relation(l.relation)}</span><br />
                 <button type="button" class="link" onclick={() => app.openRecord(l.entity, l.id, l.acronym)}>
                   {l.acronym ?? l.id}
                 </button>
@@ -171,19 +166,19 @@
             {/each}
           </ul>
         {:else}
-          <p class="muted">No linked records.</p>
+          <p class="muted">{t("inspector.noLinks")}</p>
         {/if}
       </section>
 
       <section aria-labelledby="i-history">
-        <h3 id="i-history">Version history</h3>
+        <h3 id="i-history">{t("inspector.history")}</h3>
         {#if detail.history.length}
           <ul class="plain">
             {#each detail.history as h, i (i)}
               <li>
                 <span class="muted small">{brussels(h.at)}{h.by ? ` · ${h.by}` : ""}</span><br />
                 {#if h.kind === "edit"}
-                  {h.field}: {h.old ?? "(blank)"} → {h.new ?? "(blank)"}
+                  {t("inspector.historyEdit", { field: h.field ?? "", old: h.old ?? t("common.blank"), new: h.new ?? t("common.blank") })}
                 {:else}
                   {h.detail}
                 {/if}
@@ -191,20 +186,20 @@
             {/each}
           </ul>
         {:else}
-          <p class="muted">No recorded changes. Portal versions are shown above (Version, First imported, Changed).</p>
+          <p class="muted">{t("inspector.noHistory")}</p>
         {/if}
       </section>
 
       <section aria-labelledby="i-acr">
-        <h3 id="i-acr">Acronym history</h3>
+        <h3 id="i-acr">{t("inspector.acronyms")}</h3>
         {#if detail.acronyms.length}
           <ul class="plain">
             {#each detail.acronyms as a (a.acronym)}
-              <li>{a.acronym} <span class="muted small">· {brussels(a.first_seen_at)} to {brussels(a.last_seen_at)}</span></li>
+              <li>{a.acronym} <span class="muted small">· {t("inspector.acronymRange", { from: brussels(a.first_seen_at), to: brussels(a.last_seen_at) })}</span></li>
             {/each}
           </ul>
         {:else}
-          <p class="muted">No earlier acronyms.</p>
+          <p class="muted">{t("inspector.noAcronyms")}</p>
         {/if}
       </section>
     {/if}

@@ -8,6 +8,7 @@
   import { app } from "../lib/app-state.svelte";
   import { browse } from "../lib/browse.svelte";
   import { brussels, count } from "../lib/format";
+  import { columnLabel, msg, statusText, t } from "../lib/i18n/index.svelte";
   import type { StatusMessage } from "../lib/types";
   import { ui } from "../lib/ui.svelte";
 
@@ -18,14 +19,22 @@
 
   const sortLabel = $derived.by(() => {
     const key = browse.sort?.key;
-    if (!key) return "default order";
-    const label = browse.meta?.columns.find((c) => c.key === key)?.label ?? key;
-    return `${label}, ${browse.sort?.dir === "desc" ? "descending" : "ascending"}`;
+    if (!key) return t("export.sortDefault");
+    const column = browse.meta?.columns.find((c) => c.key === key);
+    const column_ = column ? columnLabel(column.key, column.label) : key;
+    return t(browse.sort?.dir === "desc" ? "export.sortDesc" : "export.sortAsc", { column: column_ });
   });
 
   const sep = $derived(
-    { ";": "semicolon (;)", ",": "comma (,)", "\t": "tab", "|": "bar (|)" }[app.settings?.csv_separator ?? ";"] ?? "semicolon (;)",
+    t(({ ";": "sep.semicolon", ",": "sep.comma", "\t": "sep.tab", "|": "sep.bar" } as const)[app.settings?.csv_separator as ";" | "," | "\t" | "|"] ?? "sep.semicolon"),
   );
+
+  /** Column headers of the file in the app language, by column key (user-defined fields keep their label). */
+  function headers(): Record<string, string> {
+    const map: Record<string, string> = { local_id: t("col.local_id") };
+    for (const c of browse.meta?.columns ?? []) if (!c.key.startsWith("field:")) map[c.key] = columnLabel(c.key, c.label);
+    return map;
+  }
 
   $effect(() => {
     if (ui.exportOpen && !dialog.open) {
@@ -40,13 +49,12 @@
     busy = true;
     result = null;
     try {
-      const outcome = await api.exportRows(browse.request(1), format);
+      const outcome = await api.exportRows(browse.request(1), format, headers());
       result = outcome.saved
-        ? {
-            kind: "ok",
-            text: `${count(outcome.rows)} rows saved to ${outcome.saved}${outcome.companion ? ` (filter summary: ${outcome.companion})` : ""}`,
-          }
-        : { kind: "info", text: "Export cancelled." };
+        ? outcome.companion
+          ? msg("ok", "export.savedWithSummary", { rows: outcome.rows, path: outcome.saved, summary: outcome.companion })
+          : msg("ok", "export.saved", { rows: outcome.rows, path: outcome.saved })
+        : msg("info", "export.cancelled");
     } catch (e) {
       result = { kind: "error", text: errorText(e) };
     } finally {
@@ -61,26 +69,25 @@
   aria-labelledby="export-title"
   onclose={() => (ui.exportOpen = false)}
 >
-  <h2 id="export-title">Export rows</h2>
+  <h2 id="export-title">{t("export.title")}</h2>
   <p>
-    <strong>{count(browse.total)}</strong> of {count(browse.unfilteredTotal)} rows, all of the filter (not only the rows
-    on screen), {browse.shown.length} visible columns, sorted by {sortLabel}.
+    {t("export.intro", { shown: count(browse.total), total: browse.unfilteredTotal, columns: browse.shown.length, sort: sortLabel })}
   </p>
 
   <fieldset>
-    <legend>Format</legend>
-    <label class="check"><input type="radio" name="format" value="xlsx" bind:group={format} /> Excel workbook (.xlsx)
-      <span class="muted small">real numbers and dates, filter on a second sheet</span></label>
-    <label class="check"><input type="radio" name="format" value="csv" bind:group={format} /> CSV (.csv)
-      <span class="muted small">UTF-8, separator {sep}, decimal "{app.settings?.csv_decimal ?? ","}" - change in Settings; filter in a companion .txt</span></label>
+    <legend>{t("export.format")}</legend>
+    <label class="check"><input type="radio" name="format" value="xlsx" bind:group={format} /> {t("export.xlsx")}
+      <span class="muted small">{t("export.xlsxHint")}</span></label>
+    <label class="check"><input type="radio" name="format" value="csv" bind:group={format} /> {t("export.csv")}
+      <span class="muted small">{t("export.csvHint", { sep, decimal: app.settings?.csv_decimal ?? "," })}</span></label>
   </fieldset>
 
   <div class="filter-doc">
-    <h3>Filter documented in the file</h3>
+    <h3>{t("export.filterDoc")}</h3>
     <p class="selectable">
-      {browse.summary || "No filters"}<br />
+      {browse.summary || t("summary.none")}<br />
       <span class="muted">
-        {#if app.snapshot}Snapshot {app.snapshot.seq}, published {brussels(app.snapshot.published_at)} · {/if}Europe/Brussels
+        {#if app.snapshot}{t("export.snapshotPublished", { seq: app.snapshot.seq, when: brussels(app.snapshot.published_at) })} · {/if}Europe/Brussels
       </span>
     </p>
   </div>
@@ -88,14 +95,14 @@
   {#if result}
     <p class="status status-{result.kind}" role="status">
       {#if result.kind === "ok"}<CircleCheck size={16} aria-hidden="true" />{:else}<TriangleAlert size={16} aria-hidden="true" />{/if}
-      <span><strong>{result.kind === "ok" ? "OK:" : result.kind === "error" ? "Error:" : "Note:"}</strong> {result.text}</span>
+      <span><strong>{t(result.kind === "ok" ? "status.ok" : result.kind === "error" ? "status.error" : "status.note")}</strong> {statusText(result)}</span>
     </p>
   {/if}
 
   <div class="sheet-actions">
-    <button type="button" onclick={() => (ui.exportOpen = false)}>{result?.kind === "ok" ? "Close" : "Cancel"}</button>
+    <button type="button" onclick={() => (ui.exportOpen = false)}>{result?.kind === "ok" ? t("common.close") : t("common.cancel")}</button>
     <button type="button" class="primary" disabled={busy || browse.total === 0} onclick={run}>
-      {busy ? "Exporting…" : "Export…"}
+      {busy ? t("export.exporting") : t("export.run")}
     </button>
   </div>
 </dialog>

@@ -3,6 +3,7 @@ import { resetCommandGuard } from "../lib/commands";
 import { app } from "../lib/app-state.svelte";
 import { browse } from "../lib/browse.svelte";
 import { edits } from "../lib/edit.svelte";
+import { applyLanguagePref } from "../lib/i18n/index.svelte";
 import { ui } from "../lib/ui.svelte";
 import { createBackend, type MockOptions } from "../mock/backend";
 
@@ -14,6 +15,7 @@ export function useMock(options: MockOptions = { proposals: 30, projects: 5 }) {
 
 /** The state objects are singletons (one per window); tests start from a clean slate. */
 export function resetState() {
+  applyLanguagePref("en");
   resetCommandGuard();
   app.view = "proposals";
   app.settings = null;

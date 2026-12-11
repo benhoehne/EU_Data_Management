@@ -28,6 +28,8 @@ pub struct SettingsView {
     pub cache_dir: String,
     pub csv_separator: String,
     pub csv_decimal: String,
+    /// `system`, `en`, `de`, `fr` or `es`.
+    pub language: String,
     pub auto_update_check: bool,
 }
 
@@ -45,6 +47,7 @@ fn view(state: &AppState) -> SettingsView {
         cache_dir: state.cache_dir.to_string_lossy().into_owned(),
         csv_separator: prefs.csv_separator.clone(),
         csv_decimal: prefs.csv_decimal.clone(),
+        language: prefs.language.clone(),
         auto_update_check: prefs.auto_update_check,
     }
 }
@@ -124,6 +127,29 @@ pub async fn save_csv_options(
     Ok(view(&state))
 }
 
+/// The interface language preference (`system` or a language code); tells every window.
+#[tauri::command]
+pub async fn save_language(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    language: String,
+) -> CmdResult<SettingsView> {
+    if !crate::prefs::LANGUAGE_CHOICES.contains(&language.as_str()) {
+        return Err(format!("unknown language {language:?}"));
+    }
+    {
+        let mut prefs = state.prefs.lock().expect("prefs lock");
+        let candidate = Prefs {
+            language,
+            ..prefs.clone()
+        };
+        candidate.save(&state.config_dir).map_err(err)?;
+        *prefs = candidate;
+    }
+    notify_settings_changed(&app);
+    Ok(view(&state))
+}
+
 /// "Check for updates automatically" (B7). Takes effect at once: the main window reads it.
 #[tauri::command]
 pub async fn save_auto_update_check(
@@ -142,6 +168,25 @@ pub async fn save_auto_update_check(
     }
     notify_settings_changed(&app);
     Ok(view(&state))
+}
+
+/// The UI tells the shell which language it resolved (`system` depends on the OS): the native
+/// menu is rebuilt and the titles of open windows follow. Unchanged language = nothing to do.
+#[tauri::command]
+pub async fn set_ui_language(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    language: String,
+) -> CmdResult<()> {
+    let language = crate::menu::known_language(&language).to_string();
+    {
+        let mut current = state.ui_language.lock().expect("language lock");
+        if *current == language {
+            return Ok(());
+        }
+        current.clone_from(&language);
+    }
+    crate::windows::apply_language(&app, &language).map_err(err)
 }
 
 /// Tells every window (the main window reloads its snapshot) that the settings changed.

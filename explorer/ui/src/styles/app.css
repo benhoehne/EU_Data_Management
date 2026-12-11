@@ -320,3 +320,14 @@ table.three th { font-size: var(--text-footnote); color: var(--label-2); font-we
   .toolbar .tool-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .toolbar-title { font-size: var(--text-subhead); }
 }
+/* the same, earlier, for languages whose button labels are longer than the English ones (measured: the
+   toolbar needs about 880 px in de, 925 in es and 1000 in fr before the search field would be squeezed out) */
+@container content (max-width: 920px) {
+  :lang(de) .toolbar .tool-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@container content (max-width: 960px) {
+  :lang(es) .toolbar .tool-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@container content (max-width: 1040px) {
+  :lang(fr) .toolbar .tool-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}

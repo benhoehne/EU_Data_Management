@@ -5,6 +5,7 @@
   import CircleArrowUp from "@lucide/svelte/icons/circle-arrow-up";
   import { api } from "../lib/api";
   import { app } from "../lib/app-state.svelte";
+  import { t } from "../lib/i18n/index.svelte";
 
   async function install() {
     try {
@@ -18,9 +19,9 @@
 <div class="update-notice" class:shown={app.updateOffer && !app.updateNoticeDismissed} role="status">
   {#if app.updateOffer && !app.updateNoticeDismissed}
     <CircleArrowUp size={16} aria-hidden="true" />
-    <span>Update available: version {app.updateOffer.version} of EU Data Explorer.</span>
-    <button type="button" class="primary" onclick={install}>Install…</button>
-    <button type="button" onclick={() => (app.updateNoticeDismissed = true)}>Later</button>
+    <span>{t("update.notice", { version: app.updateOffer.version })}</span>
+    <button type="button" class="primary" onclick={install}>{t("update.install")}</button>
+    <button type="button" onclick={() => (app.updateNoticeDismissed = true)}>{t("update.later")}</button>
   {/if}
 </div>
 

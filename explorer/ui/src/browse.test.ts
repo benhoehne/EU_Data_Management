@@ -81,7 +81,8 @@ describe("formatting", () => {
     expect(cellText({ kind: "text" }, null)).toBeNull();
     expect(cellText({ kind: "money" }, 5)).toMatch(/^5[.,]00$/);
     expect(cellText({ kind: "int" }, 7)).toBe("7");
-    expect(cellText({ kind: "day" }, "2026-03-09")).toBe("2026-03-09");
+    expect(cellText({ kind: "day" }, "2026-03-09")).toBe("9 Mar 2026");
+    expect(cellText({ kind: "date_ms" }, "2026-03-09 14:05")).toBe("9 Mar 2026, 14:05");
     expect(count(null)).toBe("–");
     expect(columnWidth({ key: "title", kind: "text" })).toBeGreaterThan(columnWidth({ key: "x", kind: "int" }));
   });

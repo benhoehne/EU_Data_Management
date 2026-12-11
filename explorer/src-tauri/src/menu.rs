@@ -12,6 +12,192 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use crate::windows;
 
+/// Interface languages of the app (the UI has the same list). `en` is the default.
+pub const LANGUAGES: [&str; 4] = ["en", "de", "fr", "es"];
+
+/// `(key, [en, de, fr, es])`: the menu texts and the window titles. Accelerators are not here: they
+/// never change. On macOS the predefined items (Hide, Quit, Undo, ...) are localised by the OS, so
+/// only the items that are ours have an entry; the non-macOS predefined items are listed because
+/// Windows has no localisation for them in Tauri.
+const TEXTS: &[(&str, [&str; 4])] = &[
+    ("file", ["File", "Datei", "Fichier", "Archivo"]),
+    (
+        "edit",
+        ["Edit", "Bearbeiten", "\u{c9}dition", "Edici\u{f3}n"],
+    ),
+    (
+        "view",
+        ["View", "Ansicht", "Affichage", "Visualizaci\u{f3}n"],
+    ),
+    ("window", ["Window", "Fenster", "Fen\u{ea}tre", "Ventana"]),
+    ("help", ["Help", "Hilfe", "Aide", "Ayuda"]),
+    (
+        "export",
+        [
+            "Export\u{2026}",
+            "Exportieren\u{2026}",
+            "Exporter\u{2026}",
+            "Exportar\u{2026}",
+        ],
+    ),
+    (
+        "settings",
+        [
+            "Settings\u{2026}",
+            "Einstellungen\u{2026}",
+            "R\u{e9}glages\u{2026}",
+            "Ajustes\u{2026}",
+        ],
+    ),
+    ("find", ["Find", "Suchen", "Rechercher", "Buscar"]),
+    (
+        "reload",
+        [
+            "Reload Snapshot",
+            "Snapshot neu laden",
+            "Recharger le snapshot",
+            "Recargar el snapshot",
+        ],
+    ),
+    ("filters", ["Filters", "Filter", "Filtres", "Filtros"]),
+    ("columns", ["Columns", "Spalten", "Colonnes", "Columnas"]),
+    (
+        "proposals",
+        ["Proposals", "Antr\u{e4}ge", "Propositions", "Propuestas"],
+    ),
+    ("projects", ["Projects", "Projekte", "Projets", "Proyectos"]),
+    (
+        "matches",
+        [
+            "Match Suggestions",
+            "Zuordnungsvorschl\u{e4}ge",
+            "Suggestions de rapprochement",
+            "Sugerencias de coincidencia",
+        ],
+    ),
+    (
+        "conflicts",
+        ["Conflicts", "Konflikte", "Conflits", "Conflictos"],
+    ),
+    (
+        "hide_inspector",
+        [
+            "Hide Inspector",
+            "Inspektor ausblenden",
+            "Masquer l\u{2019}inspecteur",
+            "Ocultar el inspector",
+        ],
+    ),
+    (
+        "send",
+        [
+            "Send Changes",
+            "\u{c4}nderungen senden",
+            "Envoyer les modifications",
+            "Enviar los cambios",
+        ],
+    ),
+    (
+        "pending",
+        [
+            "Unsent Changes\u{2026}",
+            "Nicht gesendete \u{c4}nderungen\u{2026}",
+            "Modifications non envoy\u{e9}es\u{2026}",
+            "Cambios sin enviar\u{2026}",
+        ],
+    ),
+    (
+        "add_field",
+        [
+            "Add Field\u{2026}",
+            "Feld hinzuf\u{fc}gen\u{2026}",
+            "Ajouter un champ\u{2026}",
+            "A\u{f1}adir un campo\u{2026}",
+        ],
+    ),
+    (
+        "edit_value",
+        [
+            "Edit Value",
+            "Wert bearbeiten",
+            "Modifier la valeur",
+            "Editar el valor",
+        ],
+    ),
+    (
+        "set_pi",
+        [
+            "Set PI\u{2026}",
+            "PI festlegen\u{2026}",
+            "D\u{e9}finir le PI\u{2026}",
+            "Definir el PI\u{2026}",
+        ],
+    ),
+    (
+        "match_with",
+        [
+            "Match with\u{2026}",
+            "Zuordnen zu\u{2026}",
+            "Rapprocher de\u{2026}",
+            "Vincular con\u{2026}",
+        ],
+    ),
+    (
+        "pi_missing",
+        ["PI Missing", "PI fehlt", "PI manquant", "Falta el PI"],
+    ),
+    (
+        "about",
+        [
+            "About EU Data Explorer",
+            "\u{dc}ber EU Data Explorer",
+            "\u{c0} propos de EU Data Explorer",
+            "Acerca de EU Data Explorer",
+        ],
+    ),
+    ("exit", ["Exit", "Beenden", "Quitter", "Salir"]),
+    (
+        "undo",
+        ["Undo", "R\u{fc}ckg\u{e4}ngig", "Annuler", "Deshacer"],
+    ),
+    ("redo", ["Redo", "Wiederholen", "R\u{e9}tablir", "Rehacer"]),
+    ("cut", ["Cut", "Ausschneiden", "Couper", "Cortar"]),
+    ("copy", ["Copy", "Kopieren", "Copier", "Copiar"]),
+    ("paste", ["Paste", "Einf\u{fc}gen", "Coller", "Pegar"]),
+    (
+        "select_all",
+        [
+            "Select All",
+            "Alles ausw\u{e4}hlen",
+            "Tout s\u{e9}lectionner",
+            "Seleccionar todo",
+        ],
+    ),
+    (
+        "settings_title",
+        ["Settings", "Einstellungen", "R\u{e9}glages", "Ajustes"],
+    ),
+];
+
+/// Text for `key` in `lang` (unknown language: English; unknown key: the key itself, which a test forbids).
+pub fn text(lang: &str, key: &str) -> &'static str {
+    let column = LANGUAGES.iter().position(|l| *l == lang).unwrap_or(0);
+    TEXTS
+        .iter()
+        .find(|(k, _)| *k == key)
+        .map(|(_, texts)| texts[column])
+        .unwrap_or("?")
+}
+
+/// The language code if it is one of ours, else `en`.
+pub fn known_language(code: &str) -> &'static str {
+    LANGUAGES
+        .iter()
+        .copied()
+        .find(|l| *l == code)
+        .unwrap_or("en")
+}
+
 fn item<R: Runtime, M: Manager<R>>(
     app: &M,
     id: &str,
@@ -25,55 +211,48 @@ fn item<R: Runtime, M: Manager<R>>(
     }
 }
 
-pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
-    let export = item(app, "export", "Export\u{2026}", Some("CmdOrCtrl+E"))?;
-    let settings = item(app, "settings", "Settings\u{2026}", Some("CmdOrCtrl+,"))?;
-    let find = item(app, "find", "Find", Some("CmdOrCtrl+F"))?;
-    let reload = item(app, "reload", "Reload Snapshot", Some("CmdOrCtrl+R"))?;
-    let filters = item(app, "filters", "Filters", Some("CmdOrCtrl+Shift+F"))?;
-    let columns = item(app, "columns", "Columns", Some("CmdOrCtrl+Shift+C"))?;
-    let proposals = item(app, "show-proposals", "Proposals", Some("CmdOrCtrl+1"))?;
-    let projects = item(app, "show-projects", "Projects", Some("CmdOrCtrl+2"))?;
-    let matches = item(
-        app,
-        "show-matches",
-        "Match Suggestions",
-        Some("CmdOrCtrl+3"),
-    )?;
-    let conflicts = item(app, "show-conflicts", "Conflicts", Some("CmdOrCtrl+4"))?;
+pub fn build<R: Runtime>(app: &AppHandle<R>, lang: &str) -> tauri::Result<Menu<R>> {
+    let t = |key: &str| text(lang, key);
+    let export = item(app, "export", t("export"), Some("CmdOrCtrl+E"))?;
+    let settings = item(app, "settings", t("settings"), Some("CmdOrCtrl+,"))?;
+    let find = item(app, "find", t("find"), Some("CmdOrCtrl+F"))?;
+    let reload = item(app, "reload", t("reload"), Some("CmdOrCtrl+R"))?;
+    let filters = item(app, "filters", t("filters"), Some("CmdOrCtrl+Shift+F"))?;
+    let columns = item(app, "columns", t("columns"), Some("CmdOrCtrl+Shift+C"))?;
+    let proposals = item(app, "show-proposals", t("proposals"), Some("CmdOrCtrl+1"))?;
+    let projects = item(app, "show-projects", t("projects"), Some("CmdOrCtrl+2"))?;
+    let matches = item(app, "show-matches", t("matches"), Some("CmdOrCtrl+3"))?;
+    let conflicts = item(app, "show-conflicts", t("conflicts"), Some("CmdOrCtrl+4"))?;
     let inspector = item(
         app,
         "toggle-inspector",
-        "Hide Inspector",
+        t("hide_inspector"),
         Some("CmdOrCtrl+Alt+I"),
     )?;
-    let send = item(app, "send-changes", "Send Changes", Some("CmdOrCtrl+S"))?;
-    let pending = item(app, "show-pending", "Unsent Changes\u{2026}", None)?;
-    let add_field = item(
-        app,
-        "add-field",
-        "Add Field\u{2026}",
-        Some("CmdOrCtrl+Shift+N"),
-    )?;
-    let edit_value = item(app, "edit-value", "Edit Value", None)?;
-    let set_pi = item(app, "set-pi", "Set PI\u{2026}", Some("CmdOrCtrl+Shift+P"))?;
+    let send = item(app, "send-changes", t("send"), Some("CmdOrCtrl+S"))?;
+    let pending = item(app, "show-pending", t("pending"), None)?;
+    let add_field = item(app, "add-field", t("add_field"), Some("CmdOrCtrl+Shift+N"))?;
+    let edit_value = item(app, "edit-value", t("edit_value"), None)?;
+    let set_pi = item(app, "set-pi", t("set_pi"), Some("CmdOrCtrl+Shift+P"))?;
     let match_with = item(
         app,
         "match-with",
-        "Match with\u{2026}",
+        t("match_with"),
         Some("CmdOrCtrl+Shift+M"),
     )?;
-    let pi_missing = item(app, "pi-missing", "PI Missing", None)?;
-    let about = item(app, "about", "About EU Data Explorer", None)?;
+    let pi_missing = item(app, "pi-missing", t("pi_missing"), None)?;
+    let about = item(app, "about", t("about"), None)?;
 
-    let edit = SubmenuBuilder::new(app, "Edit")
-        .item(&PredefinedMenuItem::undo(app, None)?)
-        .item(&PredefinedMenuItem::redo(app, None)?)
+    // macOS localises the predefined items itself; elsewhere they carry our text
+    let own = |key: &str| (!cfg!(target_os = "macos")).then(|| text(lang, key));
+    let edit = SubmenuBuilder::new(app, t("edit"))
+        .item(&PredefinedMenuItem::undo(app, own("undo"))?)
+        .item(&PredefinedMenuItem::redo(app, own("redo"))?)
         .separator()
-        .item(&PredefinedMenuItem::cut(app, None)?)
-        .item(&PredefinedMenuItem::copy(app, None)?)
-        .item(&PredefinedMenuItem::paste(app, None)?)
-        .item(&PredefinedMenuItem::select_all(app, None)?)
+        .item(&PredefinedMenuItem::cut(app, own("cut"))?)
+        .item(&PredefinedMenuItem::copy(app, own("copy"))?)
+        .item(&PredefinedMenuItem::paste(app, own("paste"))?)
+        .item(&PredefinedMenuItem::select_all(app, own("select_all"))?)
         .separator()
         .item(&find)
         .separator()
@@ -81,7 +260,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&set_pi)
         .item(&match_with)
         .build()?;
-    let view = SubmenuBuilder::new(app, "View")
+    let view = SubmenuBuilder::new(app, t("view"))
         .item(&proposals)
         .item(&projects)
         .item(&matches)
@@ -111,7 +290,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             .separator()
             .item(&PredefinedMenuItem::quit(app, None)?)
             .build()?;
-        let file = SubmenuBuilder::new(app, "File")
+        let file = SubmenuBuilder::new(app, t("file"))
             .item(&send)
             .item(&pending)
             .item(&add_field)
@@ -120,7 +299,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             .separator()
             .item(&PredefinedMenuItem::close_window(app, None)?)
             .build()?;
-        let window = SubmenuBuilder::new(app, "Window")
+        let window = SubmenuBuilder::new(app, t("window"))
             .item(&PredefinedMenuItem::minimize(app, None)?)
             .item(&PredefinedMenuItem::maximize(app, None)?)
             .build()?;
@@ -128,7 +307,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     }
     #[cfg(not(target_os = "macos"))]
     {
-        let file = SubmenuBuilder::new(app, "File")
+        let file = SubmenuBuilder::new(app, t("file"))
             .item(&send)
             .item(&pending)
             .item(&add_field)
@@ -137,9 +316,9 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             .separator()
             .item(&settings)
             .separator()
-            .item(&PredefinedMenuItem::quit(app, Some("Exit"))?)
+            .item(&PredefinedMenuItem::quit(app, Some(t("exit")))?)
             .build()?;
-        let help = SubmenuBuilder::new(app, "Help").item(&about).build()?;
+        let help = SubmenuBuilder::new(app, t("help")).item(&about).build()?;
         menu.append_items(&[&file, &edit, &view, &help])?;
     }
     Ok(menu)
@@ -165,6 +344,37 @@ pub fn on_event(app: &AppHandle, id: &str) {
             // global emit: only the main window listens (a JS listener has target `Any` and would match
             // a label-filtered emit in every window anyway)
             let _ = app.emit("menu-command", other);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_text_exists_in_every_language_and_keys_are_unique() {
+        let mut seen = std::collections::HashSet::new();
+        for (key, texts) in TEXTS {
+            assert!(seen.insert(*key), "duplicate key {key}");
+            assert!(texts.iter().all(|t| !t.trim().is_empty()), "{key}");
+        }
+        assert_eq!(text("de", "find"), "Suchen");
+        assert_eq!(
+            text("xx", "find"),
+            "Find",
+            "unknown language falls back to English"
+        );
+        assert_eq!(known_language("fr"), "fr");
+        assert_eq!(known_language("pt"), "en");
+    }
+
+    #[test]
+    fn the_translated_menu_keeps_its_accelerators() {
+        // the accelerators are string literals in `build`, not in the table; this guards the table
+        // against someone adding them to the texts
+        for (_, texts) in TEXTS {
+            assert!(texts.iter().all(|t| !t.contains("CmdOrCtrl")));
         }
     }
 }

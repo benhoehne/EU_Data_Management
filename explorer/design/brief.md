@@ -232,3 +232,20 @@ look undersized next to the rounded-square neighbours in Dock and Finder).
 - Reproduce: `python3 explorer/design/brand/make_icon_master.py <dir>` writes both 1024 masters; run
   `cargo tauri icon <master> -o <dir>` (v2) for each, take the macOS output for `icns`/`png` files and the Windows
   output for `ico`/`Square*`/`StoreLogo`; do not copy `android/` or `ios/`.
+
+## 11. Languages (i18n, owner decision 2026-12-11)
+
+- Default language **English**; **Deutsch, Français and Español** are built in. Settings > General > Language:
+  System (the OS language if it is de/fr/es, else English), English, Deutsch, Français, Español. The names of the
+  languages are always shown in their own language. The choice is stored in `preferences.json` (`language`) and applies
+  to all windows at once (`settings-changed`) and to the native menu (rebuilt by the shell, accelerators unchanged).
+- All UI text lives in `ui/src/lib/i18n/` (`en.ts` is the source of truth; a test fails on a missing or extra key or a
+  different placeholder set). Plurals use `{n, plural, one {...} other {...}}`. Use the portal's terms
+  (DE Antrag/Projekt/Koordinator, FR proposition/projet/coordinateur, ES propuesta/proyecto/coordinador).
+- **Data is never translated**: user-defined field labels, portal values (role, status codes, funding schemes) and text
+  that comes from the Rust side. Core column labels stay English in the core (parity cases); the UI and the
+  XLSX/CSV headers translate them **by column key** and fall back to the core label.
+- Numbers, money and dates use `Intl` with the app language (English stays en-GB). Number input accepts `1.234,56` and
+  `1,234.56` in every language and refuses `1.234` as ambiguous. CSV separators stay the Settings choice.
+- Layout: copy in German, French and Spanish is longer; the toolbar labels give way to icons earlier in those languages
+  (`:lang()` container queries in `app.css`). Test at 700 px and at 780-1400 px.

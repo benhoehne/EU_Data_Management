@@ -177,6 +177,7 @@ export function createBackend(options: MockOptions = {}) {
       cache_dir: "/Users/synthetic/Library/Caches/eu-data-explorer",
       csv_separator: ";",
       csv_decimal: ",",
+      language: "system",
       auto_update_check: true,
       ...options.settings,
     } as SettingsView,
@@ -302,6 +303,12 @@ export function createBackend(options: MockOptions = {}) {
         if (args.separator === "," && args.decimal === ",") throw "decimal comma and comma field separator cannot be combined";
         state.settings = { ...state.settings, csv_separator: args.separator, csv_decimal: args.decimal };
         return state.settings;
+      case "save_language":
+        state.settings = { ...state.settings, language: args.language };
+        void emit("settings-changed");
+        return state.settings;
+      case "set_ui_language":
+        return null; // the native menu is relabelled by the shell; nothing to do in the browser
       case "check_folder":
         return { exists: true, has_subfolder: true, has_manifest: true };
       case "pick_folder":

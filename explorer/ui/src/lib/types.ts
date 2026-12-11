@@ -9,6 +9,8 @@ export interface SettingsView {
   cache_dir: string;
   csv_separator: string;
   csv_decimal: string;
+  /** `system`, `en`, `de`, `fr` or `es`. */
+  language: string;
   /** B7: check for a new app version at start and daily (default true). */
   auto_update_check: boolean;
 }
@@ -53,6 +55,8 @@ export type StatusKind = "ok" | "info" | "warning" | "error";
 export interface StatusMessage {
   kind: StatusKind;
   text: string;
+  /** Set for our own texts: they are translated again when shown (`statusText`), so a language switch reaches them. */
+  i18n?: { key: import("./i18n/en").MessageKey; params?: Record<string, string | number> };
 }
 
 // ---- B5: query, detail, export (mirror explorer-core `query::view` / `query::detail`) ----

@@ -34,11 +34,41 @@ fn open(
     .map_err(|e| e.to_string())
 }
 
+fn language(app: &AppHandle) -> String {
+    app.state::<crate::state::AppState>()
+        .ui_language
+        .lock()
+        .expect("language lock")
+        .clone()
+}
+
+/// Window titles, in the interface language.
+fn title(lang: &str, label: &str) -> String {
+    match label {
+        "settings" => crate::menu::text(lang, "settings_title").to_string(),
+        _ => crate::menu::text(lang, "about").to_string(),
+    }
+}
+
+/// A new interface language: rebuild the native menu and retitle the open Settings/About windows.
+pub fn apply_language(app: &AppHandle, lang: &str) -> Result<(), String> {
+    let menu = crate::menu::build(app, lang).map_err(|e| e.to_string())?;
+    app.set_menu(menu).map_err(|e| e.to_string())?;
+    for label in ["settings", "about"] {
+        if let Some(window) = app.get_webview_window(label) {
+            window
+                .set_title(&title(lang, label))
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
 pub fn open_settings_window(app: &AppHandle) -> Result<(), String> {
     open(
         app,
         "settings",
-        "Settings",
+        &title(&language(app), "settings"),
         "window=settings",
         (640.0, 720.0),
     )
@@ -48,7 +78,7 @@ pub fn open_about_window(app: &AppHandle) -> Result<(), String> {
     open(
         app,
         "about",
-        "About EU Data Explorer",
+        &title(&language(app), "about"),
         "window=about",
         (460.0, 520.0),
     )

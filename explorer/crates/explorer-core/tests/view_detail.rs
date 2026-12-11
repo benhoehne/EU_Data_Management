@@ -253,6 +253,33 @@ fn export_uses_all_filtered_rows_the_visible_columns_and_the_view_sort() {
 }
 
 #[test]
+fn export_headers_follow_a_key_map_and_fall_back_to_the_core_label() {
+    let Some((_tmp, conn)) = db() else { return };
+    let req = request(json!({"entity": "proposals", "columns": ["acronym", "status_code"]}));
+    let meta = ExportMeta::now_with_snapshot(8, "2026-03-15T10:00:00Z");
+    let headers: explorer_core::export::Headers = [
+        ("local_id".to_string(), "Lokale ID".to_string()),
+        ("acronym".to_string(), "Akronym".to_string()),
+    ]
+    .into();
+    let csv = explorer_core::query::view::build_export_with_headers(
+        &conn,
+        &req,
+        fixture_db::ORG,
+        ExportFormat::Csv,
+        &CsvOptions::default(),
+        &meta,
+        &headers,
+    )
+    .unwrap();
+    let text = String::from_utf8(csv.bytes).unwrap();
+    assert_eq!(
+        text.trim_start_matches('\u{feff}').lines().next().unwrap(),
+        "Lokale ID;Akronym;Status"
+    );
+}
+
+#[test]
 fn csv_decimal_option_reaches_the_file() {
     let Some((_tmp, conn)) = db() else { return };
     let req = request(json!({"entity": "proposals", "search": "beta", "columns": ["total_cost"]}));

@@ -6,11 +6,11 @@ use std::path::PathBuf;
 
 use explorer_core::db::open_readonly;
 use explorer_core::editing_view::{answer_query, QueryAnswer};
-use explorer_core::export::ExportMeta;
+use explorer_core::export::{ExportMeta, Headers};
 use explorer_core::query::detail::{record_detail, RecordDetail};
 use explorer_core::query::view::{
-    build_export, check_export_target, counts, view_meta, Counts, ExportFormat, QueryRequest,
-    ViewMeta, DISPLAY_TIMEZONE,
+    build_export_with_headers, check_export_target, counts, view_meta, Counts, ExportFormat,
+    QueryRequest, ViewMeta, DISPLAY_TIMEZONE,
 };
 use explorer_core::query::{Context, Entity};
 use rusqlite::Connection;
@@ -120,7 +120,9 @@ pub async fn export_rows(
     app: AppHandle,
     request: QueryRequest,
     format: ExportFormat,
+    headers: Option<Headers>,
 ) -> CmdResult<ExportOutcome> {
+    let headers = headers.unwrap_or_default();
     let file = with_snapshot(app.clone(), move |conn, snap, state| {
         let options = state
             .prefs
@@ -129,13 +131,14 @@ pub async fn export_rows(
             .csv_options()
             .map_err(err)?;
         let meta = ExportMeta::now_with_snapshot(snap.seq, &snap.published_at);
-        build_export(
+        build_export_with_headers(
             conn,
             &request,
             &snap.organisation_key,
             format,
             &options,
             &meta,
+            &headers,
         )
         .map_err(err)
     })

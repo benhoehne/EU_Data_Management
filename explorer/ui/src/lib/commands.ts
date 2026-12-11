@@ -6,6 +6,7 @@ import { api } from "./api";
 import { app, safeOff } from "./app-state.svelte";
 import { browse } from "./browse.svelte";
 import { edits } from "./edit.svelte";
+import { msg, type MessageKey } from "./i18n/index.svelte";
 import { ui } from "./ui.svelte";
 
 export type CommandId =
@@ -38,9 +39,9 @@ export function resetCommandGuard() {
 
 const isListView = () => app.view === "proposals" || app.view === "projects";
 
-function needRow(text: string): boolean {
+function needRow(key: MessageKey): boolean {
   if (isListView() && browse.selectedId) return true;
-  edits.notice = { kind: "info", text };
+  edits.notice = msg("info", key);
   return false;
 }
 
@@ -103,17 +104,17 @@ export function runCommand(id: string, now = performance.now(), force = false) {
       ui.addFieldOpen = true;
       break;
     case "edit-value":
-      if (needRow("Select a row first, then choose Edit Value.")) {
+      if (needRow("cmd.selectRowEdit")) {
         ui.inspectorOpen = true;
         ui.editRequest++;
       }
       break;
     case "set-pi":
       if (isListView() && browse.targetIds().length) ui.piOpen = true;
-      else edits.notice = { kind: "info", text: "Select one or more rows first, then choose Set PI." };
+      else edits.notice = msg("info", "cmd.selectRowsPi");
       break;
     case "match-with":
-      if (needRow("Select one row first, then choose Match with.")) ui.matchWithOpen = true;
+      if (needRow("cmd.selectRowMatch")) ui.matchWithOpen = true;
       break;
     case "pi-missing":
       if (isListView() && browse.meta?.columns.some((c) => c.key === "field:pi")) void browse.setPiMissing(!browse.piMissing);
