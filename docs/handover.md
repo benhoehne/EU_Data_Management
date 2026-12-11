@@ -10,10 +10,8 @@ record). Replace this file when the next handover is written.
 green after every merge (commands in §5 and `CLAUDE.md`). Per-step reports: `docs/status/<step>.md`.
 
 **Releases:** v0.0.2 and v0.0.3 published and verified (minisign key id `8F30257548BD49F1`).
-**v0.0.4** is tagged on `468c5ba` (localisation, B7 packaging, B9 teams backend, macOS in-place
-update); release run 48827670049 waits for the owner's approval in the `release` environment (the
-first attempt's macOS job got no runner and was cancelled; failed jobs re-run). After approval:
-verify the published assets (signature, version, sha256, size). 0.0.3 → 0.0.4 is the owner's last
+**v0.0.4** released and verified (tag on `468c5ba`: localisation, B7 packaging, B9 teams backend,
+macOS in-place update). 0.0.3 → 0.0.4 is the owner's last
 manual update; **0.0.5** (team screens + G-D2 fixes, on `main` after 0.0.4) would be the first
 automatic in-place update test – propose, do not tag without the owner.
 
@@ -29,7 +27,7 @@ guard; UI after merge), independent report-only G-D2 re-review (`agent/G-D2-inde
 
 ## 2. Next steps
 
-1. v0.0.4: owner approval → verify assets.
+1. Owner installs 0.0.4 by hand once (last manual update).
 2. Merge B9a backend (test migration `0010` on a scratch copy, never on the real master), then the
    **B9a UI** (personal fields in inspector, columns, add-field sheet, user guide section). Keep
    other UI work serial with it.
