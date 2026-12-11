@@ -121,3 +121,40 @@ describe("copying", () => {
     expect(await navigator.clipboard.readText()).toBe("untouched");
   });
 });
+
+describe("keyboard navigation between panes (A5)", () => {
+  it("the header row is one tab stop with Left/Right between the sort buttons", async () => {
+    await openTable();
+    const user = userEvent.setup();
+    const sorts = Array.from(document.querySelectorAll<HTMLElement>(".grid-head .sort"));
+    expect(sorts.length).toBeGreaterThan(2);
+    expect(sorts.filter((b) => b.tabIndex === 0)).toHaveLength(1);
+    sorts[0].focus();
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(sorts[1]);
+    await user.keyboard("{ArrowLeft}{End}");
+    expect(document.activeElement).toBe(sorts[sorts.length - 1]);
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(browse.sort?.key).toBeTruthy());
+  });
+
+  it("F6 and Shift+F6 cycle sidebar, table and the open inspector", async () => {
+    await openTable();
+    const user = userEvent.setup();
+    const inSidebar = () => !!document.activeElement?.closest("nav.sidebar");
+    await user.keyboard("{F6}");
+    expect(inSidebar()).toBe(true);
+    await user.keyboard("{F6}");
+    expect(document.activeElement).toBe(screen.getByRole("grid"));
+    await user.keyboard("{Shift>}{F6}{/Shift}");
+    expect(inSidebar()).toBe(true);
+    // with the inspector open it is the third stop
+    await user.click(screen.getAllByRole("row").filter((r) => r.id.startsWith("row-"))[0]);
+    await waitFor(() => expect(document.querySelector(".inspector.open")).not.toBeNull());
+    screen.getByRole("grid").focus();
+    await user.keyboard("{F6}");
+    expect(document.activeElement?.closest(".inspector")).not.toBeNull();
+    await user.keyboard("{F6}");
+    expect(inSidebar()).toBe(true);
+  });
+});

@@ -164,9 +164,42 @@ export function shortcutFor(e: KeyboardEvent): CommandId | null {
   return hit?.id ?? null;
 }
 
+/**
+ * F6 / Shift+F6 (A5): move the focus between the panes sidebar, table (or the main view) and
+ * inspector (only while it is open). From outside every pane, F6 starts at the sidebar and
+ * Shift+F6 at the last pane.
+ */
+export function cyclePane(back = false): boolean {
+  const panes: HTMLElement[] = [];
+  const nav = document.querySelector<HTMLElement>("nav.sidebar");
+  const navTarget = nav?.querySelector<HTMLElement>("[aria-current]") ?? nav?.querySelector<HTMLElement>("button");
+  if (nav && navTarget) panes.push(nav);
+  const main = document.querySelector<HTMLElement>("main");
+  if (main) panes.push(main);
+  const inspector = document.querySelector<HTMLElement>(".inspector.open");
+  if (inspector && !inspector.inert) panes.push(inspector);
+  if (!panes.length) return false;
+  const here = panes.findIndex((p) => p.contains(document.activeElement));
+  const next = panes[here < 0 ? (back ? panes.length - 1 : 0) : (here + (back ? panes.length - 1 : 1)) % panes.length];
+  const target =
+    next === nav
+      ? navTarget
+      : next === main
+        ? (next.querySelector<HTMLElement>(".grid-scroll") ?? next.querySelector<HTMLElement>("button, [href], input, select, textarea, [tabindex='0']") ?? next)
+        : next;
+  if (!target) return false;
+  if (!target.matches("button, [href], input, select, textarea, [tabindex]")) target.tabIndex = -1;
+  target.focus();
+  return true;
+}
+
 /** Install keyboard and menu handlers; returns the cleanup. */
 export function installCommands(): () => void {
   const onKey = (e: KeyboardEvent) => {
+    if (e.key === "F6" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (cyclePane(e.shiftKey)) e.preventDefault();
+      return;
+    }
     const id = shortcutFor(e);
     if (!id) return;
     e.preventDefault();

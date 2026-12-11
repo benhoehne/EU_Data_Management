@@ -235,7 +235,7 @@ Comma, Tab or Bar) and **Decimal separator** (Comma or Point). The default (semi
 Excel. If your Excel puts everything into one column or shows numbers as text, change these two
 settings. Excel (.xlsx) files are not affected.
 
-Export is switched off while **PI missing** is on (it would export all rows); turn it off first.
+Export also works while **PI missing** is on: the file then contains exactly the rows without a PI that the table shows (visible columns, current sort), and its Filter sheet (or the CSV summary) says "PI missing".
 
 ## 6. Edit
 
