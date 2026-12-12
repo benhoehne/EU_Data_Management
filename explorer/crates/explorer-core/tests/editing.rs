@@ -822,6 +822,13 @@ fn a_rejected_changeset_turns_all_its_entries_into_conflicts_that_can_be_discard
         Resolution::Discarded
     );
     assert!(queue.is_empty());
+    // C6: the discard can be undone: the same conflict entry is back, nothing was sent anywhere
+    let id = views[0].entry_id.clone();
+    assert_eq!(queue.undo_remove().unwrap(), vec![id.clone()]);
+    let restored = conflict_views(&env.conn, &queue).unwrap();
+    assert_eq!(restored.len(), 1);
+    assert_eq!(restored[0].entry_id, id);
+    assert_eq!(restored[0].reason, "unsupported format_version");
 }
 
 #[test]

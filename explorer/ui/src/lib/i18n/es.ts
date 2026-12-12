@@ -220,6 +220,7 @@ export const es: Messages = {
   "resolve.requeued": "Puesto de nuevo en cola sobre el valor actual. Envíe los cambios para aplicarlo.",
   "resolve.alreadyCurrent": "El valor actual ya es el que quería; no queda nada por hacer.",
   "resolve.discarded": "Cambio descartado.",
+  "resolve.undoAria": "Deshacer el descarte del cambio",
   "pending.title": "Cambios sin enviar",
   "pending.intro": "Los cambios permanecen en este equipo hasta que los envíe. Al enviar se escribe un archivo en su carpeta de la carpeta compartida; el operador lo aplica con el siguiente snapshot.",
   "pending.notSent": "Aún sin enviar ({n})",

@@ -189,6 +189,38 @@ pub fn text(lang: &str, key: &str) -> &'static str {
         .unwrap_or("?")
 }
 
+/// Top-level menu title. Windows/Linux get an Alt mnemonic (`&` before a letter: Alt+F opens File);
+/// macOS has no mnemonics, so the title stays plain. The letter is the first one, except French "Aide" (`d`) and Spanish
+/// "Ayuda" (`y`), whose first letter is taken by "Affichage" / "Archivo"; a test checks that the four
+/// letters are distinct in every language.
+fn title(lang: &str, key: &str) -> String {
+    if cfg!(target_os = "macos") {
+        text(lang, key).to_string()
+    } else {
+        mnemonic(text(lang, key), mnemonic_index(lang, key))
+    }
+}
+
+/// Index (in chars) of the mnemonic letter of a top-level title.
+fn mnemonic_index(lang: &str, key: &str) -> usize {
+    match (lang, key) {
+        ("fr", "help") => 2, // Ai&de: "Affichage" has the A
+        ("es", "help") => 1, // A&yuda: "Archivo" has the A
+        _ => 0,
+    }
+}
+
+fn mnemonic(text: &str, index: usize) -> String {
+    let mut out = String::new();
+    for (i, c) in text.chars().enumerate() {
+        if i == index {
+            out.push('&');
+        }
+        out.push(c);
+    }
+    out
+}
+
 /// The language code if it is one of ours, else `en`.
 pub fn known_language(code: &str) -> &'static str {
     LANGUAGES
@@ -248,7 +280,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, lang: &str) -> tauri::Result<Menu<R
 
     // macOS localises the predefined items itself; elsewhere they carry our text
     let own = |key: &str| (!cfg!(target_os = "macos")).then(|| text(lang, key));
-    let edit = SubmenuBuilder::new(app, t("edit"))
+    let edit = SubmenuBuilder::new(app, title(lang, "edit"))
         .item(&PredefinedMenuItem::undo(app, own("undo"))?)
         .item(&PredefinedMenuItem::redo(app, own("redo"))?)
         .separator()
@@ -263,7 +295,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, lang: &str) -> tauri::Result<Menu<R
         .item(&set_pi)
         .item(&match_with)
         .build()?;
-    let view = SubmenuBuilder::new(app, t("view"))
+    let view_builder = SubmenuBuilder::new(app, title(lang, "view"))
         .item(&proposals)
         .item(&projects)
         .item(&matches)
@@ -274,8 +306,13 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, lang: &str) -> tauri::Result<Menu<R
         .item(&columns)
         .item(&inspector)
         .separator()
-        .item(&reload)
-        .build()?;
+        .item(&reload);
+    // macOS: the standard View > Enter Full Screen (the OS localises and toggles its title)
+    #[cfg(target_os = "macos")]
+    let view_builder = view_builder
+        .separator()
+        .item(&PredefinedMenuItem::fullscreen(app, None)?);
+    let view = view_builder.build()?;
 
     let menu = Menu::new(app)?;
     #[cfg(target_os = "macos")]
@@ -293,7 +330,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, lang: &str) -> tauri::Result<Menu<R
             .separator()
             .item(&PredefinedMenuItem::quit(app, None)?)
             .build()?;
-        let file = SubmenuBuilder::new(app, t("file"))
+        let file = SubmenuBuilder::new(app, title(lang, "file"))
             .item(&send)
             .item(&pending)
             .item(&add_field)
@@ -302,15 +339,18 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, lang: &str) -> tauri::Result<Menu<R
             .separator()
             .item(&PredefinedMenuItem::close_window(app, None)?)
             .build()?;
+        // "maximize" is the macOS Window > Zoom item (the OS names it); Bring All to Front completes the set
         let window = SubmenuBuilder::new(app, t("window"))
             .item(&PredefinedMenuItem::minimize(app, None)?)
             .item(&PredefinedMenuItem::maximize(app, None)?)
+            .separator()
+            .item(&PredefinedMenuItem::bring_all_to_front(app, None)?)
             .build()?;
         menu.append_items(&[&app_menu, &file, &edit, &view, &window])?;
     }
     #[cfg(not(target_os = "macos"))]
     {
-        let file = SubmenuBuilder::new(app, t("file"))
+        let file = SubmenuBuilder::new(app, title(lang, "file"))
             .item(&send)
             .item(&pending)
             .item(&add_field)
@@ -321,7 +361,9 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, lang: &str) -> tauri::Result<Menu<R
             .separator()
             .item(&PredefinedMenuItem::quit(app, Some(t("exit")))?)
             .build()?;
-        let help = SubmenuBuilder::new(app, t("help")).item(&about).build()?;
+        let help = SubmenuBuilder::new(app, title(lang, "help"))
+            .item(&about)
+            .build()?;
         menu.append_items(&[&file, &edit, &view, &help])?;
     }
     Ok(menu)
@@ -386,6 +428,29 @@ mod tests {
         );
         assert_eq!(known_language("fr"), "fr");
         assert_eq!(known_language("pt"), "en");
+    }
+
+    #[test]
+    fn mnemonics_are_distinct_per_language_and_marked() {
+        assert_eq!(mnemonic("File", 0), "&File");
+        assert_eq!(mnemonic("Aide", 2), "Ai&de");
+        for lang in LANGUAGES {
+            let letters: Vec<String> = ["file", "edit", "view", "help"]
+                .iter()
+                .map(|k| {
+                    let title = mnemonic(text(lang, k), mnemonic_index(lang, k));
+                    let at = title.find('&').expect("marked");
+                    title[at + 1..]
+                        .chars()
+                        .next()
+                        .unwrap()
+                        .to_lowercase()
+                        .to_string()
+                })
+                .collect();
+            let unique: std::collections::HashSet<_> = letters.iter().collect();
+            assert_eq!(unique.len(), letters.len(), "{lang}: {letters:?}");
+        }
     }
 
     #[test]

@@ -17,7 +17,7 @@
   --brand-red: #c61826;       /* RGB 198/24/38, house colour */
   --brand-red-dark: #590d08;  /* seal outline; pressed state / header rule only */
   --brand-sand: #f4f1ea;      /* Zusatzfarbe Sand, RGB 244/241/234 */
-  --brand-red-on-dark: #ed6974; /* derived, same hue as brand-red, lighter */
+  --brand-red-on-dark: #f07983; /* derived, same hue as brand-red, lighter (P3: 3:1 on the stronger dark selection fill) */
 
   /* ---- Semantic backgrounds ---- */
   --bg: #ffffff;
@@ -34,6 +34,8 @@
   --control-border: #7c7c82;   /* boundary of text fields and menus: 3:1 against the surface (WCAG 1.4.11, G-D2) */
   --fill: rgba(120, 120, 128, 0.2);
   --fill-2: rgba(120, 120, 128, 0.12);
+  --shadow-pop: 0 8px 28px rgba(0, 0, 0, 0.22);
+  --shadow-pane: -8px 0 28px rgba(0, 0, 0, 0.22);
 
   /* ---- Accent (brand red in light mode) ---- */
   --accent: var(--brand-red);        /* selection, focus ring, links, active sidebar item */
@@ -94,8 +96,10 @@
     --placeholder: #a1a1a6;   /* 4.5:1 also on the search field's fill (G-D2) */
     --separator: rgba(84, 84, 88, 0.6);
     --control-border: #8e8e93;
-    --fill: rgba(120, 120, 128, 0.36);
+    --fill: rgba(120, 120, 128, 0.44);   /* P3: selected row clearly lighter than the table; contrast.py re-checked */
     --fill-2: rgba(120, 120, 128, 0.24);
+    --shadow-pop: 0 4px 14px rgba(0, 0, 0, 0.32);   /* P5: a dark surface barely shows a big shadow; keep it tight */
+    --shadow-pane: -4px 0 14px rgba(0, 0, 0, 0.32);
 
     --accent: var(--brand-red-on-dark);
     --accent-text: var(--brand-red-on-dark);

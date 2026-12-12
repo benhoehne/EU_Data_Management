@@ -229,6 +229,7 @@ export const en = {
   "resolve.requeued": "Queued again on the current value. Send changes to apply it.",
   "resolve.alreadyCurrent": "The current value already is what you wanted; nothing left to do.",
   "resolve.discarded": "Change discarded.",
+  "resolve.undoAria": "Undo discarding the change",
   "pending.title": "Unsent changes",
   "pending.intro": "Changes stay on this computer until you send them. Sending writes one file to your folder in the shared folder; the operator applies it with the next snapshot.",
   "pending.notSent": "Not sent yet ({n})",

@@ -354,6 +354,13 @@ pub async fn resolve_pending_conflict(
     .await
 }
 
+/// C6: bring back the conflict that was just discarded (same entry id, state and base value). Local
+/// queue only: nothing is written to the shared folder.
+#[tauri::command]
+pub async fn undo_conflict_discard(app: AppHandle) -> CmdResult<Vec<String>> {
+    with_queue(app, true, |_, _, _, queue| queue.undo_remove().map_err(err)).await
+}
+
 // ----------------------------------------------------------------------------- fields
 
 #[tauri::command]

@@ -119,6 +119,8 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
   const { data } = opts;
   const fields = baseFields();
   const entries: Entry[] = [];
+  /** C6: the last discarded conflict, for `undo_conflict_discard` (the core keeps the same in memory). */
+  let lastRemoved: { at: number; entry: Entry } | null = null;
   const extra = new Map<string, string>(); // `${record}|${fieldId}` -> stored value of fields that are no table columns
   extra.set("p-00001|f-prio-p", "medium");
   extra.set("p-00001|f-contact-p", "Carla Contact");
@@ -720,10 +722,18 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
       }
       case "list_conflicts":
         return conflicts();
+      case "undo_conflict_discard": {
+        if (!lastRemoved) throw "there is nothing to undo";
+        entries.splice(Math.min(lastRemoved.at, entries.length), 0, lastRemoved.entry);
+        const id = lastRemoved.entry.id;
+        lastRemoved = null;
+        return [id];
+      }
       case "resolve_pending_conflict": {
         const e = entries.find((x) => x.id === args.entryId);
         if (!e || e.state !== "conflict") throw "this entry is not a conflict";
         if (args.action === "discard") {
+          lastRemoved = { at: entries.indexOf(e), entry: e };
           entries.splice(entries.indexOf(e), 1);
           return "discarded";
         }
