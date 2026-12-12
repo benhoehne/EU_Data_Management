@@ -520,6 +520,23 @@ export const en = {
   "pending.discarded": "Discarded: {text}",
   "pending.undo": "Undo",
   "pending.undoAria": "Undo discarding: {text}",
+  "cell.held": "Waiting for the operator: your value clashed with another change. Not a conflict you have to resolve.",
+  "cell.srHeld": "Sent, waiting for the operator (clash):",
+  "field.held": "Waiting for the operator – your value clashed with {other}’s change",
+  "field.heldUnknown": "Waiting for the operator – your value clashed with another change",
+  "statusline.held": "{n, plural, one {# of your changes clashed and waits} other {# of your changes clashed and wait}} for the operator",
+  "statusline.outcomes": "{n, plural, one {The operator decided on # of your changes} other {The operator decided on # of your changes}}",
+  "pending.heldTitle": "Waiting for the operator ({n})",
+  "pending.heldIntro": "These changes clashed with another user’s change. The operator decides; you do not need to do anything.",
+  "pending.heldItem": "{text} – clashed with {other}’s change",
+  "pending.heldItemUnknown": "{text} – clashed with another change",
+  "pending.outcomesTitle": "Decided by the operator ({n})",
+  "pending.outcomeKeepHeld": "The operator kept your value: {text}",
+  "pending.outcomeKeepCurrent": "The operator kept the other value ({value}); your change was not applied: {text}",
+  "pending.outcomeValue": "The operator set {value} instead of your value: {text}",
+  "pending.outcomesDismiss": "Got it",
+  "conflicts.heldTitle": "Waiting for the operator ({n})",
+  "conflicts.heldIntro": "These changes clashed with another user’s change. This is not your conflict: the operator decides, nothing to do here.",
 } as const satisfies Record<string, string>;
 
 export type MessageKey = keyof typeof en;

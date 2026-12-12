@@ -29,7 +29,7 @@ use crate::matches::{
 };
 use crate::overlay::{overlay_page, record_detail, FieldValue, MarkState};
 use crate::peer::{PeerCell, PeerOverlay, PeerValue};
-use crate::pending::{EntryState, PendingEntry, PendingQueue};
+use crate::pending::{EntryState, HeldOutcome, PendingEntry, PendingQueue};
 use crate::query::view::{run_view, QueryRequest, ViewResult, DISPLAY_TIMEZONE};
 use crate::query::{
     display_value, inherited_source, Context, Entity, Page, Query, USER_FIELD_PREFIX,
@@ -49,6 +49,9 @@ pub enum ItemState {
     Unsent,
     /// In `inbox/<user>/`, waiting for the operator.
     Sent,
+    /// Sent and held by the operator after a clash with another user's change (contract v1.5):
+    /// read only, not the author's conflict.
+    Held,
     Conflict,
 }
 
@@ -63,6 +66,9 @@ pub struct PendingItem {
     pub record: Option<RecordBrief>,
     pub queued_at: String,
     pub changeset_id: Option<String>,
+    /// `Held` only: whose change the value clashed with (unknown = `None`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub held_other: Option<String>,
     /// Unsent changes can be discarded here; sent ones are with the operator, conflicts are
     /// resolved in the Conflicts view.
     pub can_discard: bool,
@@ -71,9 +77,14 @@ pub struct PendingItem {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PendingSummary {
     pub unsent: usize,
+    /// Sent and waiting for the ingest (held ones are counted in `held`).
     pub sent: usize,
+    /// Sent changes the operator holds for a decision (not conflicts, not in `conflicts`).
+    pub held: usize,
     pub conflicts: usize,
     pub items: Vec<PendingItem>,
+    /// Decisions on held changes the user has not dismissed yet; shown once.
+    pub outcomes: Vec<HeldOutcomeView>,
     /// The queue file could not be read (damaged): nothing is lost, nothing can be edited until
     /// the owner looked at it. Empty when fine.
     pub queue_error: Option<String>,
@@ -194,6 +205,11 @@ fn describe(conn: &Connection, queue: &PendingQueue, entry: &PendingEntry) -> Pe
     let (state, changeset_id) = match &entry.state {
         EntryState::Queued => (ItemState::Unsent, None),
         EntryState::Staged { changeset_id, .. } => (ItemState::Unsent, Some(changeset_id.clone())),
+        EntryState::Sent {
+            changeset_id,
+            held: Some(_),
+            ..
+        } => (ItemState::Held, Some(changeset_id.clone())),
         EntryState::Sent { changeset_id, .. } => (ItemState::Sent, Some(changeset_id.clone())),
         EntryState::Conflict(info) => (ItemState::Conflict, info.changeset_id.clone()),
     };
@@ -205,6 +221,12 @@ fn describe(conn: &Connection, queue: &PendingQueue, entry: &PendingEntry) -> Pe
         record,
         queued_at: entry.queued_at.clone(),
         changeset_id,
+        held_other: match &entry.state {
+            EntryState::Sent {
+                held: Some(note), ..
+            } => note.other_author.clone(),
+            _ => None,
+        },
         can_discard: state == ItemState::Unsent,
     }
 }
@@ -256,12 +278,52 @@ pub fn pending_summary(conn: &Connection, queue: &PendingQueue) -> PendingSummar
         .map(|e| describe(conn, queue, e))
         .collect();
     let count = |s: ItemState| items.iter().filter(|i| i.state == s).count();
+    let outcomes = queue
+        .outcomes()
+        .iter()
+        .map(|o| outcome_view(conn, queue, o))
+        .collect();
     PendingSummary {
         unsent: count(ItemState::Unsent),
         sent: count(ItemState::Sent),
+        held: count(ItemState::Held),
         conflicts: count(ItemState::Conflict),
         items,
+        outcomes,
         queue_error: None,
+    }
+}
+
+/// The operator's decision on one held change, for the one-time notice.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct HeldOutcomeView {
+    pub id: String,
+    /// The user's change in one sentence ("Notes of ALPHA: (blank) -> x").
+    pub text: String,
+    /// `keep_held` (your value was applied), `keep_current` (the other value stays) or `value`.
+    pub decision: String,
+    /// What the cell holds now (`None` = blank).
+    pub resolved_value: Option<String>,
+    pub other_author: Option<String>,
+    pub noticed_at: String,
+}
+
+fn outcome_view(conn: &Connection, queue: &PendingQueue, o: &HeldOutcome) -> HeldOutcomeView {
+    let entry = PendingEntry {
+        id: o.id.clone(),
+        queued_at: o.noticed_at.clone(),
+        base_snapshot_seq: 0,
+        base_value: None,
+        operation: o.operation.clone(),
+        state: EntryState::Queued,
+    };
+    HeldOutcomeView {
+        id: o.id.clone(),
+        text: describe(conn, queue, &entry).text,
+        decision: o.decision.clone(),
+        resolved_value: o.resolved_value.clone(),
+        other_author: o.other_author.clone(),
+        noticed_at: o.noticed_at.clone(),
     }
 }
 

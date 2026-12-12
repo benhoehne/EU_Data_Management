@@ -225,7 +225,7 @@ export interface ManifestPeek {
 export type EntityType = "proposal" | "project";
 export type FieldType = "text" | "number" | "date" | "bool" | "choice" | "user";
 export type MatchKind = "same_proposal" | "duplicate" | "resubmission" | "proposal_project";
-export type MarkState = "queued" | "sent" | "conflict";
+export type MarkState = "queued" | "sent" | "held" | "conflict";
 
 export interface FieldDef {
   id: string;
@@ -255,6 +255,8 @@ export interface PendingMark {
   state: MarkState;
   /** `null` = pending clear. */
   value: string | null;
+  /** B10: `held` only: whose change the value clashed with, when the snapshot says. */
+  held_other?: string;
 }
 
 /** D19: a value another user sent that the operator has not published yet. */
@@ -335,6 +337,7 @@ export interface PendingCellMark {
   entry_id: string;
   state: MarkState;
   value: string | null;
+  held_other?: string;
 }
 
 /** `ViewResult` plus the marks of the pending values the rows already carry. */
@@ -358,20 +361,37 @@ export interface RecordBrief {
 
 export interface PendingItem {
   id: string;
-  state: "unsent" | "sent" | "conflict";
+  /** `held` (B10): sent, and the operator decides after a clash; not the author's conflict. */
+  state: "unsent" | "sent" | "held" | "conflict";
   op: string;
   text: string;
   record: RecordBrief | null;
   queued_at: string;
   changeset_id: string | null;
+  /** `held` only: whose change it clashed with (absent = unknown). */
+  held_other?: string;
   can_discard: boolean;
+}
+
+/** B10: the operator's decision on one of the user's held changes (shown once, then dismissed). */
+export interface HeldOutcome {
+  id: string;
+  text: string;
+  decision: "keep_held" | "keep_current" | "value";
+  /** What the cell holds now; `null` = blank. */
+  resolved_value: string | null;
+  other_author: string | null;
+  noticed_at: string;
 }
 
 export interface PendingSummary {
   unsent: number;
   sent: number;
+  /** B10: sent changes the operator holds for a decision (not in `conflicts`). */
+  held: number;
   conflicts: number;
   items: PendingItem[];
+  outcomes: HeldOutcome[];
   queue_error: string | null;
 }
 

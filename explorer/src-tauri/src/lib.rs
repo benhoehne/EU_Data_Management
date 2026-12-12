@@ -52,6 +52,7 @@ pub fn run() {
             browse::export_rows,
             edits::pending_summary,
             edits::discard_pending,
+            edits::dismiss_held_outcomes,
             edits::send_changes,
             edits::edit_state,
             edits::refresh_peers,

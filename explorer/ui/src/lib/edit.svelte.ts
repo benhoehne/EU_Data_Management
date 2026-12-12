@@ -52,6 +52,21 @@ class Edits {
   unsent = $derived(this.summary?.unsent ?? 0);
   sent = $derived(this.summary?.sent ?? 0);
   conflictCount = $derived(this.summary?.conflicts ?? 0);
+  /** B10: sent changes the operator holds after a clash. Not conflicts: they are not in `conflictCount`. */
+  held = $derived(this.summary?.held ?? 0);
+  /** B10: the operator's decisions on held changes, shown once until dismissed. */
+  outcomes = $derived(this.summary?.outcomes ?? []);
+
+  /** The user has seen the decisions (closing the sheet or "Got it"): the backend forgets them. */
+  async dismissOutcomes() {
+    if (this.outcomes.length === 0) return;
+    try {
+      await api.dismissHeldOutcomes();
+    } catch {
+      // the notice stays and shows again next time; nothing is lost
+    }
+    await this.refreshSummary();
+  }
 
   reset() {
     this.summary = null;

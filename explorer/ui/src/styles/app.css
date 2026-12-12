@@ -326,7 +326,7 @@ button.small { min-height: 1.5rem; padding: 0 var(--space-2); font-size: var(--t
 /* ---- Conflicts and matches (B6 / B6a) ---- */
 .wide-view { max-width: 64rem; overflow: auto; }
 .empty-note { color: var(--label-2); }
-.conflict { background: var(--bg-grouped); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); margin-top: var(--space-3); }
+.conflict, .held-group { background: var(--bg-grouped); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); margin-top: var(--space-3); }
 .conflict-reason { margin: 0 0 var(--space-2); }
 .conflict-reason svg { vertical-align: -2px; color: var(--warning); }
 .conflict-actions { display: flex; gap: var(--space-2); margin-top: var(--space-2); }

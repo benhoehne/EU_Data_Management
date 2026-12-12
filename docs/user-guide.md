@@ -396,8 +396,15 @@ colleague both edited the same field from the same snapshot). The operator then 
 change. **Nothing is lost.**
 
 If your change and someone else's differ, it is **not** a conflict for you: the operator decides which
-value stays, and your change shows as "waiting for the operator" until the next published snapshot.
-Everything else on this page is about changes the operator could not apply at all.
+value stays. Your change stays in the list as **sent**, with an hourglass icon, and the app says
+"Waiting for the operator – your value clashed with {name}'s change" (inspector, table tooltip, **Unsent
+changes** sheet, status bar "N of your changes clashed and waits for the operator"). In **Conflicts** these
+changes are listed in a separate, read-only group **Waiting for the operator**: there is nothing to press, and
+they are not counted next to **Conflicts**. Once the operator has decided and the next snapshot is loaded, the
+status bar says "The operator decided on N of your changes"; open it to read the outcome ("The operator kept
+your value", "kept the other value" or "set {value} instead") once, then choose **Got it** (closing the sheet
+does the same). The cell then simply shows the value that is published. Everything else on this page is about
+changes the operator could not apply at all.
 
 The sidebar shows the number next to **Conflicts**, and the status bar says "N not applied".
 

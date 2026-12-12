@@ -146,7 +146,9 @@
   ],
   "PendingSummary": [
     "conflicts",
+    "held",
     "items",
+    "outcomes",
     "queue_error",
     "sent",
     "unsent"
@@ -159,6 +161,14 @@
     "queued_at",
     "record",
     "state",
+    "text"
+  ],
+  "HeldOutcome": [
+    "decision",
+    "id",
+    "noticed_at",
+    "other_author",
+    "resolved_value",
     "text"
   ],
   "SendOutcome": [

@@ -8,6 +8,7 @@
   import ArrowUp from "@lucide/svelte/icons/arrow-up";
   import Check from "@lucide/svelte/icons/check";
   import Clock from "@lucide/svelte/icons/clock";
+  import Hourglass from "@lucide/svelte/icons/hourglass";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import Users from "@lucide/svelte/icons/users";
   import { browse, MAX_WIDTH, MIN_WIDTH } from "../lib/browse.svelte";
@@ -484,9 +485,9 @@
               {@const mark = row ? browse.marks[`${row.id}|${column.key}`] : undefined}
               {@const pm = row && !(mark && mark.state !== "conflict") ? browse.peerMarks[`${row.id}|${column.key}`] : undefined}
               <div role="gridcell" id="cell-{i}-{c}" aria-colindex={c + 1} class:cell-focus={browse.selectedIndex === i && focusCol === c} class:num={isNumeric(column.kind)} class:cell-pending={mark && mark.state !== "conflict"} class:cell-peer={pm}
-                title={mark ? (mark.state === "queued" ? t("cell.queued") : mark.state === "sent" ? t("cell.sent") : t("cell.conflict")) : pm ? peerTitle(pm) : (shown ?? undefined)}>
+                title={mark ? (mark.state === "queued" ? t("cell.queued") : mark.state === "sent" ? t("cell.sent") : mark.state === "held" ? t("cell.held") : t("cell.conflict")) : pm ? peerTitle(pm) : (shown ?? undefined)}>
                 {#if c === 0 && row && browse.isMarked(row.id)}<span class="mark-tick"><Check size={12} aria-hidden="true" /><span class="visually-hidden">{t("table.selectedForBulk")} </span></span>{/if}
-                {#if mark && mark.state !== "conflict"}<Clock size={12} aria-hidden="true" /><span class="visually-hidden">{mark.state === "queued" ? t("cell.srQueued") : t("cell.srSent")} </span>{:else if pm}{#if pm.held.length}<TriangleAlert size={12} aria-hidden="true" /><span class="visually-hidden">{t("cell.srPeerConflict")} </span>{:else}<Users size={12} aria-hidden="true" /><span class="visually-hidden">{t("cell.srPeer")} </span>{/if}{/if}
+                {#if mark && mark.state !== "conflict"}{#if mark.state === "held"}<Hourglass size={12} aria-hidden="true" />{:else}<Clock size={12} aria-hidden="true" />{/if}<span class="visually-hidden">{mark.state === "queued" ? t("cell.srQueued") : mark.state === "held" ? t("cell.srHeld") : t("cell.srSent")} </span>{:else if pm}{#if pm.held.length}<TriangleAlert size={12} aria-hidden="true" /><span class="visually-hidden">{t("cell.srPeerConflict")} </span>{:else}<Users size={12} aria-hidden="true" /><span class="visually-hidden">{t("cell.srPeer")} </span>{/if}{/if}
                 {#if !row}
                   <span class="skeleton" aria-hidden="true"></span>
                 {:else if shown === null}

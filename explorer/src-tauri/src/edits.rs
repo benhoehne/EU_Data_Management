@@ -99,20 +99,33 @@ pub async fn pending_summary(app: AppHandle) -> CmdResult<PendingSummary> {
                 return Ok(PendingSummary {
                     unsent: 0,
                     sent: 0,
+                    held: 0,
                     conflicts: 0,
                     items: Vec::new(),
+                    outcomes: Vec::new(),
                     queue_error: None,
                 });
             }
             Ok(PendingSummary {
                 unsent: 0,
                 sent: 0,
+                held: 0,
                 conflicts: 0,
                 items: Vec::new(),
+                outcomes: Vec::new(),
                 queue_error: Some(message),
             })
         }
     }
+}
+
+/// The user has seen the operator's decisions on their held changes: forget them.
+#[tauri::command]
+pub async fn dismiss_held_outcomes(app: AppHandle) -> CmdResult<usize> {
+    with_queue(app, true, |_, _, _, queue| {
+        queue.dismiss_outcomes().map_err(err)
+    })
+    .await
 }
 
 /// Forget unsent changes (not sent ones: those are with the operator).

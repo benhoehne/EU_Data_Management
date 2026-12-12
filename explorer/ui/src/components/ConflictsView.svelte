@@ -2,6 +2,7 @@
   // Conflicts: changes of the user that the operator could not apply (plan B6). Base = the value
   // the user saw, yours = what the user entered, current = the value now. "Re-apply on current"
   // exists for value edits only; everything else can be discarded (re-decide afterwards).
+  import Hourglass from "@lucide/svelte/icons/hourglass";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { briefName, kindEffect, kindLabel } from "../lib/briefs";
   import { t, tOptional } from "../lib/i18n/index.svelte";
@@ -14,6 +15,7 @@
   const kindText = (kind: string) => tOptional(`conflicts.kind.${kind}`) ?? kind;
 
   let problem = $state<string | null>(null);
+  const heldItems = $derived((edits.summary?.items ?? []).filter((i) => i.state === "held"));
   const shown = (v: string | null | undefined) => (v === null || v === undefined || v === "" ? t("common.blank") : v);
 
   async function act(c: ConflictView, action: "reapply_on_current" | "discard") {
@@ -29,6 +31,19 @@
 
   {#if edits.conflicts.length === 0}
     <p class="empty-note" role="status">{t("conflicts.none")}</p>
+  {/if}
+
+  <!-- B10: clashes the operator decides. Read only: no re-apply, no discard, and not counted as conflicts. -->
+  {#if heldItems.length}
+    <section class="held-group" aria-labelledby="held-title" data-testid="held-group">
+      <h2 class="conflict-title" id="held-title">{t("conflicts.heldTitle", { n: heldItems.length })}</h2>
+      <p class="muted small">{t("conflicts.heldIntro")}</p>
+      <ul class="plain pending-list">
+        {#each heldItems as item (item.id)}
+          <li><span class="pending-text"><Hourglass size={14} aria-hidden="true" /> {item.held_other ? t("pending.heldItem", { text: item.text, other: item.held_other }) : t("pending.heldItemUnknown", { text: item.text })}</span></li>
+        {/each}
+      </ul>
+    </section>
   {/if}
 
   {#each edits.conflicts as c (c.entry_id)}
