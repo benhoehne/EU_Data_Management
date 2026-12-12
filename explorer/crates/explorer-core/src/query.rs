@@ -18,7 +18,9 @@
 //! - Own organisation: the "own" partner row of a record is the partner row whose `source_key`
 //!   (PIC) equals the record's own `organisation_key` (per row; no setting, no hardcoded PIC).
 //!   Derived read-only columns: `own_role`, `own_total_cost`, `own_requested_ec`, `granted_ec`
-//!   (project: own row; proposal: own row of the single linked project) and `call_year`.
+//!   (project: own row; proposal: own row of the single linked project), `call_year` and the
+//!   contact person `contact_email`/`contact_name`/`contact_role` (contract v1.7: own partner row
+//!   of a proposal; a project takes it from ONE linked proposal, see `contact_value`).
 //! - Carry-over: a project's effective user-field value is its own value, else the value of the
 //!   single linked, non-merged proposal's field of the same key and type (`contracts/schema.md`).
 //! - User fields of type number/date sort and filter by value (`unum`/`uday`); unparsable values
@@ -167,9 +169,11 @@ fn col_attr(
     }
 }
 
-fn common_tail() -> Vec<Column> {
-    use FilterKind::{Multi, Range};
+fn common_tail(entity: Entity) -> Vec<Column> {
+    use FilterKind::{Contains, Multi, Range};
     use Kind::*;
+    // Contact person (contract v1.7): shown by default in the proposal list, hidden in projects.
+    let contact_default = entity == Entity::Proposals;
     vec![
         col_attr(
             "own_total_cost",
@@ -197,6 +201,30 @@ fn common_tail() -> Vec<Column> {
         ),
         col_attr("call_year", "Call year", Year, None, Range, true),
         col_attr("own_role", "Role", Enum, None, Multi, true),
+        col_attr(
+            "contact_email",
+            "Contact e-mail",
+            Text,
+            None,
+            Contains,
+            contact_default,
+        ),
+        col_attr(
+            "contact_name",
+            "Contact name",
+            Text,
+            None,
+            Contains,
+            contact_default,
+        ),
+        col_attr(
+            "contact_role",
+            "Contact role",
+            Enum,
+            None,
+            Multi,
+            contact_default,
+        ),
         col_attr(
             "in_latest_import",
             "In latest import",
@@ -303,7 +331,7 @@ pub fn static_columns(entity: Entity) -> Vec<Column> {
             col_attr("partner_rows", "Partners (listed)", Int, None, Range, true),
         ]),
     }
-    columns.extend(common_tail());
+    columns.extend(common_tail(entity));
     columns
 }
 
@@ -317,6 +345,8 @@ fn classification_part(key: &str) -> Option<&'static str> {
         _ => None,
     }
 }
+
+const CONTACT_KEYS: [&str; 3] = ["contact_email", "contact_name", "contact_role"];
 
 const CLASSIFICATION_KEYS: [&str; 8] = [
     "program_code",
@@ -427,6 +457,9 @@ pub struct Context {
     pub user_fields: Vec<UserField>,
     /// Snapshots without `acronym_history` (older schema) just skip that part of the search.
     pub has_acronym_history: bool,
+    /// Snapshots before contract v1.7 have no `proposal_partners.contact_*`: the contact columns
+    /// are then NULL (never "no such column").
+    pub has_contact_columns: bool,
 }
 
 impl Context {
@@ -465,6 +498,11 @@ impl Context {
             latest_finished_at: latest.and_then(|(_, finished)| finished),
             user_fields: load_user_fields(conn, entity)?,
             has_acronym_history: table_exists(conn, "acronym_history")?,
+            has_contact_columns: crate::fields::column_exists(
+                conn,
+                "proposal_partners",
+                "contact_email",
+            )?,
         })
     }
 
@@ -520,6 +558,32 @@ fn own_partner_value(ctx: &Context, b: &mut Binder, column: &str) -> String {
     format!(
         "(SELECT p.{column} FROM {table} p WHERE p.{fk} = m.id AND p.source_key = {org} \
          ORDER BY p.id LIMIT 1)"
+    )
+}
+
+/// Contact person column (`contact_email`/`contact_name`/`contact_role`, contract v1.7).
+///
+/// Proposal: the own partner row (smallest partner id, as for `own_role`). Project: the same value
+/// of the own partner row of ONE linked proposal, chosen deterministically: only proposals that
+/// are not merged (a merge re-points the links to the survivor, so a link to an absorbed proposal
+/// is ignored), the latest `submission_date` first (NULL last), then the lowest proposal id. The
+/// proposal is chosen first: without an own row or contact the result is NULL (no fallback).
+/// Identical to `_contact_value` in `services/explore.py`.
+fn contact_value(ctx: &Context, b: &mut Binder, column: &str) -> String {
+    if !ctx.has_contact_columns {
+        return "NULL".into();
+    }
+    if ctx.entity == Entity::Proposals {
+        return own_partner_value(ctx, b, column);
+    }
+    let org = b.bind(ctx.organisation_key.clone());
+    format!(
+        "(SELECT pp.{column} FROM proposal_partners pp WHERE pp.source_key = {org} AND \
+         pp.proposal_id = (SELECT l.proposal_id FROM proposal_project_links l \
+         JOIN proposals pr ON pr.id = l.proposal_id \
+         WHERE l.project_id = m.id AND pr.merged_into IS NULL \
+         ORDER BY CAST(pr.submission_date AS INTEGER) DESC, pr.id LIMIT 1) \
+         ORDER BY pp.id LIMIT 1)"
     )
 }
 
@@ -584,6 +648,9 @@ fn raw_expr(column: &Column, ctx: &Context, b: &mut Binder) -> String {
         "own_total_cost" => return own_partner_value(ctx, b, "total_cost"),
         "own_requested_ec" => return own_partner_value(ctx, b, "requested_ec_contribution"),
         "granted_ec" => return granted_ec(ctx, b),
+        "contact_email" | "contact_name" | "contact_role" => {
+            return format!("nullif(trim({}), '')", contact_value(ctx, b, key));
+        }
         "call_year" => {
             return format!(
                 "callyear({})",
@@ -972,6 +1039,11 @@ fn search_clause(ctx: &Context, term: &str, b: &mut Binder) -> String {
     }
     let statics = static_columns(ctx.entity);
     for key in CLASSIFICATION_KEYS {
+        let column = statics.iter().find(|c| c.key == key).expect("column");
+        let expr = raw_expr(column, ctx, b);
+        parts.push(contains_sql(b, &format!("ufold({expr})"), &needle));
+    }
+    for key in CONTACT_KEYS {
         let column = statics.iter().find(|c| c.key == key).expect("column");
         let expr = raw_expr(column, ctx, b);
         parts.push(contains_sql(b, &format!("ufold({expr})"), &needle));

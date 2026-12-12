@@ -171,6 +171,51 @@ fn search_works_on_a_snapshot_without_acronym_history() {
     assert_eq!(total("alpha"), 1);
 }
 
+/// Version skew (contract v1.7): a snapshot published before migration 0012 has no
+/// `proposal_partners.contact_*`. The contact columns then show NULL for both entities and every
+/// way of using them (display, sort, filter, facet, search) works instead of "no such column".
+#[test]
+fn contact_columns_are_null_on_a_snapshot_before_contract_v1_7() {
+    let tmp = tempfile::tempdir().unwrap();
+    let Some(db) = fixture_db::build(tmp.path()) else {
+        return;
+    };
+    {
+        let rw = rusqlite::Connection::open(&db).unwrap();
+        for column in ["contact_email", "contact_name", "contact_role"] {
+            rw.execute_batch(&format!(
+                "ALTER TABLE proposal_partners DROP COLUMN {column}"
+            ))
+            .unwrap();
+        }
+    }
+    let conn = open_readonly(&db).unwrap();
+    let columns = "acronym,contact_email,contact_name,contact_role";
+    for (entity, rows) in [(Entity::Proposals, 5), (Entity::Projects, 6)] {
+        let ctx = Context::load(&conn, entity, fixture_db::ORG, fixture_db::TZ).unwrap();
+        assert!(!ctx.has_contact_columns);
+        let run = |params: &[(&str, &str)]| {
+            let params: Vec<(String, String)> = params
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect();
+            let query = ctx.parse_query(&params, 50).unwrap();
+            let page = run_query(&conn, &query, &ctx, true).unwrap();
+            (page, query)
+        };
+        let (page, _) = run(&[("columns", columns), ("sort", "contact_email")]);
+        assert_eq!(page.total, rows);
+        assert!(page
+            .rows
+            .iter()
+            .all(|r| r.cells[1..].iter().all(|cell| matches!(cell, Cell::Null))));
+        assert_eq!(run(&[("q", "anna.example")]).0.total, 0);
+        assert_eq!(run(&[("contact_name_contains", "x")]).0.total, 0);
+        assert_eq!(run(&[("contact_role", "(blank)")]).0.total, rows);
+        assert_eq!(run(&[("q", "alpha")]).0.total, 1);
+    }
+}
+
 /// Column-chooser attribute `team_key` of the user-field columns (contract v1.3): the same
 /// golden values as `test_user_field_columns_carry_the_team_key` in Python.
 #[test]

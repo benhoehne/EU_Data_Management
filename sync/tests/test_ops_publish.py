@@ -49,7 +49,7 @@ def test_first_cycle_publishes_a_verified_whitelisted_snapshot(env):
     assert report.exit_code == 0, report.render()
     state = current(env)
     assert state.ok and state.manifest["seq"] == 1 and state.manifest["previous_seq"] is None
-    assert state.manifest["counts"] == {"records": 11, "field_values": 24}
+    assert state.manifest["counts"] == {"records": 12, "field_values": 24}
     snap = env.layout.snapshot_path(state.manifest["snapshot"])
     local = env.tmp / "snap.sqlite3"
     local.write_bytes(snap.read_bytes())
@@ -65,6 +65,12 @@ def test_first_cycle_publishes_a_verified_whitelisted_snapshot(env):
             assert {"source_hash", "source_key"} <= cols  # kept on purpose (contract G3)
         for table in ("proposal_partners", "project_partners"):
             assert "data_json" not in {r[1] for r in db.execute(f"PRAGMA table_info({table})")}
+        # contract v1.7: the contact person columns are published (not stripped, guard 5)
+        contact = {"contact_email", "contact_name", "contact_role"}
+        assert contact <= {r[1] for r in db.execute("PRAGMA table_info(proposal_partners)")}
+        assert db.execute(
+            "SELECT contact_email FROM proposal_partners WHERE contact_email IS NOT NULL LIMIT 1"
+        ).fetchone() == ("anna.example@example.org",)
         assert db.execute("PRAGMA user_version").fetchone()[0] == 1
         assert db.execute("PRAGMA journal_mode").fetchone()[0] == "delete"
     finally:

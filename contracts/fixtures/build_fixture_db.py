@@ -145,6 +145,13 @@ PROJECTS = [
          status=None, phase=None, program=None, scheme=None, call=None, topic=None,
          start=ms(2025, 3, 31, 0, 0, BRU), end=None, closure=None, ec="10", total="20",
          duration="3", partners=0, summary=None),
+    # j6: not linked to any proposal (contact columns stay empty, contract v1.7)
+    dict(key="j6", number="SYN-900006", acronym="IOTA", title="Synthetic Iota (unlinked)",
+         status="Ongoing", phase="Grant Management", program=classification("FP7", "Seventh Framework"),
+         scheme=None, call=classification("SYN-CALL-0", "Synthetic call zero"),
+         topic=classification("T-C", "Topic C synthetic"),
+         start=ms(2022, 5, 1, 0, 0, BRU), end=None, closure=None, ec="1", total="2",
+         duration="12", partners=0, summary=None),
 ]
 
 
@@ -194,12 +201,22 @@ def populate(con: sqlite3.Connection) -> None:
     # Partners: ``source_key`` is the PIC; ORG's own row drives the own_* columns.
     partner_rows = {
         ("proposal_partners", "proposal_id"): {
-            "p1": [(ORG, "Synthetic Univ A", "COORDINATOR", "DE", "100000.00", "80000.00"),
+            "p1": [(ORG, "Synthetic Univ A", "COORDINATOR", "DE", "100000.00", "80000.00",
+                    ("anna.example@example.org", "Anna Example", "Participant Representative")),
                    ("SYN-PIC-2", "Synthetic Inst B", "BENEFICIARY", "FR", "150000.00", "120000.00")],
-            "p2": [(ORG, "Synthetic Univ A", "BENEFICIARY", "DE", "10", "5")],
-            "p3": [(ORG, "Synthetic Univ A", "BENEFICIARY", "DE", "10", "5")],
-            "p4": [("SYN-PIC-3", "Synthetic Gamma Partner", "COORDINATOR", "ES", None, None)],
-            "p6": [(ORG, "Synthetic Univ A", "COORDINATOR", "DE", "0", "0")],
+            "p2": [(ORG, "Synthetic Univ A", "BENEFICIARY", "DE", "10", "5",
+                    ("bruno.sample@example.org", "Bruno", "Scientific Representative"))],
+            "p3": [(ORG, "Synthetic Univ A", "BENEFICIARY", "DE", "10", "5",
+                    ("merged.person@example.org", "Merged Person", "Participant Representative"))],
+            # p4/p5: own rows without role/money (own_* stay NULL) but with a contact: they are the
+            # two candidates of project j3 (latest submission wins: p5)
+            "p4": [("SYN-PIC-3", "Synthetic Gamma Partner", "COORDINATOR", "ES", None, None),
+                   (ORG, "Synthetic Univ A", None, "DE", None, None,
+                    ("gamma.contact@example.org", "Gamma Contact",
+                     "Administrative and Legal Representative"))],
+            "p5": [(ORG, "Synthetic Univ A", None, "DE", None, None,
+                    ("epsilon.contact@example.org", "Epsilon Ökologie", "Scientific Representative"))],
+            "p6": [(ORG, "Synthetic Univ A", "COORDINATOR", "DE", "0", "0")],  # no contactInfo
         },
         ("project_partners", "project_id"): {
             "j1": [(ORG, "Synthetic Univ A", "COORDINATOR", "DE", "600000", "500000"),
@@ -211,12 +228,15 @@ def populate(con: sqlite3.Connection) -> None:
     }
     for (table, fk), owners in partner_rows.items():
         for owner, rows in owners.items():
-            for n, (pic, name, role, country, cost, ec) in enumerate(rows):
-                insert(con, table, {
+            for n, (pic, name, role, country, cost, ec, *contact) in enumerate(rows):
+                row = {
                     "id": uid(f"partner:{table}:{owner}:{n}"), fk: uid(owner), "source_key": pic,
                     "name": name, "role": role, "partner_status": "ACTIVE", "country": country,
                     "total_cost": cost, "requested_ec_contribution": ec,
-                })
+                }
+                if contact:  # contract v1.7: contact person (proposal_partners only)
+                    row["contact_email"], row["contact_name"], row["contact_role"] = contact[0]
+                insert(con, table, row)
     insert(con, "proposal_project_links", {
         "id": uid("link:1"), "proposal_id": uid("p1"), "project_id": uid("j1"),
         "verified_at": T0, "note": "number",

@@ -106,6 +106,10 @@ class ProposalPartner(Base):
     country: Mapped[str | None] = mapped_column(String(100), nullable=True)
     total_cost: Mapped[str | None] = mapped_column(String(64), nullable=True)
     requested_ec_contribution: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # contract v1.7 (migration 0012): contact person of the partner entry (portal contactInfo)
+    contact_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    contact_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    contact_role: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
 
 class ProjectPartner(Base):

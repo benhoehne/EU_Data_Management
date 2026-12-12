@@ -41,7 +41,7 @@ fn organisation_is_guessed_and_counts_equal_the_visible_table() {
     let c = counts(&conn, fixture_db::ORG).unwrap();
     // 7 proposal rows: one merged, one of another organisation -> 5 visible (like the table)
     assert_eq!(c.proposals, 5);
-    assert_eq!(c.projects, 5);
+    assert_eq!(c.projects, 6);
     assert_eq!(c.matches_open, Some(2));
     let meta = view_meta(&conn, Entity::Proposals, fixture_db::ORG).unwrap();
     assert_eq!(meta.total, 5);
