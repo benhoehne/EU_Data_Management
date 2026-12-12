@@ -4,6 +4,7 @@ __pycache__/
 *$py.class
 EU_Data_Management
 tmp
+maintenance.md
 
 # C extensions
 *.so
