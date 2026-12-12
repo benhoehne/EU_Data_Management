@@ -811,7 +811,9 @@ teams is approved.
 
 Owner decisions: a record is assigned to **at most one team** (or none). **Anyone may claim an
 unassigned record for their team; once assigned, only members of that team (or the operator) may
-reassign or release it.** A project **inherits** its linked proposal's team until its own team is set.
+reassign or release it.** *Changed 2026-12-12 (owner, step B14a): any member of any team may assign,
+reassign or release any record to/from any team; concurrent different changes are held for the operator
+(D19).* A project **inherits** its linked proposal's team until its own team is set.
 Visible and editable through: a **Team column with a coloured badge** (visible by default, both views),
 a **team picker in the inspector header**, **bulk assign** for selected rows, and **sidebar views
 "My team" and "Unassigned"** for proposals and projects. Sent as changesets like other edits (peer
