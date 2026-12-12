@@ -130,12 +130,12 @@ test("a team refusal shows the reason and only Discard", async ({ page }) => {
   expect(await entries(page)).toHaveLength(0);
 });
 
-test("Settings: the name is picked from the member list, with 'Other…' as the fallback", async ({ page }) => {
+test("Settings: the name is picked from the known names, with 'New name…' as the fallback", async ({ page }) => {
   await page.goto("/?window=settings&mockUser=tester");
   const pick = page.getByRole("combobox", { name: "Your name" });
   await expect(pick).toBeVisible();
-  await expect(pick.locator("option")).toHaveCount(4);
-  await expect(page.getByText(/This name is not in any team/)).toBeVisible();
+  await expect(pick.locator("option")).toHaveCount(5); // three members, one author (anna) and "New name…"
+  await expect(page.getByText("You are not in a team.")).toBeVisible();
   await page.screenshot({ path: `${SHOTS_B9}/settings-identity-other-light.png` });
   await pick.selectOption({ label: "Bob Sample (Team Alpha, Team Beta)" });
   await expect(page.getByText("Your teams: Team Alpha, Team Beta")).toBeVisible();
@@ -172,7 +172,7 @@ test.describe("German", () => {
 
     await page.goto("/?window=settings&mockUser=tester&mockLang=de");
     await expect(page.getByRole("combobox", { name: "Ihr Name" })).toBeVisible();
-    await expect(page.getByText(/Dieser Name gehört zu keinem Team/)).toBeVisible();
+    await expect(page.getByText("Sie gehören keinem Team an.")).toBeVisible();
     await page.screenshot({ path: `${SHOTS_B9}/settings-identity-de.png` });
     await expectNoSeriousViolationsEverywhere(page, "Einstellungen Identität (de)");
   });
@@ -188,5 +188,64 @@ test.describe("German", () => {
     await page.getByRole("button", { name: /^Konflikte/ }).click();
     await expect(page.getByText(/Dieses Feld gehört zu Team Alpha/)).toBeVisible();
     await expectNoSeriousViolationsEverywhere(page, "Konflikt Team (de)");
+  });
+});
+
+// B11 (contract v1.6): self-service team. The Settings window and the main window are two pages here,
+// each with its own mock; the team change is sent to the main window by the shell's "team-changed" event,
+// which the mock backend raises as well.
+const SHOTS_B11 = "../design/reviews/B11";
+
+test("Settings: choosing a team is pending until sent; one team at a time", async ({ page }) => {
+  await page.goto("/?window=settings&mockUser=tester");
+  const group = page.getByRole("group", { name: "Your team" });
+  await expect(group.getByRole("radio")).toHaveCount(3);
+  await expect(group.getByRole("radio", { name: "No team" })).toBeChecked();
+  await page.screenshot({ path: `${SHOTS_B11}/settings-team-none-light.png` });
+  await group.getByRole("radio", { name: "Team Alpha" }).check();
+  await expect(page.getByText("Pending – applies after sending: join Team Alpha.")).toBeVisible();
+  await page.screenshot({ path: `${SHOTS_B11}/settings-team-pending-light.png` });
+  await expectNoSeriousViolationsEverywhere(page, "settings team pending");
+  await group.getByRole("radio", { name: "Team Beta" }).check();
+  await expect(page.getByText("Pending – applies after sending: join Team Beta.")).toBeVisible();
+  expect((await entries(page)).filter((e) => e.op === "set_team")).toHaveLength(1);
+  // keyboard: the group is one tab stop, arrows move between the choices
+  await group.getByRole("radio", { name: "Team Beta" }).focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(group.getByRole("radio", { name: "Team Alpha" })).toBeChecked();
+});
+
+test("Settings: a team member can leave; the team text follows", async ({ page }) => {
+  await page.goto("/?window=settings&mockUser=Alice%20Example");
+  const group = page.getByRole("group", { name: "Your team" });
+  await expect(group.getByRole("radio", { name: "Team Alpha" })).toBeChecked();
+  await expect(page.getByText("Your team: Team Alpha")).toBeVisible();
+  await group.getByRole("radio", { name: "No team" }).check();
+  await expect(page.getByText("Pending – applies after sending: leave your team.")).toBeVisible();
+  await expectNoSeriousViolationsEverywhere(page, "settings team leave");
+});
+
+test("a queued join makes the team's fields editable in the inspector, marked pending", async ({ page }) => {
+  await readyAs(page, "tester");
+  const pane = await openRecord(page);
+  await expect(pane.getByRole("combobox", { name: "Review state" })).toHaveCount(0);
+  await page.evaluate(() => (window as any).__mock.handler("set_team", { teamKey: "team_alpha" }));
+  await expect(pane.getByRole("heading", { name: /My team: Team Alpha/ })).toContainText("pending – applies after sending");
+  await pane.getByLabel("Review state", { exact: true }).selectOption("Approved");
+  const queued = await entries(page);
+  expect(queued.map((e) => e.op)).toEqual(["set_team", "set_value"]);
+  await page.screenshot({ path: `${SHOTS_B11}/inspector-pending-join-light.png` });
+  await expectNoSeriousViolationsEverywhere(page, "inspector pending join");
+});
+
+test.describe("German", () => {
+  test("Settings team section keeps the owner's terms and passes axe", async ({ page }) => {
+    await page.goto("/?window=settings&mockUser=tester&mockLang=de");
+    const group = page.getByRole("group", { name: "Ihr Team" });
+    await expect(group.getByRole("radio", { name: "Kein Team" })).toBeChecked();
+    await group.getByRole("radio", { name: "Team Alpha" }).check();
+    await expect(page.getByText("Ausstehend – gilt nach dem Senden: Team Alpha beitreten.")).toBeVisible();
+    await page.screenshot({ path: `${SHOTS_B11}/settings-team-pending-de.png` });
+    await expectNoSeriousViolationsEverywhere(page, "Einstellungen Team (de)");
   });
 });

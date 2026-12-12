@@ -213,8 +213,12 @@ class AppState {
 
   /** Settings window and About: follow a language chosen in another window (`settings-changed`). */
   async listenSettings(): Promise<() => void> {
-    const off = await listen("settings-changed", () => void this.init());
-    return () => safeOff(off);
+    const offs = await Promise.all([
+      listen("settings-changed", () => void this.init()),
+      // B11: the main window discarded or sent a queued team change: the Team choice follows
+      listen("pending-changed", () => void teams.loadStatus()),
+    ]);
+    return () => offs.forEach(safeOff);
   }
 
   /** Backend events: settings saved (maybe a new folder) and snapshot loaded from the Settings window. */
@@ -231,6 +235,8 @@ class AppState {
         if (this.settings?.shared_root && this.settings.shared_root !== before) await this.reload();
       }),
       listen("pending-changed", () => void edits.refreshSummary()),
+      // B11: the team was changed in the Settings window; the guards, the inspector and the peer overlay follow
+      listen("team-changed", () => void (this.snapshot ? this.refreshForUser() : teams.load())),
       listen("snapshot-loaded", async () => {
         if (!this.loadingSnapshot) await this.reload();
       }),

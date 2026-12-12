@@ -1,4 +1,4 @@
-# Contract schema (version 1, minor 1.5) - FROZEN v1 (G3, 2026-12-11)
+# Contract schema (version 1, minor 1.6) - FROZEN v1 (G3, 2026-12-11)
 
 **Status: frozen v1 (G3, 2026-12-11).** This file, `changeset.schema.json`, `manifest.schema.json`
 and `field_ownership.md` form contract v1. Change policy:
@@ -24,7 +24,7 @@ Source of truth for the DDL: the Alembic migrations (`sync/src/portal_sync/persi
 migrations/versions/`): `0005` (user fields, edit log, applied changesets, match candidates,
 merge log), `0006` (`applied_changesets.app_version`/`base_snapshot_seq`; `publish_log` is master
 only), `0007` (link provenance, `proposal_links`), `0009` (teams, v1.3; `0008` is operator-only
-bookkeeping), `0010` (personal fields, v1.4), `0011` (held operations, v1.5) on top of `0001`-`0004`. The deterministic
+bookkeeping), `0010` (personal fields, v1.4), `0011` (held operations, v1.5; v1.6 needs no migration) on top of `0001`-`0004`. The deterministic
 test database is built by `contracts/fixtures/build_fixture_db.py`.
 
 Conventions: ids are TEXT UUIDs; timestamps are ISO-8601 UTC strings; money is decimal TEXT;
@@ -99,7 +99,10 @@ choice/user as is, number as decimal text, bool as `true`/`false`, date as `YYYY
 `old_value`, `new_value`, `detail_json`. The app may show history from it. `op` is a changeset
 operation name; rows written by the operator command `portal-sync fields apply` have
 `changeset_id` NULL, `author` `operator` and `op` `define_field`, `add_choices` or `set_label`
-(label update, `detail_json` = `{old, new}`). Readers ignore `op` values they do not know.
+(label update, `detail_json` = `{old, new}`). Since v1.6 a membership change by the author has
+`op` `set_member_team` (`old_value` = the team keys left, comma separated, `new_value` = the team
+joined or NULL, `detail_json` `{user, from: [keys], to: key|null}`, `at` = the changeset's `created_at`).
+Readers ignore `op` values they do not know.
 
 ### `applied_changesets`
 `changeset_id` PK, `status` (`applied` \| `partial` \| `conflict` \| `rejected`), `reason`,
@@ -324,6 +327,53 @@ unknown status. The installed app 0.0.6 clears the entry (it handles only `confl
 the author then sees the current value, not their own, until the operator decides; no data is lost.
 An ingest older than v1.5 still answers `conflict`. `schema_version` stays 1; `min_app_version`
 policy: see `docs/operator-runbook.md`.
+
+## Contract v1.6 (additive, 2026-12-12): self-service team membership (plan D18, step B11)
+People join a team themselves. **Still a guard against mistakes, not security** (self-declared
+names, the whole snapshot stays readable). `format_version` and `user_version` stay 1; no new table
+and no migration: `team_members` (v1.3) is simply written by one more route.
+
+**New changeset operation `set_team`** `{op: "set_team", team_key: <key> | null}`
+(`changeset.schema.json`). `team_key` is the key of an existing team (the operator creates teams with
+`portal-sync teams apply`); `null` = leave every team. The operation always concerns the changeset's
+`author`.
+- **One team at a time.** Joining removes the author from every other team (a membership the operator
+  gave through `teams apply` is removed as well); leaving removes all. Names are compared with
+  `user_key` (see v1.3): the member `Person 1` is the author `Person_1`. The member row that is
+  written is the author string as sent.
+- **Results.** `applied`; `noop` if the author already is in exactly that team (or leaves without
+  being in one); **`conflict` for the author** if the team does not exist (`unknown team 'x'`).
+  No `held`.
+- **Order.** Ingest applies changesets sorted by (`created_at`, `changeset_id`) and operations in
+  order, so a join is in effect for every later operation of the same author, in the same changeset or a
+  later one (the member guard of v1.3 `set_value` / `add_choices` / `archive_field` / `define_field`
+  sees it). An edit *before* the join in the same changeset is judged with the old membership. A later
+  `set_team` by the same author wins.
+- **Log.** Every applied change writes an `edit_log` row `op` `set_member_team` (who = `author`,
+  when = the changeset's `created_at`, from -> to in `old_value` / `new_value` and `detail_json`).
+- **Operator.** `teams apply` keeps working. A person who has a `set_member_team` row in `edit_log`
+  (joined, switched or left in the app) is **not added again** by the file, and the file never removes or
+  moves anyone, unless `--remove-missing` is given: then the file wins (it removes members it lacks and
+  adds people who chose themselves). It compares names with `user_key` (no second row for `Person_1` vs
+  `Person 1`) and reports a member it adds who is already in another team ("adds, does not move"). A file
+  can therefore put a person in two teams; the next `set_team` of that person makes it one again.
+
+**Prediction (app).** An app treats its own queued `set_team` (not in conflict) as the author's
+membership for its own edits, and a peer's `set_team` in `inbox/*/` (not yet in `applied_changesets`)
+as that peer's membership for the peer's later `set_value` operations, in ingest order; an unknown team
+changes nothing. Fixtures: `contracts/fixtures/set_team_cases.json` (statuses, resulting
+`team_members`, resulting cells); Python runs them through the real ingest
+(`sync/tests/test_set_team.py`), Rust through the peer predictor.
+
+**Known names (no contract change).** The app builds the list of names for Settings from the snapshot:
+`team_members.user` and `applied_changesets.author` (status `applied`, `partial` or `conflict`),
+de-duplicated with `user_key` (the operator's spelling wins). Both tables are already published.
+
+**Compatibility.** An ingest older than v1.6 rejects a changeset with `set_team` (schema
+`oneOf`, shown to the author as rejected). An app older than v1.6 never sends it and reads a snapshot
+with self-joined members as before (`team_members` rows, its member guard simply sees them). A snapshot
+reader that does not know `set_member_team` ignores those `edit_log` rows. `min_app_version` does not
+need to change.
 
 ## Aliases (published when present, not relied on by the app)
 `entity_aliases` (migration `0004`: older portal keys of a record) is copied into the snapshot so

@@ -72,10 +72,11 @@
     }
   }
 
-  // B9: the name is picked from the published member list; "Other…" keeps a free text for people in no team
+  // B11: the name is picked from the known names (team members and authors of published changes);
+  // "New name…" is typed once. Without a snapshot there is no list: a plain text field.
   const OTHER = "__other__";
   let forceOther = $state(false);
-  const choices = $derived(memberChoices(teams.all));
+  const choices = $derived(memberChoices(teams.all, teams.knownNames));
   const matched = $derived(choices.find((c) => nameKey(c.name) === nameKey(user)));
   const picked = $derived(forceOther || !matched ? OTHER : matched.name);
   const userTeams = $derived(teamsOfName(teams.all, user));
@@ -97,6 +98,25 @@
     } catch (e) {
       folderStatus = { kind: "error", text: errorText(e) };
     }
+  }
+
+  // B11 (contract v1.6): self-service team. One team at a time; the choice is queued like any change
+  // and sent with the others. `effective` includes a queued choice, `current` is the snapshot's.
+  let teamStatus = $state<StatusMessage | null>(null);
+  // in several teams (the operator's file can do that) no single choice is checked until the user picks one
+  const selectedTeam = $derived<string | null | undefined>(
+    teams.status?.pending ? teams.status.pending_team : userTeams.length > 1 ? undefined : (userTeams[0]?.key ?? null),
+  );
+  const teamLabel = (key: string | null) => (key ? teams.label(key) : "");
+
+  async function chooseTeam(key: string | null) {
+    teamStatus = null;
+    try {
+      await api.setTeam(key);
+    } catch (e) {
+      teamStatus = msg("error", "settings.teamError", { reason: errorText(e) });
+    }
+    await teams.load();
   }
 
   async function create() {
@@ -242,7 +262,7 @@
           {t("settings.yourName")}
           <select value={picked} onchange={(e) => pickName(e.currentTarget.value)} aria-describedby="name-hint">
             {#each choices as c (c.name)}
-              <option value={c.name}>{t("settings.nameMember", { name: c.name, teams: c.teams.map((x) => x.label).join(", ") })}</option>
+              <option value={c.name}>{c.teams.length ? t("settings.nameMember", { name: c.name, teams: c.teams.map((x) => x.label).join(", ") }) : c.name}</option>
             {/each}
             <option value={OTHER}>{t("settings.nameOther")}</option>
           </select>
@@ -261,16 +281,45 @@
       {/if}
     </div>
     <p id="name-hint" class="muted small">{t("settings.nameHint")}</p>
-    {#if teams.all.length}
-      <p class="small" role="status">
-        {userTeams.length ? t("settings.nameTeams", { teams: userTeams.map((x) => x.label).join(", ") }) : t("settings.nameNoTeam")}
-      </p>
-    {/if}
     <Status status={folderStatus} />
     {#if canCreate}
       <button type="button" onclick={create}>{t("settings.create")}</button>
     {/if}
   </section>
+
+  {#if teams.all.length}
+    <section aria-labelledby="h-team">
+      <h2 id="h-team">{t("settings.team")}</h2>
+      <fieldset class="team-choice" aria-describedby="team-hint">
+        <legend class="visually-hidden">{t("settings.teamLegend")}</legend>
+        {#each teams.all as team (team.key)}
+          <label class="check">
+            <input type="radio" name="team" value={team.key} checked={selectedTeam === team.key} onchange={() => chooseTeam(team.key)} />
+            {team.label}
+          </label>
+        {/each}
+        <label class="check">
+          <input type="radio" name="team" value="" checked={selectedTeam === null} onchange={() => chooseTeam(null)} />
+          {t("settings.teamNone")}
+        </label>
+      </fieldset>
+      <p class="small" role="status">
+        {#if teams.status?.pending}
+          {teams.status.pending_team
+            ? t("settings.teamPendingJoin", { team: teamLabel(teams.status.pending_team) })
+            : t("settings.teamPendingLeave")}
+        {:else if userTeams.length > 1}
+          {t("settings.nameTeams", { teams: userTeams.map((x) => x.label).join(", ") })}
+        {:else if selectedTeam}
+          {t("settings.teamCurrent", { team: teamLabel(selectedTeam) })}
+        {:else}
+          {t("settings.teamCurrentNone")}
+        {/if}
+      </p>
+      <p id="team-hint" class="muted small">{t("settings.teamHint")}</p>
+      <Status status={teamStatus} />
+    </section>
+  {/if}
 
   <section aria-labelledby="h-csv">
     <h2 id="h-csv">{t("settings.csv")}</h2>

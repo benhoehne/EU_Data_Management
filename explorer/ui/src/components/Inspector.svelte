@@ -244,7 +244,7 @@
         {#if edits.state && edits.stateFor === browse.selectedId && edits.state.fields.length}
           {#each groups.mine as group (group.team_key)}
             <div class="team-group" role="group" aria-labelledby="tg-{group.team_key}">
-              <h4 id="tg-{group.team_key}">{t("teams.myTeam", { team: group.label })}</h4>
+              <h4 id="tg-{group.team_key}">{t("teams.myTeam", { team: group.label })}{#if teams.pendingJoin === group.team_key} <span class="uf-state small">· {t("teams.pendingJoin")}</span>{/if}</h4>
               {#each group.items as f (f.field.id)}<FieldEditor field={f} />{/each}
             </div>
           {/each}

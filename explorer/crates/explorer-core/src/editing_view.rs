@@ -34,7 +34,7 @@ use crate::query::view::{run_view, QueryRequest, ViewResult, DISPLAY_TIMEZONE};
 use crate::query::{
     display_value, inherited_source, Context, Entity, Page, Query, USER_FIELD_PREFIX,
 };
-use crate::teams::{field_access, FieldScope};
+use crate::teams::{field_access_with, pending_team, FieldScope};
 
 fn fail<T>(message: impl Into<String>) -> Result<T> {
     Err(Error::Edit(message.into()))
@@ -177,6 +177,16 @@ fn describe(conn: &Connection, queue: &PendingQueue, entry: &PendingEntry) -> Pe
             record = left;
             format!("{}: {names}", kind_effect(*kind))
         }
+        Operation::SetTeam { team_key } => match team_key {
+            Some(key) => format!(
+                "Join team {}",
+                crate::teams::team_label(conn, key)
+                    .ok()
+                    .flatten()
+                    .unwrap_or_else(|| key.clone())
+            ),
+            None => "Leave your team".to_string(),
+        },
         Operation::UndoMerge { merge_id } => {
             let merge = crate::matches::list_merges(conn, true)
                 .ok()
@@ -218,6 +228,7 @@ fn op_name(op: &Operation) -> &'static str {
         Operation::DecideMatch { .. } => "decide_match",
         Operation::CreateMatch { .. } => "create_match",
         Operation::UndoMerge { .. } => "undo_merge",
+        Operation::SetTeam { .. } => "set_team",
     }
 }
 
@@ -366,11 +377,13 @@ pub fn edit_record(
             Some((v, f)) => (Some(v), Some(f)),
             None => (None, None),
         };
-        let access = field_access(
+        // a queued join counts: the team's fields are editable once it is sent (contract v1.6)
+        let access = field_access_with(
             conn,
             value.field.team_key.as_deref(),
             value.field.owner_user.as_deref(),
             Some(queue.user()),
+            pending_team(queue),
         )?;
         fields.push(EditField {
             value,
@@ -404,11 +417,12 @@ pub fn field_catalogue(conn: &Connection, queue: &PendingQueue) -> Result<Vec<Fi
     defs.extend(pending_field_defs(queue));
     // who each field belongs to, for the current user (left out for shared fields)
     for def in &mut defs {
-        def.scope = field_access(
+        def.scope = field_access_with(
             conn,
             def.team_key.as_deref(),
             def.owner_user.as_deref(),
             Some(queue.user()),
+            pending_team(queue),
         )?
         .scope;
     }

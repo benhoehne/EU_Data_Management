@@ -40,7 +40,9 @@ type Data = Record<Entity, MockRecord[]>;
 
 interface Entry {
   id: string;
-  op: "set_value" | "define_field" | "add_choices" | "decide_match" | "create_match" | "undo_merge";
+  op: "set_value" | "define_field" | "add_choices" | "decide_match" | "create_match" | "undo_merge" | "set_team";
+  /** `set_team`: the team to join, `null` = leave. */
+  team?: string | null;
   state: "queued" | "sent" | "conflict";
   entity?: Entity;
   record?: string;
@@ -169,7 +171,51 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
 
   /** The name in Settings (can change while the mock runs). */
   const user = () => opts.user?.() ?? opts.me;
-  const isMember = (teamKey: string) => teamsOfUser(user()).some((t) => t.key === teamKey);
+  // B11: membership is mutable (an ingested `set_team` changes it); the lists start as the synthetic teams
+  const memberLists = new Map<string, string[]>(MOCK_TEAMS.map((t) => [t.key, [...t.members]]));
+  const snapshotTeams = (): string[] => MOCK_TEAMS.filter((t) => (memberLists.get(t.key) ?? []).some((m) => userKey(m) === userKey(user()))).map((t) => t.key);
+  /** The newest queued or sent `set_team` that is not a conflict (twin of `teams::pending_team`). */
+  const pendingTeam = (): { team: string | null } | undefined => {
+    const live = entries.filter((e) => e.op === "set_team" && e.state !== "conflict");
+    return live.length ? { team: live[live.length - 1].team ?? null } : undefined;
+  };
+  const isMember = (teamKey: string) => {
+    const pending = pendingTeam();
+    return pending ? pending.team === teamKey : snapshotTeams().includes(teamKey);
+  };
+  const teamViews = (): TeamView[] => MOCK_TEAMS.map((t) => ({ ...t, members: [...(memberLists.get(t.key) ?? [])], mine: snapshotTeams().includes(t.key) }));
+  const teamStatus = () => {
+    const current = snapshotTeams()[0] ?? null;
+    const pending = pendingTeam();
+    return { current, pending: !!pending, pending_team: pending?.team ?? null, effective: pending ? pending.team : current };
+  };
+  const knownNames = (): string[] => {
+    const byKey = new Map<string, string>();
+    for (const name of [...[...memberLists.values()].flat(), "anna"]) if (!byKey.has(userKey(name))) byKey.set(userKey(name), name);
+    return [...byKey.values()].sort((a, b) => a.localeCompare(b));
+  };
+  /** Twin of `Editor::set_team`. */
+  function setTeam(team: string | null): { outcome: string; entry_id?: string } {
+    if (team !== null && !MOCK_TEAMS.some((t) => t.key === team)) throw `unknown team '${team}'`;
+    const inSnapshot = snapshotTeams();
+    const snapshotIsTarget = team === null ? inSnapshot.length === 0 : inSnapshot.length === 1 && inSnapshot[0] === team;
+    const pending = pendingTeam();
+    if (pending ? pending.team === team : snapshotIsTarget) return { outcome: "unchanged" };
+    for (const stale of entries.filter((e) => e.op === "set_team" && e.state === "conflict")) entries.splice(entries.indexOf(stale), 1);
+    const live = entries.filter((e) => e.op === "set_team");
+    const last = entries[entries.length - 1];
+    if (last && last.op === "set_team" && last.state === "queued") {
+      if (live.length === 1 && snapshotIsTarget) {
+        entries.splice(entries.indexOf(last), 1);
+        return { outcome: "reverted" };
+      }
+      last.team = team;
+      return { outcome: "replaced", entry_id: last.id };
+    }
+    const eid = id();
+    entries.push({ id: eid, op: "set_team", state: "queued", team });
+    return { outcome: "queued", entry_id: eid };
+  }
   const teamLabel = (teamKey: string) => MOCK_TEAMS.find((t) => t.key === teamKey)?.label ?? teamKey;
   const isOwner = (d: FieldDef) => !!d.owner_user && userKey(d.owner_user) === userKey(user());
   /** Twin of `teams::field_scope`: undefined for a shared field. */
@@ -475,6 +521,9 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
       case "create_match":
         text = `${EFFECT[e.kind!]}: ${name(brief("proposal", e.left!), e.left!)} and ${e.right}`;
         break;
+      case "set_team":
+        text = e.team ? `Join team ${teamLabel(e.team)}` : "Leave your team";
+        break;
       case "undo_merge": {
         const m = merges.find((x) => x.id === e.merge)!;
         text = `Undo merge of ${name(brief("proposal", m.merged), m.merged)} into ${name(brief("proposal", m.survivor), m.survivor)}`;
@@ -503,11 +552,16 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
     for (const e of [...entries].filter((x) => x.state === "sent")) {
       if (e.willConflict || sim.applyNext === "conflict") {
         e.state = "conflict";
-        e.reason = e.op === "set_value" ? "value was changed by someone else (version 2, expected 1)" : "candidate is already superseded";
+        e.reason = e.op === "set_value" ? "value was changed by someone else (version 2, expected 1)" : e.op === "set_team" ? `unknown team '${e.team}'` : "candidate is already superseded";
         if (e.op === "set_value") e.current = { value: "Changed by Bob", version: 2, updated_by: "bob", updated_at: "2026-12-11T10:00:00Z" };
         continue;
       }
       entries.splice(entries.indexOf(e), 1);
+      if (e.op === "set_team") {
+        // one team at a time: every membership of the user goes, then the new one is added (as written by the app)
+        for (const [key, list] of memberLists) memberLists.set(key, list.filter((m) => userKey(m) !== userKey(user())));
+        if (e.team) memberLists.set(e.team, [...(memberLists.get(e.team) ?? []), sanitizeUser(user())]);
+      }
       if (e.op === "set_value") writeStored(e.entity!, e.record!, fieldById(e.field!)!, e.to ?? null);
       if (e.op === "define_field") fields.push({ ...e.fieldDef!, pending: false });
       if (e.op === "add_choices") {
@@ -535,7 +589,7 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
       .filter((e) => e.state === "conflict")
       .map((e): ConflictView => {
         const rec = e.record && e.entity ? brief(SINGULAR[e.entity], e.record) : null;
-        const kindMap = { set_value: "set_value", define_field: "define_field", add_choices: "add_choices", decide_match: "decide_match", create_match: "create_match", undo_merge: "undo_merge" } as const;
+        const kindMap = { set_value: "set_value", define_field: "define_field", add_choices: "add_choices", decide_match: "decide_match", create_match: "create_match", undo_merge: "undo_merge", set_team: "set_team" } as const;
         const cand = e.candidate ? candidateDefs.find((c) => c.id === e.candidate) : null;
         return {
           entry_id: e.id,
@@ -650,9 +704,15 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
         return "requeued";
       }
       case "list_teams":
-        return mockTeamViews(user());
+        return teamViews();
       case "my_teams":
-        return teamsOfUser(user());
+        return teamViews().filter((t) => t.mine).map(({ key, label }) => ({ key, label }));
+      case "list_known_names":
+        return knownNames();
+      case "team_status":
+        return teamStatus();
+      case "set_team":
+        return setTeam(args.teamKey ?? null);
       case "list_fields":
         return allFields().map(withChoices).map((d) => (scopeOf(d) ? { ...d, scope: scopeOf(d) } : d));
       case "define_field": {
@@ -728,7 +788,7 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
     }
   }
 
-  return { handle, sim, peerSim, peerMarks, entries, ingest, pendingMarks, effectivePi, summary, candidateDefs, openCandidates: () => candidateDefs.filter((c) => c.status === "open").length };
+  return { handle, sim, isMember, isSnapshotMember: (teamKey: string) => snapshotTeams().includes(teamKey), peerSim, peerMarks, entries, ingest, pendingMarks, effectivePi, summary, candidateDefs, openCandidates: () => candidateDefs.filter((c) => c.status === "open").length };
 }
 
 export type MockEditing = ReturnType<typeof createEditing>;

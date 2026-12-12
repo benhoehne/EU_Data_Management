@@ -176,6 +176,6 @@ test("teams: inspector, columns, name picker", async ({ page }) => {
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 720, height: 900 });
   await page.goto("/?window=settings&mockUser=Alice%20Example");
-  await expect(page.getByText(/Your teams:/)).toBeVisible();
+  await expect(page.getByText("Your team: Team Alpha")).toBeVisible();
   await shot(page, "teams-settings");
 });

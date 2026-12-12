@@ -189,4 +189,12 @@ describe("mock backend team shapes equal the real IPC shapes (B9)", () => {
     expect(keys(mine[0])).toEqual(shapes.Team);
     expect(mine).toHaveLength(2);
   });
+
+  it("team status, known names and set_team (B11)", () => {
+    backend.state.settings.user = "tester";
+    expect(keys(call("team_status"))).toEqual(shapes.TeamState);
+    expect(call("list_known_names")).toEqual(expect.arrayContaining(["Alice Example", "anna"]));
+    expect(call("set_team", { teamKey: "team_beta" })).toMatchObject({ outcome: "queued" });
+    expect(call("team_status")).toEqual({ current: null, pending: true, pending_team: "team_beta", effective: "team_beta" });
+  });
 });

@@ -303,6 +303,12 @@
     "key",
     "label"
   ],
+  "TeamState": [
+    "current",
+    "effective",
+    "pending",
+    "pending_team"
+  ],
   "TeamView": [
     "key",
     "label",

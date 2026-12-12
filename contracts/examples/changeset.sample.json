@@ -68,6 +68,10 @@
       "type": "text",
       "is_match_key": false,
       "personal": true
+    },
+    {
+      "op": "set_team",
+      "team_key": "team_a"
     }
   ]
 }

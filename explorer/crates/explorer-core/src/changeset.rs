@@ -65,7 +65,7 @@ pub enum CandidateStatus {
     Superseded,
 }
 
-/// The seven operations of the contract (`add_choices` since v1.2). Unknown keys are refused so that a typo cannot silently
+/// The eight operations of the contract (`add_choices` since v1.2, `set_team` since v1.6). Unknown keys are refused so that a typo cannot silently
 /// change the meaning of a file.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -124,6 +124,11 @@ pub enum Operation {
     },
     UndoMerge {
         merge_id: String,
+    },
+    /// Contract v1.6: the author joins one team (`Some(key)`, leaving any other) or leaves
+    /// every team (`None`, serialised as `null`). Applied by the ingest in operation order.
+    SetTeam {
+        team_key: Option<String>,
     },
 }
 
@@ -315,6 +320,11 @@ impl Operation {
                     return Err(at("merge_id must be a UUID"));
                 }
             }
+            Operation::SetTeam { team_key } => {
+                if team_key.as_deref().is_some_and(|t| !is_field_key(t)) {
+                    return Err(at("team_key must match ^[a-z][a-z0-9_]{0,63}$ or be null"));
+                }
+            }
         }
         Ok(())
     }
@@ -422,6 +432,27 @@ mod tests {
 
     const SAMPLE: &str = include_str!("../../../../contracts/examples/changeset.sample.json");
 
+    #[test]
+    fn set_team_serialises_null_for_leaving_and_validates_the_key() {
+        let leave = Operation::SetTeam { team_key: None };
+        assert_eq!(
+            serde_json::to_value(&leave).unwrap(),
+            json!({"op": "set_team", "team_key": null})
+        );
+        let join: Operation =
+            serde_json::from_value(json!({"op": "set_team", "team_key": "team_a"})).unwrap();
+        assert!(join.validate(0).is_ok() && leave.validate(0).is_ok());
+        let bad = Operation::SetTeam {
+            team_key: Some("Team A".into()),
+        };
+        assert!(bad.validate(0).is_err());
+        // unknown keys are refused like everywhere else
+        assert!(serde_json::from_value::<Operation>(
+            json!({"op": "set_team", "team_key": null, "x": 1})
+        )
+        .is_err());
+    }
+
     fn sample() -> Changeset {
         Changeset::new(
             "tester",
@@ -440,7 +471,7 @@ mod tests {
     #[test]
     fn contract_example_parses_and_round_trips_losslessly() {
         let cs = Changeset::parse(SAMPLE.as_bytes()).unwrap();
-        assert_eq!(cs.operations.len(), 7 + 2); // all seven operations, set_value and define_field twice
+        assert_eq!(cs.operations.len(), 8 + 2); // all eight operations, set_value and define_field twice
         let kinds: Vec<&str> = cs
             .operations
             .iter()
@@ -452,6 +483,7 @@ mod tests {
                 Operation::DecideMatch { .. } => "decide_match",
                 Operation::CreateMatch { .. } => "create_match",
                 Operation::UndoMerge { .. } => "undo_merge",
+                Operation::SetTeam { .. } => "set_team",
             })
             .collect();
         for op in [
@@ -462,6 +494,7 @@ mod tests {
             "decide_match",
             "create_match",
             "undo_merge",
+            "set_team",
         ] {
             assert!(kinds.contains(&op), "{op}");
         }

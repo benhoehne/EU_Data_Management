@@ -4,6 +4,10 @@
 # Membership is a guard against mistakes, not security: the app only knows a self-declared
 # user name.  Members missing from this file are reported, not removed (use --remove-missing);
 # a field that belongs to another team is only moved with --move-fields.
+# Since contract v1.6 people join and leave a team themselves in the app (one team at a time), so
+# `members` may stay empty: the operator creates the team, users pick it.  The file only adds
+# members, never re-adds someone who chose their team in the app, and never undoes such a
+# choice unless --remove-missing is given (then the file wins).
 
 [[team]]
 key = "team_a"

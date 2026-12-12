@@ -19,7 +19,7 @@ use crate::fields::{
 };
 use crate::matches::resolve_record;
 use crate::pending::{EntryState, PendingEntry, PendingQueue};
-use crate::teams::{edit_refusal, is_member, team_label};
+use crate::teams::{edit_refusal_with, is_member_with, pending_team, team_label, teams_of};
 
 fn edit<T>(message: impl Into<String>) -> Result<T> {
     Err(Error::Edit(message.into()))
@@ -368,7 +368,7 @@ impl<'a> Editor<'a> {
     /// Team fields can only be changed by the members of the team (contract v1.3). A guard
     /// against mistakes: the ingest repeats the check with the author of the changeset.
     fn guard_team(&self, def: &FieldDef) -> Result<()> {
-        match edit_refusal(self.conn, def, self.queue.user())? {
+        match edit_refusal_with(self.conn, def, self.queue.user(), pending_team(self.queue))? {
             Some(reason) => edit(reason),
             None => Ok(()),
         }
@@ -431,7 +431,7 @@ impl<'a> Editor<'a> {
             let Some(label) = team_label(self.conn, team)? else {
                 return edit(format!("unknown team '{team}'"));
             };
-            if !is_member(self.conn, team, self.queue.user())? {
+            if !is_member_with(self.conn, team, self.queue.user(), pending_team(self.queue))? {
                 return edit(format!("only members of {label} can define fields for it"));
             }
         }
@@ -498,6 +498,84 @@ impl<'a> Editor<'a> {
         Ok(new)
     }
 
+    /// Join a team (`Some(key)`, leaving any other) or leave every team (`None`); contract v1.6.
+    /// Only teams of the snapshot (created by the operator) can be joined. The change is queued
+    /// like any other and counts for the guard of the user's own edits at once (a queued join
+    /// makes the team's fields editable, marked pending in the UI). Asking for the state the
+    /// user is in already queues nothing; going back to the snapshot's state drops the queued
+    /// change; a second choice before sending replaces the first.
+    pub fn set_team(&mut self, team_key: Option<&str>) -> Result<EditOutcome> {
+        if let Some(key) = team_key {
+            if team_label(self.conn, key)?.is_none() {
+                return edit(format!("unknown team '{key}'"));
+            }
+        }
+        let operation = Operation::SetTeam {
+            team_key: team_key.map(str::to_string),
+        };
+        operation.validate(0)?;
+        let in_snapshot: Vec<String> = teams_of(self.conn, self.queue.user())?
+            .into_iter()
+            .map(|t| t.key)
+            .collect();
+        let snapshot_is_target = match team_key {
+            Some(key) => in_snapshot == [key],
+            None => in_snapshot.is_empty(),
+        };
+        let is_set_team = |e: &PendingEntry| matches!(e.operation, Operation::SetTeam { .. });
+        let live: Vec<&PendingEntry> = self
+            .queue
+            .entries()
+            .iter()
+            .filter(|e| is_set_team(e) && !matches!(e.state, EntryState::Conflict(_)))
+            .collect();
+        match pending_team(self.queue) {
+            Some(pending) if pending == team_key => return Ok(EditOutcome::Unchanged),
+            None if snapshot_is_target => return Ok(EditOutcome::Unchanged),
+            _ => {}
+        }
+        // a conflicting earlier attempt (unknown team) is superseded
+        let stale: Vec<String> = self
+            .queue
+            .entries()
+            .iter()
+            .filter(|e| is_set_team(e) && matches!(e.state, EntryState::Conflict(_)))
+            .map(|e| e.id.clone())
+            .collect();
+        // the newest queued entry can still be changed (nothing after it depends on it)
+        let last_unsent = self
+            .queue
+            .entries()
+            .last()
+            .filter(|e| is_set_team(e) && e.state.is_unsent())
+            .map(|e| e.id.clone());
+        let only_one = live.len() == 1;
+        let (mut remove, mut replace, mut add) = (stale, Vec::new(), Vec::new());
+        let outcome = match last_unsent {
+            Some(id) if only_one && snapshot_is_target => {
+                remove.push(id);
+                EditOutcome::Reverted
+            }
+            Some(id) => {
+                replace.push((id.clone(), operation));
+                EditOutcome::Replaced { entry_id: id }
+            }
+            None => {
+                add.push((operation, None));
+                EditOutcome::Queued {
+                    entry_id: String::new(),
+                }
+            }
+        };
+        let ids = self
+            .queue
+            .apply_batch(&remove, replace, add, self.snapshot_seq)?;
+        Ok(match (outcome, ids.into_iter().next()) {
+            (EditOutcome::Queued { .. }, Some(entry_id)) => EditOutcome::Queued { entry_id },
+            (other, _) => other,
+        })
+    }
+
     /// Archive a user field (hidden, values kept). The predefined `pi` cannot be archived.
     pub fn archive_field(&mut self, field_id: &str) -> Result<()> {
         let Some(def) = find_field(self.conn, field_id)? else {
@@ -538,6 +616,57 @@ impl<'a> Editor<'a> {
         )?;
         Ok(())
     }
+}
+
+/// Whether the entries `ids` may leave the queue (contract v1.6): a queued `set_team` cannot be dropped
+/// while unsent edits behind it depend on the membership it gives (the ingest would answer them with a
+/// conflict). The remaining entries are walked in queue order with the membership they will have, as
+/// the ingest applies them. Other discards are never refused here.
+pub fn check_discard(conn: &Connection, queue: &PendingQueue, ids: &[String]) -> Result<()> {
+    let drops_team = queue
+        .entries()
+        .iter()
+        .any(|e| ids.contains(&e.id) && matches!(e.operation, Operation::SetTeam { .. }));
+    if !drops_team {
+        return Ok(());
+    }
+    let user = queue.user();
+    let mut pending: crate::teams::PendingTeam<'_> = None;
+    for entry in queue
+        .entries()
+        .iter()
+        .filter(|e| !ids.contains(&e.id) && !matches!(e.state, EntryState::Conflict(_)))
+    {
+        let refusal = match &entry.operation {
+            Operation::SetTeam { team_key } => {
+                pending = Some(team_key.as_deref());
+                None
+            }
+            Operation::SetValue { field_id, .. }
+            | Operation::AddChoices { field_id, .. }
+            | Operation::ArchiveField { field_id }
+                if entry.state.is_unsent() =>
+            {
+                match lookup_field(conn, queue, field_id)? {
+                    Some(def) => edit_refusal_with(conn, &def, user, pending)?,
+                    None => None,
+                }
+            }
+            Operation::DefineField {
+                team: Some(team), ..
+            } if entry.state.is_unsent() && !is_member_with(conn, team, user, pending)? => {
+                Some(format!("only members of {team} can define fields for it"))
+            }
+            _ => None,
+        };
+        if let Some(reason) = refusal {
+            return edit(format!(
+                "This team change cannot be discarded while changes that depend on it are \
+                 queued ({reason}). Discard those changes first."
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Column names of a record table (portal fields): user field keys may not collide with them.

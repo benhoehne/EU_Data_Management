@@ -5,7 +5,10 @@ file validated first, one transaction, ``--dry-run`` on a throw-away copy, idemp
 
 - A team is created or its label updated; members of the file are added.
 - Members that the database has but the file lacks are only **reported**; ``--remove-missing``
-  removes them (an explicit step).
+  removes them (an explicit step).  Contract v1.6: members may join or leave a team themselves
+  (changeset operation ``set_team``); the file therefore never moves or removes anyone unless
+  ``--remove-missing`` is given (the file then wins: it also adds people who chose their team in
+  the app), and names are compared as the app writes them.
 - ``fields`` assigns existing user fields (both entity types of a key) to the team by setting
   ``field_definitions.team_key``.  A field of another team is only moved with ``--move-fields``.
   A field that is in the database as a team's but missing from the file is reported, never
@@ -123,6 +126,10 @@ def apply_teams(
     lines: list[str] = []
     errors: list[str] = []
     labels = {r[0]: r[1] for r in session.execute(text("SELECT key, label FROM teams"))}
+    # people who joined, switched or left themselves in the app (contract v1.6): their choice stands
+    # unless the file is made to win with --remove-missing
+    self_service = {user_key(r[0]) for r in session.execute(
+        text("SELECT DISTINCT author FROM edit_log WHERE op='set_member_team'"))}
     for spec in specs:
         tag = f"team {spec.key}"
         if spec.key not in labels:
@@ -137,13 +144,29 @@ def apply_teams(
             labels[spec.key] = spec.label
         current = {r[0] for r in session.execute(
             text('SELECT "user" FROM team_members WHERE team_key=:k'), {"k": spec.key})}
+        # names are compared the way the app writes them (user_key): a member who joined
+        # themselves as 'Person_1' is the file's 'Person 1', not a second member (contract v1.6)
+        listed_keys = {user_key(m) for m in spec.members}
+        current_keys = {user_key(m) for m in current}
         for member in spec.members:
-            if member not in current:
+            if user_key(member) not in current_keys and (
+                    user_key(member) in self_service and not remove_missing):
+                lines.append(f"{tag}: member '{member}' not added: they chose their team in the "
+                             "app (self-service); --remove-missing lets the file win")
+            elif user_key(member) not in current_keys:
                 session.execute(
                     text('INSERT INTO team_members (team_key, "user") VALUES (:k,:u)'),
                     {"k": spec.key, "u": member})
                 lines.append(f"{tag}: member '{member}' added")
-        for member in sorted(current - set(spec.members)):
+                elsewhere = sorted(
+                    r[0] for r in session.execute(
+                        text('SELECT team_key, "user" FROM team_members WHERE team_key<>:k'),
+                        {"k": spec.key}).all() if user_key(r[1]) == user_key(member))
+                if elsewhere:
+                    lines.append(f"{tag}: note: '{member}' is also a member of "
+                                 f"{', '.join(elsewhere)} (self-service allows one team; "
+                                 "the file adds, it does not move)")
+        for member in sorted(m for m in current if user_key(m) not in listed_keys):
             if remove_missing:
                 session.execute(
                     text('DELETE FROM team_members WHERE team_key=:k AND "user"=:u'),

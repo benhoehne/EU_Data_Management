@@ -303,6 +303,39 @@ def _op_archive_field(session, cs, idx, op, aliases) -> OpResult:
     return OpResult("applied")
 
 
+def _op_set_team(session, cs, idx, op) -> OpResult:
+    """Contract v1.6: the author joins one team (``team_key``) or leaves every team (null).
+
+    One team at a time: joining removes the author from every other team.  Names are compared as
+    the app writes them (``user_key``), so a member the operator typed as ``Person 1`` is the
+    author ``Person_1``.  Self-declared names: a guard against mistakes, not security."""
+    team_key = op["team_key"]
+    author_key = user_fields.user_key(cs["author"])
+    if team_key is not None and session.execute(
+        text("SELECT 1 FROM teams WHERE key=:k"), {"k": team_key}
+    ).first() is None:
+        return OpResult("conflict", f"unknown team '{team_key}'")
+    rows = [
+        (r[0], r[1]) for r in session.execute(
+            text('SELECT team_key, "user" FROM team_members ORDER BY team_key, "user"'))
+        if user_fields.user_key(r[1]) == author_key
+    ]
+    before = sorted({k for k, _u in rows})
+    if before == ([] if team_key is None else [team_key]):
+        return OpResult("noop", "already in that team" if team_key else "not in any team")
+    for key, user in rows:
+        if key != team_key:
+            session.execute(
+                text('DELETE FROM team_members WHERE team_key=:k AND "user"=:u'),
+                {"k": key, "u": user})
+    if team_key is not None and team_key not in before:
+        session.execute(text('INSERT INTO team_members (team_key, "user") VALUES (:k,:u)'),
+                        {"k": team_key, "u": cs["author"]})
+    _log(session, cs, idx, "set_member_team", None, None, None,
+         ",".join(before) or None, team_key, {"user": cs["author"], "from": before, "to": team_key})
+    return OpResult("applied")
+
+
 def _call_hook(hook, session, cs, **kwargs) -> OpResult:
     try:
         result = hook(session, author=cs["author"], changeset_id=cs["changeset_id"],
@@ -382,6 +415,8 @@ def apply_changeset(session: Session, cs: dict, hooks: MatchingHooks) -> tuple[s
             res = _op_archive_field(session, cs, idx, op, aliases)
         elif name == "add_choices":
             res = _op_add_choices(session, cs, idx, op, aliases)
+        elif name == "set_team":
+            res = _op_set_team(session, cs, idx, op)
         elif name == "decide_match":
             res = _op_decide_match(session, cs, idx, op, hooks)
         elif name == "create_match":

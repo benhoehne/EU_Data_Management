@@ -5,6 +5,7 @@ import { api, errorText } from "./api";
 import { app } from "./app-state.svelte";
 import { browse } from "./browse.svelte";
 import { msg, t } from "./i18n/index.svelte";
+import { teams } from "./teams.svelte";
 import type {
   CandidateGroupEntry,
   ConflictAction,
@@ -102,6 +103,7 @@ class Edits {
   async afterChange() {
     await Promise.all([
       this.refreshSummary(),
+      teams.loadStatus(), // a queued join may have gone (discarded) or been sent
       this.loadState(browse.selectedId),
       browse.refresh(false, false),
       this.reloadView(),
