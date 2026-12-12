@@ -11,6 +11,7 @@
   import { app } from "../lib/app-state.svelte";
   import { edits } from "../lib/edit.svelte";
   import { t } from "../lib/i18n/index.svelte";
+  import { savedFilters } from "../lib/saved-filters.svelte";
   import { statusText } from "../lib/i18n/index.svelte";
   import { ui } from "../lib/ui.svelte";
 </script>
@@ -74,6 +75,17 @@
     {#if edits.conflictUndo}
       <CircleCheck size={14} aria-hidden="true" /> {t("resolve.discarded")}
       <button type="button" class="link" data-testid="undo-conflict-discard" aria-label={t("resolve.undoAria")} onclick={() => void edits.undoConflictDiscard()}>{t("pending.undo")}</button>
+    {/if}
+  </span>
+  <!-- B12: saved filters: skipped conditions, results, errors; a deleted filter can be put back for a few seconds -->
+  <span class="item saved-notice" role="status" aria-live="polite">
+    {#if savedFilters.notice}
+      {#if savedFilters.notice.kind === "info"}<CircleCheck size={14} aria-hidden="true" />{:else}<TriangleAlert size={14} aria-hidden="true" />{/if}
+      {t(savedFilters.notice.key, savedFilters.notice.params)}
+      <button type="button" class="link" onclick={() => savedFilters.dismissNotice()}>{t("common.dismiss")}</button>
+    {:else if savedFilters.deleted}
+      <CircleCheck size={14} aria-hidden="true" /> {t("saved.deleted", { name: savedFilters.deleted.filter.name })}
+      <button type="button" class="link" data-testid="undo-saved-delete" aria-label={t("saved.undoAria", { name: savedFilters.deleted.filter.name })} onclick={() => savedFilters.undoDelete()}>{t("pending.undo")}</button>
     {/if}
   </span>
   <span class="spacer"></span>

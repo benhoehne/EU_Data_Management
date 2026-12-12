@@ -1,6 +1,7 @@
 <script lang="ts">
   // Signature element (brief section 5): the filter summary that is also the export header.
   // Own judgement; the chips are removable, the text is selectable and copyable.
+  import Bookmark from "@lucide/svelte/icons/bookmark";
   import Copy from "@lucide/svelte/icons/copy";
   import UserPen from "@lucide/svelte/icons/user-pen";
   import X from "@lucide/svelte/icons/x";
@@ -9,6 +10,7 @@
   import { brussels, count } from "../lib/format";
   import { columnLabel, i18n, t } from "../lib/i18n/index.svelte";
   import type { FilterChip } from "../lib/types";
+  import { savedFilters } from "../lib/saved-filters.svelte";
   import { ui } from "../lib/ui.svelte";
 
   let copied = $state(false);
@@ -47,6 +49,12 @@
 </script>
 
 <section class="summary" aria-label={t("summary.aria")}>
+  {#if savedFilters.active}
+    <p class="saved-line" data-testid="saved-active">
+      <Bookmark size={12} aria-hidden="true" />
+      <strong>{savedFilters.modified ? t("saved.activeModified", { name: savedFilters.active.name }) : t("saved.activeLine", { name: savedFilters.active.name })}</strong>
+    </p>
+  {/if}
   <ul class="chips">
     {#if browse.piMissing}
       <li class="chip">

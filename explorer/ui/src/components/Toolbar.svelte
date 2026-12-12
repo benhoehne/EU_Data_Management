@@ -4,6 +4,7 @@
   // the trailing side; the brief wireframe puts it right after the title (leading), and the brief wins
   // (own judgement). The collection title in the toolbar is also own judgement (heading for screen
   // readers, brief wireframe narrow).
+  import Bookmark from "@lucide/svelte/icons/bookmark";
   import Columns3 from "@lucide/svelte/icons/columns-3";
   import Download from "@lucide/svelte/icons/download";
   import UserRoundX from "@lucide/svelte/icons/user-round-x";
@@ -15,8 +16,10 @@
   import { edits } from "../lib/edit.svelte";
   import { t } from "../lib/i18n/index.svelte";
   import { ui } from "../lib/ui.svelte";
+  import { savedFilters } from "../lib/saved-filters.svelte";
   import ColumnsPanel from "./ColumnsPanel.svelte";
   import FiltersPanel from "./FiltersPanel.svelte";
+  import SavedFiltersPanel from "./SavedFiltersPanel.svelte";
   import Popover from "./Popover.svelte";
 
   const TITLES = { proposals: "nav.proposals", projects: "nav.projects", matches: "nav.matches", conflicts: "nav.conflicts" } as const;
@@ -74,6 +77,7 @@
         title={t("toolbar.filters")}
         onclick={() => {
           ui.columnsOpen = false;
+          ui.savedOpen = false;
           ui.filtersOpen = !ui.filtersOpen;
         }}
       >
@@ -91,11 +95,35 @@
         type="button"
         class="tool"
         aria-haspopup="dialog"
+        aria-expanded={ui.savedOpen}
+        aria-controls="saved-panel"
+        title={t("toolbar.savedTip")}
+        onclick={() => {
+          ui.filtersOpen = false;
+          ui.columnsOpen = false;
+          ui.savedOpen = !ui.savedOpen;
+        }}
+      >
+        <Bookmark size={16} aria-hidden="true" />
+        <span class="tool-label">{t("toolbar.saved")}</span>
+        {#if savedFilters.active}<span class="badge saved-dot" aria-hidden="true">{savedFilters.modified ? "•" : "✓"}</span><span class="visually-hidden">{savedFilters.active.name}, {savedFilters.modified ? t("saved.modifiedMark") : t("saved.activeMark")}</span>{/if}
+      </button>
+      {#if ui.savedOpen}
+        <Popover id="saved-panel" label={t("toolbar.saved")} onclose={() => (ui.savedOpen = false)}><SavedFiltersPanel /></Popover>
+      {/if}
+    </div>
+
+    <div class="pop-anchor">
+      <button
+        type="button"
+        class="tool"
+        aria-haspopup="dialog"
         aria-expanded={ui.columnsOpen}
         aria-controls="columns-panel"
         title={t("toolbar.columns")}
         onclick={() => {
           ui.filtersOpen = false;
+          ui.savedOpen = false;
           ui.columnsOpen = !ui.columnsOpen;
         }}
       >

@@ -196,6 +196,9 @@ export function createBackend(options: MockOptions = {}) {
     peekSeq: options.peekSeq ?? options.seq ?? 8,
     publishedAt: "2026-03-15T10:00:00Z",
     loads: 0,
+    /** B12: what the "Save file" dialog received last, and what the "Open file" dialog hands back (null = cancelled). */
+    savedJson: null as { name: string; content: string } | null,
+    openJson: null as string | null,
   };
 
   const editing = createEditing({ data, me: state.settings.user, user: () => state.settings.user, calls });
@@ -365,6 +368,11 @@ export function createBackend(options: MockOptions = {}) {
         return { exists: true, has_subfolder: true, has_manifest: true };
       case "pick_folder":
         return "/Users/synthetic/Library/CloudStorage/OneDrive-Example/Other";
+      case "save_json_file":
+        state.savedJson = { name: args.suggestedName, content: args.content };
+        return `/Users/synthetic/Downloads/${args.suggestedName}`;
+      case "open_json_file":
+        return state.openJson;
       case "save_auto_update_check":
         state.settings = { ...state.settings, auto_update_check: args.enabled };
         return state.settings;
@@ -392,7 +400,8 @@ export function createBackend(options: MockOptions = {}) {
       case "view_columns": {
         const meta: ViewMeta = {
           entity: args.entity,
-          columns: COLUMNS,
+          // B12: Projects has no partner count and no own role (so a saved filter on them is skipped there)
+          columns: args.entity === "projects" ? COLUMNS.filter((c) => !["number_of_partners", "own_role"].includes(c.key)) : COLUMNS,
           user_fields: [
             { id: "f-pi", key: "pi", label: "PI", type: "text" },
             { id: "f-amount", key: "amount", label: "Amount (user)", type: "number" },

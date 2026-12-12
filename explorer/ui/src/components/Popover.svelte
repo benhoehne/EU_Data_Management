@@ -18,7 +18,7 @@
   }
 
   $effect(() => {
-    const focusable = panel.querySelector<HTMLElement>("summary") ?? panel.querySelector<HTMLElement>("input:not([disabled]), button");
+    const focusable = panel.querySelector<HTMLElement>("summary") ?? panel.querySelector<HTMLElement>("input:not([disabled]), button:not([disabled])");
     focusable?.focus();
     const outside = (e: MouseEvent) => {
       const anchor = panel.parentElement;

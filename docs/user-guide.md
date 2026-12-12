@@ -164,6 +164,30 @@ removes all filters and the search at once.
 
 ![The Filters panel with a ticked status value, a chip above the table and an open date range (From and To).](images/user-guide/filters.png)
 
+### Saved filters
+Keep a filter you use often. **Saved filters** in the toolbar opens the list.
+
+- **Save current filter…** asks for a name and stores the filters, the search text and the sort order
+  as they are now. It stays disabled while there is nothing to save (no filter, no search, default
+  sort). The list does **not** remember which columns are shown, their widths or their order. If a saved
+  filter with that name exists, the app asks whether to replace it.
+- Click a name to apply it. It replaces the filters, search and sort on screen. The same list works in
+  **Proposals**, **Projects** and with **PI missing**: conditions on columns that the view does not have are
+  skipped, and the status line names them ("2 conditions skipped: Partners, sort by Role – not in this view").
+  A condition on a custom field that no longer exists is skipped and named in the same way.
+- The line above the table shows which saved filter is active, and "(modified)" once you change the filters
+  afterwards. The filter in the list stays as saved until you choose **Overwrite with current filter**.
+- Per entry: **Rename**, **Overwrite with current filter** and **Delete**. After a delete the status line
+  offers **Undo** for a few seconds.
+- **Export…** writes the whole list to a JSON file and **Import…** reads one, for example to move your
+  filters to your other computer. Import adds the filters of the file; if a name already exists, the app asks
+  whether to replace the existing filter. A file that is not a saved-filters file, is damaged or has an
+  unknown version is refused and nothing changes.
+
+Saved filters are personal and stay on this computer (in the app's own storage). They are never sent to the
+shared folder or to the operator. Conditions are kept by the column's internal name, so they survive a change
+of the app language.
+
 ### Columns and sorting
 - **Columns** (**⌘⇧C** / **Ctrl+Shift+C**): tick the columns you want to see. At least one stays on.
 - Click a column heading to sort; click again to reverse.

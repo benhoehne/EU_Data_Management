@@ -21,6 +21,8 @@ class UiState {
   inspectorOpen = $state(false);
   filtersOpen = $state(false);
   columnsOpen = $state(false);
+  /** B12: the saved-filters popover. */
+  savedOpen = $state(false);
   exportOpen = $state(false);
   /** B6 sheets (modal dialogs over the content, brief section 3). */
   pendingOpen = $state(false);
@@ -66,6 +68,7 @@ class UiState {
   closePopovers() {
     this.filtersOpen = false;
     this.columnsOpen = false;
+    this.savedOpen = false;
     this.contextMenu = null;
   }
 }

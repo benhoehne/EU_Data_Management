@@ -42,6 +42,9 @@ import type {
 export const api = {
   getSettings: () => invoke<SettingsView>("get_settings"),
   pickFolder: () => invoke<string | null>("pick_folder"),
+  /** B12: native save / open dialogs for the saved-filters file (null = cancelled). */
+  saveJsonFile: (suggestedName: string, content: string) => invoke<string | null>("save_json_file", { suggestedName, content }),
+  openJsonFile: () => invoke<string | null>("open_json_file"),
   checkFolder: (path: string) => invoke<FolderCheck>("check_folder", { path }),
   createSubfolder: (path: string) => invoke<string>("create_subfolder", { path }),
   saveSettings: (sharedRoot: string | null, userName: string | null) =>

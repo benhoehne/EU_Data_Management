@@ -16,6 +16,7 @@ import type {
 import { columnWidth } from "./format";
 import { teams } from "./teams.svelte";
 import { ui } from "./ui.svelte";
+import type { FilterState } from "./saved-filters";
 
 export const PAGE = 200; // rows per request (the backend allows up to 500)
 
@@ -76,6 +77,8 @@ class Browse {
   marks = $state<Record<string, PendingCellMark>>({});
   /** D19: other users' unpublished values the rows already carry (or that wait for the operator), same key as `marks`. */
   peerMarks = $state<Record<string, PeerListMark>>({});
+  /** B12: name of the saved filter that was applied or saved last in this view (null = none); cleared when the view is opened. */
+  activeSaved = $state<string | null>(null);
   /** Rows ticked for a bulk action (ids, in click order). The inspector row is separate. */
   marked = $state<string[]>([]);
 
@@ -165,6 +168,7 @@ class Browse {
   /** Switch the collection: reset filters and sort, load the columns, then the first page. */
   async open(entity: Entity) {
     this.entity = entity;
+    this.activeSaved = null;
     this.piMissing = false;
     this.marks = {};
     this.peerMarks = {};
@@ -323,6 +327,29 @@ class Browse {
       await this.setRange(column.key, exact, exact);
     }
     return true;
+  }
+
+  /** B12: the filter conditions, search and sort as they are now (copies). */
+  filterState(): FilterState {
+    return {
+      multi: Object.fromEntries(Object.entries(this.multi).map(([k, v]) => [k, [...v]])),
+      contains: { ...this.contains },
+      ranges: Object.fromEntries(Object.entries(this.ranges).map(([k, v]) => [k, { ...v }])),
+      piMissing: this.piMissing,
+      search: this.search,
+      sort: this.sort ? { ...this.sort } : null,
+    };
+  }
+
+  /** B12: replace conditions, search and sort (columns, widths and order stay); one query. */
+  async applyFilterState(state: FilterState) {
+    this.multi = state.multi;
+    this.contains = state.contains;
+    this.ranges = state.ranges;
+    this.piMissing = state.piMissing;
+    this.search = state.search;
+    this.sort = state.sort;
+    await this.refresh(true);
   }
 
   async setPiMissing(on: boolean) {
