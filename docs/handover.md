@@ -16,9 +16,9 @@ polish, resizable columns, copy / Filter by this value). The automatic in-place 
 worked on the Mac (replaced + restarted, no *Open Anyway*); Windows in-place update still to test.
 **v0.0.6** released and verified 2026-12-12 (tag on `2033835`): the version for the tester pilot
 (B8) the following week; one-page `docs/tester-sheet.md`. **v0.0.7** (tag `v0.0.7` on `00f27e9`,
-owner approved 2026-12-12): D19/B10 peer overlay + held conflicts, B11 self-service teams. After it is
-verified, `min_app_version` goes to 0.0.7 in the owner's `sync/config.toml` (owner decision) and the
-next `cycle` republishes. Next release: propose, do not tag without the owner.
+published and verified 2026-12-12): D19/B10 peer overlay + held conflicts, B11 self-service teams.
+`min_app_version = "0.0.7"` is set in the owner's `sync/config.toml`; the next `cycle` republishes.
+G-D2 polish merged after the tag (next release); owner kept the lighter dark accent `#f07983`. Next release: propose, do not tag without the owner.
 
 **Done on 2026-12-11** (all in `progress.md`): Mac setup, Dependabot, release environment, G3 contract
 freeze (v1 → v1.3 additive since), G-D1 design approval, B1 Svelte shell, identity/query/ops/sync
@@ -38,8 +38,7 @@ the master: HRS (owner's 9 list fields), MedHD, MedMA in `sync/runtime/teams.tom
 
 ## 2. Next steps
 
-1. Verify v0.0.7 after the owner approves (`verify_release.py`, as for 0.0.4–0.0.6); record it in
-   `progress.md`; then set `min_app_version = "0.0.7"` in `sync/config.toml` (owner runs `cycle`).
+1. Owner updates the installed app to 0.0.7 (Team choice exists only from 0.0.7).
 2. Owner: `portal-sync teams apply runtime/teams.toml` (dry run first) + `cycle`; then everyone joins
    a team in the app (B11). `teams apply` stays as built: the file does not re-add people who left in
    the app; `--remove-missing` makes the file win (owner decision 2026-12-12).
