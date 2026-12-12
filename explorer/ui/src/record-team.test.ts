@@ -33,7 +33,7 @@ const T = [{ key: "a" }, { key: "b" }, { key: "c" }, { key: "d" }, { key: "e" },
 function info(over: Partial<RecordTeamInfo> = {}): RecordTeamInfo {
   return {
     id: "r1", entity_type: "proposal", team_key: null, team_label: null, inherited: false, inherited_from: null, own_team_key: null,
-    pending: null, peer: null, may_change: true, reason: null, claim_only: true, allowed_teams: ["a"], can_release: false, ...over,
+    pending: null, peer: null, may_change: true, reason: null, claim_only: false, allowed_teams: ["a", "b"], can_release: false, ...over,
   };
 }
 
@@ -54,10 +54,10 @@ describe("badge colour", () => {
 });
 
 describe("what the user may do (picker)", () => {
-  it("an unassigned record can be claimed for the user's own team only", () => {
-    const i = info({ allowed_teams: ["a"] });
+  it("an unassigned record can be assigned to any team (B14a), also one the user is not in", () => {
+    const i = info({ allowed_teams: ["a", "b"] });
     expect(choiceFor(i, "a")).toEqual({ status: "allowed", reason: null });
-    expect(choiceFor(i, "b")).toEqual({ status: "refused", reason: { code: "claimOwn" } });
+    expect(choiceFor(i, "b")).toEqual({ status: "allowed", reason: null });
     expect(choiceFor(i, null)).toEqual({ status: "current", reason: null }); // nothing to release
   });
 
@@ -67,22 +67,22 @@ describe("what the user may do (picker)", () => {
     expect(choiceFor(i, null).reason).toEqual({ code: "join" });
   });
 
-  it("a member of the record's team may reassign and release; the current team is marked", () => {
-    const i = info({ team_key: "a", team_label: "Team A", own_team_key: "a", claim_only: false, allowed_teams: ["b"], can_release: true });
+  it("a user in a team may reassign and release a record of any team; the current team is marked", () => {
+    const i = info({ team_key: "a", team_label: "Team A", own_team_key: "a", allowed_teams: ["b"], can_release: true });
     expect(choiceFor(i, "a").status).toBe("current");
     expect(choiceFor(i, "b").status).toBe("allowed");
     expect(choiceFor(i, null).status).toBe("allowed");
   });
 
-  it("a non-member is refused everything, with the team's label (from the data, not from the English text)", () => {
-    const i = info({ team_key: "a", team_label: "Team A", own_team_key: "a", may_change: false, reason: "Only members of Team A can reassign or release this record", claim_only: false, allowed_teams: [] });
-    expect(choiceFor(i, "b")).toEqual({ status: "refused", reason: { code: "members", team: "Team A" } });
-    expect(choiceFor(i, null).reason).toEqual({ code: "members", team: "Team A" });
+  it("a user in no team is refused everything, also on an assigned record (the only refusal left)", () => {
+    const i = info({ team_key: "a", team_label: "Team A", own_team_key: "a", may_change: false, reason: "join a team first: only members of a team can assign records", allowed_teams: [] });
+    expect(choiceFor(i, "b")).toEqual({ status: "refused", reason: { code: "join" } });
+    expect(choiceFor(i, null).reason).toEqual({ code: "join" });
     expect(choiceFor(i, "a").status).toBe("current");
   });
 
   it("a project that inherits has nothing of its own to release; picking the inherited team pins it", () => {
-    const p = info({ entity_type: "project", team_key: "a", team_label: "Team A", inherited: true, inherited_from: "p1", own_team_key: null, claim_only: false, allowed_teams: ["b"], can_release: true });
+    const p = info({ entity_type: "project", team_key: "a", team_label: "Team A", inherited: true, inherited_from: "p1", own_team_key: null, allowed_teams: ["b"], can_release: true });
     expect(choiceFor(p, null)).toEqual({ status: "current", reason: null });
     expect(choiceFor(p, "b").status).toBe("allowed");
     expect(choiceFor(p, "a").status).toBe("current"); // what it shows already
@@ -91,7 +91,7 @@ describe("what the user may do (picker)", () => {
   });
 
   it("says the reason in the app language and falls back to the core's text", () => {
-    expect(teamReasonText({ code: "members", team: "Team A" })).toBe("Only members of Team A can reassign or release this record.");
+    expect(teamReasonText({ code: "noRelease" })).toMatch(/no team of its own/);
     expect(teamReasonText({ code: "join" })).toMatch(/^Join a team in Settings/);
     expect(teamReasonText(null, "raw core text")).toBe("raw core text");
   });
@@ -100,26 +100,27 @@ describe("what the user may do (picker)", () => {
 describe("bulk preview and result", () => {
   const rows = [
     info({ id: "free", allowed_teams: ["a"] }),
-    info({ id: "mine", team_key: "a", own_team_key: "a", claim_only: false, allowed_teams: ["b"], can_release: true }),
-    info({ id: "theirs", team_key: "b", team_label: "Team B", own_team_key: "b", may_change: false, claim_only: false, allowed_teams: [], reason: "x" }),
+    info({ id: "mine", team_key: "a", own_team_key: "a", allowed_teams: ["b"], can_release: true }),
+    info({ id: "theirs", team_key: "b", team_label: "Team B", own_team_key: "b", allowed_teams: ["a"], can_release: true }),
+    info({ id: "locked", team_key: "b", team_label: "Team B", own_team_key: "b", may_change: false, allowed_teams: [], reason: "x" }),
   ];
 
   it("counts what changes, what already is so and what is refused, with the reason per row", () => {
     expect(bulkPreview(rows, "a")).toEqual({
-      assign: ["free"],
+      assign: ["free", "theirs"],
       same: ["mine"],
-      refused: [{ id: "theirs", reason: { code: "members", team: "Team B" } }],
+      refused: [{ id: "locked", reason: { code: "join" } }],
     });
     const release = bulkPreview(rows, null);
-    expect(release.assign).toEqual(["mine"]);
+    expect(release.assign).toEqual(["mine", "theirs"]);
     expect(release.same).toEqual(["free"]);
-    expect(release.refused.map((r) => r.id)).toEqual(["theirs"]);
+    expect(release.refused.map((r) => r.id)).toEqual(["locked"]);
   });
 
   it("summarises the core's answer and maps its refusals back to a reason", () => {
-    const outcome = { queued: 2, replaced: 1, reverted: 1, unchanged: 3, refused: [{ entity_id: "theirs", reason: "Only members of Team B can reassign or release this record" }] };
+    const outcome = { queued: 2, replaced: 1, reverted: 1, unchanged: 3, refused: [{ entity_id: "locked", reason: "join a team first: only members of a team can assign records" }] };
     expect(summarizeOutcome(outcome)).toEqual({ changed: 3, reverted: 1, unchanged: 3, refused: 1 });
-    expect(refusalReason(rows, "theirs", "a")).toEqual({ code: "members", team: "Team B" });
+    expect(refusalReason(rows, "locked", "a")).toEqual({ code: "join" });
     expect(refusalReason(rows, "unknown", "a")).toBeNull();
     expect(refusalReason(rows, "free", "a")).toBeNull(); // not refused by the preview: the core's text is shown
   });
@@ -261,24 +262,21 @@ describe("team column", () => {
 });
 
 describe("team picker in the inspector", () => {
-  it("claim: an unassigned record can go to the user's team; other teams and the release are disabled with the reason", async () => {
+  it("an unassigned record can go to any team, also one the user is not in; the release is not offered", async () => {
     const { backend, u, row } = await show("Alice Example", "proposals", "p-00003");
     const { pane, menu } = await openPicker(u, row());
     const alpha = within(menu).getByRole("menuitemradio", { name: /Team Alpha/ });
     const beta = within(menu).getByRole("menuitemradio", { name: /Team Beta/ });
     expect(alpha).not.toHaveAttribute("aria-disabled");
-    expect(beta).toHaveAttribute("aria-disabled", "true");
-    expect(within(beta).getByText("A record without a team can only be assigned to your own team.")).toBeInTheDocument();
+    expect(beta).not.toHaveAttribute("aria-disabled"); // B14a: the target team need not be the user's own
     const release = within(menu).getByRole("menuitem", { name: /No team/ });
-    expect(release).toHaveAttribute("aria-disabled", "true");
-    await u.click(beta); // does nothing
-    expect(backend.calls.some((c) => c.cmd === "assign_team")).toBe(false);
-    await u.click(alpha);
+    expect(release).toHaveAttribute("aria-disabled", "true"); // nothing to release
+    await u.click(beta);
     await waitFor(() => expect(backend.calls.filter((c) => c.cmd === "assign_team")).toHaveLength(1));
-    expect(backend.calls.find((c) => c.cmd === "assign_team")!.args).toMatchObject({ entity: "proposals", ids: ["p-00003"], teamKey: "team_alpha" });
-    const trigger = await pane.findByRole("button", { name: /^Team: Team Alpha/ });
+    expect(backend.calls.find((c) => c.cmd === "assign_team")!.args).toMatchObject({ entity: "proposals", ids: ["p-00003"], teamKey: "team_beta" });
+    const trigger = await pane.findByRole("button", { name: /^Team: Team Beta/ });
     expect(trigger).toHaveAccessibleName(/Unsent change/);
-    expect(edits.notice?.text).toMatch(/team Team Alpha queued/);
+    expect(edits.notice?.text).toMatch(/team Team Beta queued/);
     expect(backend.editing.entries.filter((e) => e.op === "assign_team")).toHaveLength(1);
   });
 
@@ -289,12 +287,15 @@ describe("team picker in the inspector", () => {
     expect(within(menu).getAllByText("Join a team in Settings to assign records to it.").length).toBeGreaterThan(0);
   });
 
-  it("another team's record: refused with that team's name, nothing is sent", async () => {
+  it("another team's record: reassigned to the user's team or released by any user who is in a team", async () => {
     const { backend, u, row } = await show("Alice Example", "proposals", "p-00002"); // Team Beta
     const { menu } = await openPicker(u, row());
-    expect(within(menu).getAllByText("Only members of Team Beta can reassign or release this record.").length).toBeGreaterThan(0);
+    expect(within(menu).getByRole("menuitemradio", { name: /Team Alpha/ })).not.toHaveAttribute("aria-disabled");
+    expect(within(menu).getByRole("menuitem", { name: /No team/ })).not.toHaveAttribute("aria-disabled");
+    expect(within(menu).queryByText(/Only members of/)).toBeNull();
     await u.click(within(menu).getByRole("menuitemradio", { name: /Team Alpha/ }));
-    expect(backend.calls.some((c) => c.cmd === "assign_team")).toBe(false);
+    await waitFor(() => expect(backend.calls.filter((c) => c.cmd === "assign_team")).toHaveLength(1));
+    expect(backend.calls.find((c) => c.cmd === "assign_team")!.args).toMatchObject({ ids: ["p-00002"], teamKey: "team_alpha" });
   });
 
   it("a member reassigns and releases; the project override falls back to the inherited team on release", async () => {
@@ -333,7 +334,7 @@ describe("team picker in the inspector", () => {
 });
 
 describe("bulk assign", () => {
-  it("lists the refused rows with their reasons and queues the rest", async () => {
+  it("queues records of any team; the ones that already are so are skipped", async () => {
     const backend = useMock({ proposals: 30, projects: 8, settings: { user: "Alice Example" } });
     const u = userEvent.setup();
     render(App);
@@ -345,19 +346,30 @@ describe("bulk assign", () => {
     const d = within(dialog);
     expect(d.getByRole("button", { name: "Assign" })).toBeDisabled();
     await u.click(d.getByRole("radio", { name: "Team Alpha" }));
-    await waitFor(() => expect(d.getByText("2 records will be assigned to Team Alpha.")).toBeInTheDocument());
+    await waitFor(() => expect(d.getByText("3 records will be assigned to Team Alpha.")).toBeInTheDocument());
     expect(d.getByText(/1 already are so/)).toBeInTheDocument();
-    expect(d.getByText("1 record cannot be changed:")).toBeInTheDocument();
-    expect(d.getByText("Only members of Team Beta can reassign or release this record.")).toBeInTheDocument();
+    expect(d.queryByText(/cannot be changed/)).toBeNull();
     await u.click(d.getByRole("button", { name: "Assign" }));
-    await waitFor(() => expect(d.getByText("2 changes queued.")).toBeInTheDocument());
-    expect(d.getByText("1 record was not changed:")).toBeInTheDocument();
-    expect(d.getByText(/Only members of Team Beta can reassign or release this record/)).toBeInTheDocument();
+    await waitFor(() => expect(d.getByText("3 changes queued.")).toBeInTheDocument());
     expect(backend.calls.find((c) => c.cmd === "assign_team")!.args).toMatchObject({ entity: "proposals", ids, teamKey: "team_alpha" });
-    expect(backend.editing.entries.filter((e) => e.op === "assign_team")).toHaveLength(2);
-    expect(edits.notice?.text).toBe("2 team assignments queued, 1 refused.");
+    expect(backend.editing.entries.filter((e) => e.op === "assign_team")).toHaveLength(3);
+    expect(edits.notice?.text).toBe("3 team assignments queued. Send changes to share them.");
     expect(browse.marked).toEqual([]);
     await u.click(d.getByRole("button", { name: "Done" }));
+  });
+
+  it("a user in no team: every row is refused with the join hint and nothing is queued", async () => {
+    const backend = useMock({ proposals: 30, projects: 8, settings: { user: "tester" } });
+    const u = userEvent.setup();
+    render(App);
+    await waitFor(() => expect(rowsOf().length).toBeGreaterThan(2));
+    browse.marked = ["p-00002", "p-00003"];
+    runCommand("assign-team", performance.now(), true);
+    const d = within(await screen.findByRole("dialog", { name: /Assign 2 records to a team/ }));
+    await u.click(d.getByRole("radio", { name: "Team Alpha" }));
+    await waitFor(() => expect(d.getByText("2 records cannot be changed:")).toBeInTheDocument());
+    expect(d.getAllByText("Join a team in Settings to assign records to it.").length).toBeGreaterThan(0);
+    expect(backend.editing.entries.filter((e) => e.op === "assign_team")).toHaveLength(0);
   });
 
   it("without rows selected it says so; the context menu offers it with the number of rows", async () => {

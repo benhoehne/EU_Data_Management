@@ -335,11 +335,25 @@ fn a_bulk_claim_is_applied_by_the_ingest_and_the_queue_clears_on_the_next_snapsh
             Some("team_a"),
         )
         .unwrap();
-    // p4 is unassigned: claimed; p2 is team A already; p5 belongs to team B: refused
-    assert_eq!((outcome.queued, outcome.unchanged), (1, 1));
-    assert_eq!(outcome.refused.len(), 1);
-    assert_eq!(outcome.refused[0].entity_id, p5);
-    assert_eq!(alice.entries().len(), 1);
+    // B14a: p4 is unassigned: claimed; p2 is team A already; p5 belongs to team B and may be
+    // taken over by any team member
+    assert_eq!((outcome.queued, outcome.unchanged), (2, 1));
+    assert!(outcome.refused.is_empty());
+    assert_eq!(alice.entries().len(), 2);
+    // dave is in no team: refused with the one remaining permission reason
+    let mut dave = fx.queue("dave");
+    let outcome = Editor::new(&snap1, &mut dave, 1)
+        .assign_teams(
+            EntityType::Proposal,
+            std::slice::from_ref(&p4),
+            Some("team_a"),
+        )
+        .unwrap();
+    assert_eq!((outcome.queued, outcome.refused.len()), (0, 1));
+    assert_eq!(
+        outcome.refused[0].reason,
+        explorer_core::record_team::NO_TEAM_REASON
+    );
 
     // what the UI shows before sending
     let infos = record_team_infos(
@@ -360,7 +374,17 @@ fn a_bulk_claim_is_applied_by_the_ingest_and_the_queue_clears_on_the_next_snapsh
         std::slice::from_ref(&p5),
     )
     .unwrap();
-    assert!(!infos[0].may_change);
+    assert!(infos[0].may_change);
+    assert_eq!(infos[0].team_key.as_deref(), Some("team_a")); // pending takeover shown
+    let infos = record_team_infos(
+        &snap1,
+        &dave,
+        None,
+        EntityType::Proposal,
+        std::slice::from_ref(&p5),
+    )
+    .unwrap();
+    assert!(!infos[0].may_change && infos[0].allowed_teams.is_empty());
     assert!(check_discard(&snap1, &alice, &[alice.entries()[0].id.clone()]).is_ok());
 
     let written = alice.flush(&fx.shared, "0.0.9").unwrap();
@@ -374,7 +398,7 @@ fn a_bulk_claim_is_applied_by_the_ingest_and_the_queue_clears_on_the_next_snapsh
         Some((Some("team_a".into()), 1))
     );
     let r = reconcile(&snap2, &mut alice).unwrap();
-    assert_eq!((r.cleared, r.conflicts, r.held), (1, 0, 0));
+    assert_eq!((r.cleared, r.conflicts, r.held), (2, 0, 0));
     assert!(alice.is_empty());
     let infos = record_team_infos(&snap2, &alice, None, EntityType::Proposal, &[p4]).unwrap();
     assert_eq!(infos[0].team_key.as_deref(), Some("team_a"));
@@ -510,8 +534,8 @@ fn a_refused_assignment_comes_back_as_a_conflict_to_the_author() {
     let Some(fx) = setup() else { return };
     let snap1 = fx.snapshot("snap1.sqlite3");
     let p5 = id_of(&snap1, "proposals", "p5"); // team B
-    let mut alice = fx.queue("alice"); // team A, may not take p5
-                                       // forged past the editor's check, as a peer of an older snapshot could send it
+    let mut alice = fx.queue("dave"); // in no team: may not assign anything
+                                      // forged past the editor's check, as a peer of an older snapshot could send it
     alice
         .add(
             explorer_core::changeset::Operation::AssignTeam {

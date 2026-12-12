@@ -14,10 +14,13 @@ from dataclasses import dataclass
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from .user_fields import is_member, team_label
+from .user_fields import user_key
 
 # ``held_operations.field_id`` of a held assignment (the column is NOT NULL and published).
 HELD_TEAM_MARKER = "__team__"
+
+# The one permission refusal of an assignment (rule 4): the author is in no team.
+NO_TEAM_REASON = "join a team first: only members of a team can assign records"
 
 
 @dataclass(frozen=True)
@@ -34,6 +37,16 @@ class Effective:
 
 def team_exists(session: Session, key: str) -> bool:
     return session.execute(text("SELECT 1 FROM teams WHERE key=:k"), {"k": key}).first() is not None
+
+
+def in_a_team(session: Session, author: str) -> bool:
+    """Is the author a member of at least one existing team (``user_key`` comparison; the author's
+    own earlier ``set_team`` is already in the tables)?"""
+    wanted = user_key(author)
+    return any(
+        user_key(row[0]) == wanted
+        for row in session.execute(text(
+            'SELECT m."user" FROM team_members m JOIN teams t ON t.key = m.team_key')))
 
 
 def own_row(session: Session, entity_type: str, entity_id: str) -> OwnTeam:
@@ -107,20 +120,13 @@ def decide(session: Session, entity_type: str, target: str, team_key: str | None
     own = own_row(session, entity_type, target)
     if team_key == own.team_key:
         return Decision("noop", "team already set")
-    current = effective_team(session, entity_type, target).team_key
-    if team_key is not None and current is None and not is_member(session, team_key, author):
-        return Decision(
-            "conflict",
-            f"only members of {team_label(session, team_key) or team_key} can assign a record to "
-            "that team")
+    # B14a (2026-12-12): any member of any team may assign, reassign or release any record to or
+    # from any team; the only permission refusal is "in no team at all".
+    if not in_a_team(session, author):
+        return Decision("conflict", NO_TEAM_REASON)
     if base_version != own.version:
         return Decision(
             "held",
             f"held for the operator: base_version {base_version} != current {own.version} and "
             "the team differs")
-    if current is not None and not is_member(session, current, author):
-        return Decision(
-            "conflict",
-            f"only members of {team_label(session, current) or current} can reassign or release "
-            "this record")
     return Decision("applied")

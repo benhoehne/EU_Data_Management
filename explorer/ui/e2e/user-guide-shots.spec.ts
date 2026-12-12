@@ -201,6 +201,6 @@ test("assigning records to a team: picker and bulk sheet", async ({ page }) => {
   await page.getByRole("menuitem", { name: /^Assign \d+ rows to a team/ }).click();
   const dialog = page.getByRole("dialog", { name: /^Assign \d+ records to a team/ });
   await dialog.getByRole("radio", { name: "Team Alpha" }).check();
-  await expect(dialog.getByText(/cannot be changed/)).toBeVisible();
+  await expect(dialog.getByText(/will be assigned to Team Alpha/)).toBeVisible();
   await shot(page, "team-bulk");
 });

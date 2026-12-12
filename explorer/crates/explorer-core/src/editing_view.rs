@@ -34,6 +34,7 @@ use crate::query::view::{run_view, QueryRequest, ViewResult, DISPLAY_TIMEZONE};
 use crate::query::{
     display_value, inherited_source, Context, Entity, Page, Query, USER_FIELD_PREFIX,
 };
+use crate::record_team::NO_TEAM_REASON;
 use crate::teams::{field_access_with, is_member_with, load_teams, pending_team, FieldScope};
 
 fn fail<T>(message: impl Into<String>) -> Result<T> {
@@ -446,9 +447,9 @@ pub struct RecordTeamInfo {
     pub may_change: bool,
     /// Why not (`may_change` false).
     pub reason: Option<String>,
-    /// Unassigned: only the user's own team can be chosen (a claim).
+    /// Kept for the IPC shape; always false since B14a (every team can be chosen, no claim-only mode).
     pub claim_only: bool,
-    /// The team keys the user may pick now (their own team for a claim, every team otherwise).
+    /// The team keys the user may pick now (every team except the current one; none without a team).
     pub allowed_teams: Vec<String>,
     pub can_release: bool,
 }
@@ -511,38 +512,17 @@ pub fn record_team_infos(
                     _ => None,
                 },
             });
-        let (may_change, reason, claim_only, allowed, can_release) = match &effective.team_key {
-            None => match &mine {
-                Some(team) => (true, None, true, vec![team.clone()], false),
-                None => (
-                    false,
-                    Some("Join a team in Settings to assign records to it".to_string()),
-                    true,
-                    Vec::new(),
-                    false,
-                ),
-            },
-            Some(current) => {
-                if is_member_with(conn, current, user, pending)? {
-                    let others = teams
-                        .iter()
-                        .filter(|t| &t.key != current)
-                        .map(|t| t.key.clone())
-                        .collect();
-                    (true, None, false, others, true)
-                } else {
-                    (
-                        false,
-                        Some(format!(
-                            "Only members of {} can reassign or release this record",
-                            world.label(current)
-                        )),
-                        false,
-                        Vec::new(),
-                        false,
-                    )
-                }
-            }
+        // B14a (2026-12-12): a user who is in a team may assign any record to any team and release
+        // it; the only refusal is "in no team"
+        let (may_change, reason, allowed, can_release) = if mine.is_some() {
+            let others = teams
+                .iter()
+                .filter(|t| effective.team_key.as_ref() != Some(&t.key))
+                .map(|t| t.key.clone())
+                .collect();
+            (true, None, others, effective.team_key.is_some())
+        } else {
+            (false, Some(NO_TEAM_REASON.to_string()), Vec::new(), false)
         };
         out.push(RecordTeamInfo {
             team_label: effective.team_key.as_deref().map(|k| world.label(k)),
@@ -556,7 +536,7 @@ pub fn record_team_infos(
                 .map(PeerTeamMark::from),
             may_change,
             reason,
-            claim_only,
+            claim_only: false,
             allowed_teams: allowed,
             can_release,
             id,

@@ -1,5 +1,5 @@
 {
-  "description": "Parity cases for the assign_team operation (contract v1.8, contracts/schema.md, 'Prediction rule for assign_team'). Python ingest (sync/tests/test_assign_team.py) and the Rust peer prediction (explorer-core/tests/assign_team.rs) run them. Each case: optional initial record_teams rows (default none), changesets (given in FILE order; apply in the order (created_at, changeset_id), operations in order), expected per-operation status in that order and the record_teams rows afterwards (sorted by entity_type, entity_id), and optionally the effective team of records (team_key or null, inherited). Synthetic data only.",
+  "description": "Parity cases for the assign_team operation (contract v1.8, contracts/schema.md, 'Prediction rule for assign_team'). Python ingest (sync/tests/test_assign_team.py) and the Rust peer prediction (explorer-core/tests/assign_team.rs) run them. Each case: optional initial record_teams rows (default none), changesets (given in FILE order; apply in the order (created_at, changeset_id), operations in order), expected per-operation status in that order and the record_teams rows afterwards (sorted by entity_type, entity_id), and optionally the effective team of records (team_key or null, inherited). Synthetic data only. Rule changed 2026-12-12 (step B14a): any member of any team may assign, reassign or release any record to or from any team; the only permission refusal is an author who is in no team.",
   "teams": {
     "team_a": [
       "alice",
@@ -7,6 +7,9 @@
     ],
     "team_b": [
       "bob"
+    ],
+    "team_c": [
+      "frank"
     ]
   },
   "proposals": [
@@ -63,7 +66,7 @@
   "cases": [
     {
       "name": "claim_unassigned_by_a_member",
-      "description": "anyone may claim an unassigned record for their own team",
+      "description": "a member of a team assigns an unassigned record to their own team",
       "changesets": [
         {
           "changeset_id": "01900000-0000-7000-8000-000000000001",
@@ -99,8 +102,8 @@
       }
     },
     {
-      "name": "claim_for_another_team_is_a_conflict",
-      "description": "rule 4: the author is not a member of the target team",
+      "name": "member_of_a_assigns_an_unassigned_record_to_team_b",
+      "description": "B14a: the target team need not be the author's own",
       "changesets": [
         {
           "changeset_id": "01900000-0000-7000-8000-000000000002",
@@ -122,15 +125,22 @@
           {
             "changeset_id": "01900000-0000-7000-8000-000000000002",
             "op_index": 0,
-            "status": "conflict"
+            "status": "applied"
           }
         ],
-        "rows": []
+        "rows": [
+          {
+            "entity_type": "proposal",
+            "entity_id": "00000000-0000-4000-8000-000000000101",
+            "team_key": "team_b",
+            "version": 1
+          }
+        ]
       }
     },
     {
       "name": "claim_without_a_team_is_a_conflict",
-      "description": "dave is in no team",
+      "description": "dave is in no team: the only permission refusal (rule 4)",
       "changesets": [
         {
           "changeset_id": "01900000-0000-7000-8000-000000000003",
@@ -249,8 +259,8 @@
       }
     },
     {
-      "name": "non_member_cannot_reassign",
-      "description": "rule 6",
+      "name": "member_of_b_reassigns_a_record_of_team_a_to_team_b",
+      "description": "B14a: neither the old nor the new team has to be the author's",
       "initial": [
         {
           "entity_type": "proposal",
@@ -280,15 +290,15 @@
           {
             "changeset_id": "01900000-0000-7000-8000-000000000006",
             "op_index": 0,
-            "status": "conflict"
+            "status": "applied"
           }
         ],
         "rows": [
           {
             "entity_type": "proposal",
             "entity_id": "00000000-0000-4000-8000-000000000101",
-            "team_key": "team_a",
-            "version": 1
+            "team_key": "team_b",
+            "version": 2
           }
         ]
       }
@@ -339,8 +349,8 @@
       }
     },
     {
-      "name": "non_member_cannot_release",
-      "description": "rule 6",
+      "name": "member_of_b_releases_a_record_of_team_a",
+      "description": "B14a: the row stays, version + 1",
       "initial": [
         {
           "entity_type": "proposal",
@@ -370,15 +380,15 @@
           {
             "changeset_id": "01900000-0000-7000-8000-000000000008",
             "op_index": 0,
-            "status": "conflict"
+            "status": "applied"
           }
         ],
         "rows": [
           {
             "entity_type": "proposal",
             "entity_id": "00000000-0000-4000-8000-000000000101",
-            "team_key": "team_a",
-            "version": 1
+            "team_key": null,
+            "version": 2
           }
         ]
       }
@@ -560,8 +570,8 @@
       }
     },
     {
-      "name": "stale_claim_by_someone_without_a_team_is_held",
-      "description": "rule 4 needs an unassigned record; rule 5 fires first, rule 6 is only reached with a current base",
+      "name": "stale_claim_by_someone_without_a_team_is_a_conflict",
+      "description": "B14a: the no-team check comes before the base check",
       "changesets": [
         {
           "changeset_id": "01900000-0000-7000-8000-000000000014",
@@ -602,7 +612,7 @@
           {
             "changeset_id": "01900000-0000-7000-8000-000000000015",
             "op_index": 0,
-            "status": "held"
+            "status": "conflict"
           }
         ],
         "rows": [
@@ -814,8 +824,8 @@
       }
     },
     {
-      "name": "inherited_team_blocks_a_non_member",
-      "description": "rule 6 judges the effective team: J1 inherits team_a from P1",
+      "name": "non_member_of_the_inherited_team_pins_the_project",
+      "description": "B14a: J1 inherits team_a from P1; a member of team_b pins it to team_b",
       "initial": [
         {
           "entity_type": "proposal",
@@ -845,10 +855,16 @@
           {
             "changeset_id": "01900000-0000-7000-8000-000000000022",
             "op_index": 0,
-            "status": "conflict"
+            "status": "applied"
           }
         ],
         "rows": [
+          {
+            "entity_type": "project",
+            "entity_id": "00000000-0000-4000-8000-000000000201",
+            "team_key": "team_b",
+            "version": 1
+          },
           {
             "entity_type": "proposal",
             "entity_id": "00000000-0000-4000-8000-000000000101",
@@ -860,8 +876,8 @@
           {
             "entity_type": "project",
             "entity_id": "00000000-0000-4000-8000-000000000201",
-            "team_key": "team_a",
-            "inherited": true
+            "team_key": "team_b",
+            "inherited": false
           }
         ]
       }
@@ -1045,7 +1061,7 @@
     },
     {
       "name": "project_takes_the_latest_linked_proposal",
-      "description": "J2 is linked to P1 (older) and P2 (newer submission)",
+      "description": "J2 is linked to P1 (older) and P2 (newer submission): it inherits team_b from P2; a release without an own team is a noop",
       "initial": [
         {
           "entity_type": "proposal",
@@ -1062,7 +1078,7 @@
       ],
       "changesets": [
         {
-          "changeset_id": "01900000-0000-7000-8000-000000000026",
+          "changeset_id": "01900000-0000-7000-8000-000000000101",
           "author": "alice",
           "created_at": "2026-05-01T10:00:00Z",
           "operations": [
@@ -1070,21 +1086,7 @@
               "op": "assign_team",
               "entity_type": "project",
               "entity_id": "00000000-0000-4000-8000-000000000202",
-              "team_key": "team_a",
-              "base_version": 0
-            }
-          ]
-        },
-        {
-          "changeset_id": "01900000-0000-7000-8000-000000000027",
-          "author": "bob",
-          "created_at": "2026-05-01T11:00:00Z",
-          "operations": [
-            {
-              "op": "assign_team",
-              "entity_type": "project",
-              "entity_id": "00000000-0000-4000-8000-000000000202",
-              "team_key": "team_b",
+              "team_key": null,
               "base_version": 0
             }
           ]
@@ -1093,23 +1095,12 @@
       "expect": {
         "ops": [
           {
-            "changeset_id": "01900000-0000-7000-8000-000000000026",
+            "changeset_id": "01900000-0000-7000-8000-000000000101",
             "op_index": 0,
-            "status": "conflict"
-          },
-          {
-            "changeset_id": "01900000-0000-7000-8000-000000000027",
-            "op_index": 0,
-            "status": "applied"
+            "status": "noop"
           }
         ],
         "rows": [
-          {
-            "entity_type": "project",
-            "entity_id": "00000000-0000-4000-8000-000000000202",
-            "team_key": "team_b",
-            "version": 1
-          },
           {
             "entity_type": "proposal",
             "entity_id": "00000000-0000-4000-8000-000000000101",
@@ -1128,7 +1119,7 @@
             "entity_type": "project",
             "entity_id": "00000000-0000-4000-8000-000000000202",
             "team_key": "team_b",
-            "inherited": false
+            "inherited": true
           }
         ]
       }
@@ -1543,6 +1534,294 @@
           {
             "entity_type": "proposal",
             "entity_id": "00000000-0000-4000-8000-000000000103",
+            "team_key": "team_a",
+            "version": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "member_of_a_reassigns_a_record_of_team_b_to_team_c",
+      "description": "B14a",
+      "initial": [
+        {
+          "entity_type": "proposal",
+          "entity_id": "00000000-0000-4000-8000-000000000101",
+          "team_key": "team_b",
+          "version": 1
+        }
+      ],
+      "changesets": [
+        {
+          "changeset_id": "01900000-0000-7000-8000-000000000102",
+          "author": "alice",
+          "created_at": "2026-05-01T10:00:00Z",
+          "operations": [
+            {
+              "op": "assign_team",
+              "entity_type": "proposal",
+              "entity_id": "00000000-0000-4000-8000-000000000101",
+              "team_key": "team_c",
+              "base_version": 1
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "ops": [
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000102",
+            "op_index": 0,
+            "status": "applied"
+          }
+        ],
+        "rows": [
+          {
+            "entity_type": "proposal",
+            "entity_id": "00000000-0000-4000-8000-000000000101",
+            "team_key": "team_c",
+            "version": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "member_of_a_releases_a_record_of_team_b",
+      "description": "B14a: release keeps the row",
+      "initial": [
+        {
+          "entity_type": "proposal",
+          "entity_id": "00000000-0000-4000-8000-000000000101",
+          "team_key": "team_b",
+          "version": 1
+        }
+      ],
+      "changesets": [
+        {
+          "changeset_id": "01900000-0000-7000-8000-000000000103",
+          "author": "alice",
+          "created_at": "2026-05-01T10:00:00Z",
+          "operations": [
+            {
+              "op": "assign_team",
+              "entity_type": "proposal",
+              "entity_id": "00000000-0000-4000-8000-000000000101",
+              "team_key": null,
+              "base_version": 1
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "ops": [
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000103",
+            "op_index": 0,
+            "status": "applied"
+          }
+        ],
+        "rows": [
+          {
+            "entity_type": "proposal",
+            "entity_id": "00000000-0000-4000-8000-000000000101",
+            "team_key": null,
+            "version": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "stale_reassign_with_a_different_value_is_held",
+      "description": "B14a: another team's record, stale base, different team: held for the operator",
+      "initial": [
+        {
+          "entity_type": "proposal",
+          "entity_id": "00000000-0000-4000-8000-000000000101",
+          "team_key": "team_b",
+          "version": 1
+        }
+      ],
+      "changesets": [
+        {
+          "changeset_id": "01900000-0000-7000-8000-000000000104",
+          "author": "alice",
+          "created_at": "2026-05-01T10:00:00Z",
+          "operations": [
+            {
+              "op": "assign_team",
+              "entity_type": "proposal",
+              "entity_id": "00000000-0000-4000-8000-000000000101",
+              "team_key": "team_c",
+              "base_version": 0
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "ops": [
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000104",
+            "op_index": 0,
+            "status": "held"
+          }
+        ],
+        "rows": [
+          {
+            "entity_type": "proposal",
+            "entity_id": "00000000-0000-4000-8000-000000000101",
+            "team_key": "team_b",
+            "version": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "no_team_user_cannot_reassign_an_assigned_record",
+      "description": "B14a: dave is in no team",
+      "initial": [
+        {
+          "entity_type": "proposal",
+          "entity_id": "00000000-0000-4000-8000-000000000101",
+          "team_key": "team_b",
+          "version": 1
+        }
+      ],
+      "changesets": [
+        {
+          "changeset_id": "01900000-0000-7000-8000-000000000105",
+          "author": "dave",
+          "created_at": "2026-05-01T10:00:00Z",
+          "operations": [
+            {
+              "op": "assign_team",
+              "entity_type": "proposal",
+              "entity_id": "00000000-0000-4000-8000-000000000101",
+              "team_key": "team_c",
+              "base_version": 1
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "ops": [
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000105",
+            "op_index": 0,
+            "status": "conflict"
+          }
+        ],
+        "rows": [
+          {
+            "entity_type": "proposal",
+            "entity_id": "00000000-0000-4000-8000-000000000101",
+            "team_key": "team_b",
+            "version": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "pending_set_team_makes_a_no_team_user_a_member_for_reassign",
+      "description": "B14a: carol joins team_b in the same changeset, then moves team_a's record to team_c",
+      "initial": [
+        {
+          "entity_type": "proposal",
+          "entity_id": "00000000-0000-4000-8000-000000000101",
+          "team_key": "team_a",
+          "version": 1
+        }
+      ],
+      "changesets": [
+        {
+          "changeset_id": "01900000-0000-7000-8000-000000000106",
+          "author": "carol",
+          "created_at": "2026-05-01T10:00:00Z",
+          "operations": [
+            {
+              "op": "set_team",
+              "team_key": "team_b"
+            },
+            {
+              "op": "assign_team",
+              "entity_type": "proposal",
+              "entity_id": "00000000-0000-4000-8000-000000000101",
+              "team_key": "team_c",
+              "base_version": 1
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "ops": [
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000106",
+            "op_index": 0,
+            "status": "applied"
+          },
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000106",
+            "op_index": 1,
+            "status": "applied"
+          }
+        ],
+        "rows": [
+          {
+            "entity_type": "proposal",
+            "entity_id": "00000000-0000-4000-8000-000000000101",
+            "team_key": "team_c",
+            "version": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "reassign_before_the_join_is_a_conflict",
+      "description": "B14a: order of operations",
+      "initial": [
+        {
+          "entity_type": "proposal",
+          "entity_id": "00000000-0000-4000-8000-000000000101",
+          "team_key": "team_a",
+          "version": 1
+        }
+      ],
+      "changesets": [
+        {
+          "changeset_id": "01900000-0000-7000-8000-000000000107",
+          "author": "carol",
+          "created_at": "2026-05-01T10:00:00Z",
+          "operations": [
+            {
+              "op": "assign_team",
+              "entity_type": "proposal",
+              "entity_id": "00000000-0000-4000-8000-000000000101",
+              "team_key": "team_c",
+              "base_version": 1
+            },
+            {
+              "op": "set_team",
+              "team_key": "team_b"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "ops": [
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000107",
+            "op_index": 0,
+            "status": "conflict"
+          },
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000107",
+            "op_index": 1,
+            "status": "applied"
+          }
+        ],
+        "rows": [
+          {
+            "entity_type": "proposal",
+            "entity_id": "00000000-0000-4000-8000-000000000101",
             "team_key": "team_a",
             "version": 1
           }

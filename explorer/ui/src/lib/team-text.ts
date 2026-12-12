@@ -8,10 +8,6 @@ export function teamReasonText(reason: TeamReason | null, fallback = ""): string
   switch (reason?.code) {
     case "join":
       return t("team.reason.join");
-    case "members":
-      return t("team.reason.members", { team: reason.team });
-    case "claimOwn":
-      return t("team.reason.claimOwn");
     case "noRelease":
       return t("team.reason.noRelease");
     default:

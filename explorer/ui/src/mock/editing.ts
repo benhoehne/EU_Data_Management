@@ -304,13 +304,8 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
   function decideTeam(entity: Entity, rid: string, target: string | null, skip?: Entry): { status: "applied" | "noop" | "conflict"; reason?: string } {
     if (target !== null && !MOCK_TEAMS.some((t) => t.key === target)) return { status: "conflict", reason: `unknown team '${target}'` };
     if (target === ownTeam(entity, rid, true, skip)) return { status: "noop", reason: "team already set" };
-    const current = effectiveTeam(entity, rid, true, skip).key;
-    if (target !== null && current === null && !isMemberOf(target)) {
-      return { status: "conflict", reason: `only members of ${teamLabel(target)} can assign a record to that team` };
-    }
-    if (current !== null && !isMemberOf(current)) {
-      return { status: "conflict", reason: `only members of ${teamLabel(current)} can reassign or release this record` };
-    }
+    // B14a (2026-12-12): any member of any team may assign any record to any team
+    if (!teamViews().some((t) => isMemberOf(t.key))) return { status: "conflict", reason: "join a team first: only members of a team can assign records" };
     return { status: "applied" };
   }
   const teamEntry = (entity: Entity, rid: string) =>
@@ -324,23 +319,10 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
     const mark = liveTeamEntry(entity, rid);
     const peer = peerTeams.find((p) => p.entity === entity && p.rid === rid);
     const mine = teamViews().filter((t) => isMember(t.key)).map((t) => t.key);
-    let may = true;
-    let reason: string | null = null;
-    let claimOnly = false;
-    let allowed: string[] = [];
-    let release = false;
-    if (eff.key === null) {
-      claimOnly = true;
-      allowed = mine;
-      may = mine.length > 0;
-      reason = may ? null : "Join a team in Settings to assign records to it";
-    } else if (isMember(eff.key)) {
-      allowed = MOCK_TEAMS.map((t) => t.key).filter((k) => k !== eff.key);
-      release = true;
-    } else {
-      may = false;
-      reason = `Only members of ${teamLabel(eff.key)} can reassign or release this record`;
-    }
+    const may = mine.length > 0;
+    const reason: string | null = may ? null : "join a team first: only members of a team can assign records";
+    const allowed = may ? MOCK_TEAMS.map((t) => t.key).filter((k) => k !== eff.key) : [];
+    const release = may && eff.key !== null;
     return {
       id: rid,
       entity_type: SINGULAR[entity],
@@ -353,7 +335,7 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
       peer: peer ? { applied: peer.applied, held: peer.held } : null,
       may_change: may,
       reason,
-      claim_only: claimOnly,
+      claim_only: false,
       allowed_teams: allowed,
       can_release: release,
     };
@@ -745,7 +727,7 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
       }
       if (e.willConflict || sim.applyNext === "conflict") {
         e.state = "conflict";
-        e.reason = e.op === "set_value" ? "value was changed by someone else (version 2, expected 1)" : e.op === "set_team" ? `unknown team '${e.team}'` : e.op === "assign_team" ? "only members of Team Beta can reassign or release this record" : "candidate is already superseded";
+        e.reason = e.op === "set_value" ? "value was changed by someone else (version 2, expected 1)" : e.op === "set_team" ? `unknown team '${e.team}'` : e.op === "assign_team" ? "join a team first: only members of a team can assign records" : "candidate is already superseded";
         if (e.op === "set_value") e.current = { value: "Changed by Bob", version: 2, updated_by: "bob", updated_at: "2026-12-11T10:00:00Z" };
         continue;
       }

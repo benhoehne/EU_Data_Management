@@ -70,8 +70,14 @@ fn the_team_json_has_the_keys_the_ui_expects() {
             Some("team_a"),
         )
         .unwrap();
-    // p1 is unassigned (claimed); p2 belongs to team B (refused)
-    assert_eq!((outcome.queued, outcome.refused.len()), (1, 1));
+    // B14a: p1 is unassigned (claimed); p2 belongs to team B and is taken over
+    assert_eq!((outcome.queued, outcome.refused.len()), (2, 0));
+    // dave is in no team: refused
+    let mut dave = PendingQueue::open(tmp.path(), "dave").unwrap();
+    let outcome = Editor::new(&conn, &mut dave, 1)
+        .assign_teams(EntityType::Proposal, &[P1.to_string()], Some("team_a"))
+        .unwrap();
+    assert_eq!((outcome.queued, outcome.refused.len()), (0, 1));
     let outcome = serde_json::to_value(&outcome).unwrap();
     same(&shapes, "AssignOutcome", &outcome);
     same(&shapes, "TeamRefusal", &outcome["refused"][0]);

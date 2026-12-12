@@ -406,11 +406,11 @@ hidden). The badge always shows the team's name; the colour only helps you scan 
 
 The rules, which the app checks for you:
 
-- **Anyone can claim a record that has no team, for their own team.** You need to be in a team (Settings, see
-  above); without one the menus say "Join a team in Settings to assign records to it."
-- **Once a record has a team, only members of that team can change or release it.** For everybody else the
-  choices are listed but greyed out, with the reason ("Only members of <team> can reassign or release this
-  record.").
+- **Anyone who is in a team can assign any record to any team, move it to another team or release it.** The
+  target team does not have to be your own (since 2026-12-12). You need to be in a team (Settings, see
+  above); without one the menus are greyed out and say "Join a team in Settings to assign records to it."
+- **If two people change the same record at the same time to different teams,** the operator decides which
+  change counts; you do not have to do anything.
 - **A project takes the team of its linked proposal until it has a team of its own.** This inherited team is
   shown as an **outlined, dashed badge** and the tooltip and the screen reader say "inherited from the linked
   proposal". Choosing a team for the project overrides it; **Release own team** gives it up again and the
@@ -419,13 +419,14 @@ The rules, which the app checks for you:
 **One record.** In the inspector, next to the title, the button **Team: …** opens a menu with the teams and
 **No team (release)** (for a project **Release own team**). Open it with the mouse, or with Enter / Space / ↓
 when the button has focus; ↑ ↓ move, Enter chooses, Esc closes the menu only. Choices you may not make stay in
-the list, greyed out, with the reason below them.
+the list; without a team of your own they are greyed out, with the reason below them.
 
 **Several records.** Tick the rows (Space, Shift+arrows, Ctrl/⌘+click, or Ctrl/⌘+A for the whole filter), then
 right-click and choose **Assign … rows to a team…** (or **Edit > Assign to Team…** in the menu bar). The
 sheet shows how many records will be assigned, how many already are, and **which records cannot be changed
-and why**. The assignment is partial: records you may not change are skipped and listed, the others are
-queued. After it, the sheet shows what the app queued and what it refused.
+and why**. The assignment is partial: if you are in no team nothing can be changed and every record is
+listed with the reason; otherwise all records are queued, except the ones that already are so. After it,
+the sheet shows what the app queued and what it refused.
 
 **Send, as everything else.** An assignment is a change like any other: the cell is marked as an unsent
 change (clock icon) until you press **Send changes** (⌘S / Ctrl+S), and it is published with the operator's
@@ -443,9 +444,9 @@ column: they appear in the filter summary, can be combined with other filters an
 filters**, and the export contains the **Team** column (the team key; the team name is in the hidden column
 **Team name**).
 
-![The Team column with coloured badges, and the "Team: …" menu in the inspector: a team can be chosen, the other choices say why they cannot.](images/user-guide/team-picker.png)
+![The Team column with coloured badges, and the "Team: …" menu in the inspector: any team can be chosen.](images/user-guide/team-picker.png)
 
-![The sheet "Assign 10 records to a team": how many records change, which cannot, and why.](images/user-guide/team-bulk.png)
+![The sheet "Assign 10 records to a team": how many records change and how many already are so.](images/user-guide/team-bulk.png)
 
 ### Personal fields
 Every user can create **personal fields**, also users who are in no team. Only the creator can change the

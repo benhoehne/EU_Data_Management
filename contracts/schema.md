@@ -441,33 +441,36 @@ Merged records are hidden, as everywhere.
 `{op: "assign_team", entity_type, entity_id, team_key: <key> | null, base_version}`
 (`changeset.schema.json`; `entity_id` is the same record reference `set_value` uses, `team_key` null =
 release, `base_version` the `record_teams.version` of the **own row** the author saw, 0 = no row).
-Owner rules: **anyone may claim an unassigned record for their own team; once assigned, only the members
-of the assigned team (or the operator, with `portal-sync teams assign`) may reassign it to any team or
-release it.** Membership is the one of v1.3/v1.6 (`user_key` comparison, the author's own `set_team` earlier
-in ingest order counts).
+Owner rule (**rule changed 2026-12-12, B14a; the op shape is unchanged, so no version bump**): **any member
+of any team may assign, reassign or release any record to or from any team** (the target team need not be the
+author's own); the operator can always do it with `portal-sync teams assign`. The only permission refusal is an
+author who is **in no team** (and unknown records / team keys). Concurrent different changes are held for the
+operator as before (v1.5). "In a team" is membership of v1.3/v1.6 (`user_key` comparison of `team_members`
+rows whose team exists; the author's own `set_team` earlier in ingest order counts). Before B14a the rule was:
+anyone could claim an unassigned record for their own team, afterwards only members of the assigned team
+could reassign or release it.
 
 ### Prediction rule for `assign_team` (apps and ingest implement it identically)
 Changesets in the order of the `set_value` rule (`created_at`, `changeset_id`), operations in order, state per
 record `(own team_key, version)` (no row = `(NULL, 0)`); `E` = the effective team of the record at that
-moment (above; a proposal assigned earlier in the same run counts). First matching rule wins:
+moment (above; a proposal assigned earlier in the same run counts; since B14a `E` is only informative). First matching rule wins:
 1. the record is unknown -> `conflict` (follow `merged_into` first: the assignment is for the survivor);
 2. `team_key` is not NULL and not a team -> `conflict` (`unknown team 'x'`);
 3. `team_key` equals the own row's `team_key` (an absent row equals only NULL) -> `noop` (whatever the base;
    nothing changes, the version stays). A project "released" while it has no own team is a `noop`, also when
    it inherits;
-4. **claim guard:** `team_key` is not NULL, `E` is none, and the author is **not a member of `team_key`** ->
-   `conflict` (you can claim only for your own team);
+4. **no-team guard (rule changed 2026-12-12, B14a):** the author is **not a member of any existing team** ->
+   `conflict` (`join a team first: only members of a team can assign records`). Nothing else is checked about
+   the author: neither the target team nor the record's current team has to be the author's own. Evaluated
+   **before** the base check, so a stale operation of a user in no team is a `conflict`, not `held`;
 5. `base_version` differs from the own row's version -> **`held`** (contract v1.5 mechanism: a clash the
-   operator decides; nothing changes). Two teams claiming the same unassigned record from base 0 therefore
-   give `applied` for the first and `held` for the second author *if that author belongs to the target
-   team* (rule 4 passed); a non-member claim is a `conflict` by rule 4;
-6. `E` is a team and the author is **not a member of `E`** -> `conflict` (`only members of <label> can
-   reassign or release this`). For a project that only inherits `E`, the inherited team counts: a
-   non-member cannot pin it to another team;
-7. otherwise `applied`: the own row becomes `(team_key, version + 1)` (a missing row is created with version 1).
-A `held`, `conflict` or `noop` operation never changes the simulated state. The permission rules 4 and 6 are
-evaluated against the **current** state, after the stale-base test only for 6; this order makes `held`
-reachable across teams (rule 5 before 6). The overlay only *predicts*; `applied_changesets` is authoritative.
+   operator decides; nothing changes). Two teams assigning the same unassigned record from base 0 therefore
+   give `applied` for the first and `held` for the second author;
+6. otherwise `applied`: the own row becomes `(team_key, version + 1)` (a missing row is created with version 1).
+   (Rule 6 of the first v1.8 text, "only members of the current team may reassign or release", is gone.)
+A `held`, `conflict` or `noop` operation never changes the simulated state. The effective team `E` no longer
+influences the decision (it only matters for what everybody sees). The overlay only *predicts*;
+`applied_changesets` is authoritative.
 
 **Results.** Per-operation `applied` / `noop` / `conflict` (for the author) / `held` (for the operator).
 **Held assignments** use `held_operations` (v1.5) with `field_id` = `__team__` (a fixed marker, not a field),
@@ -505,7 +508,13 @@ default. A snapshot without `record_teams` or `teams` shows everybody as unassig
 changeset with `assign_team` (schema `oneOf`; shown to the author as rejected). Apps older than this
 version never send it and ignore the table and the columns of a v1.8 snapshot (verified with the release
 tag v0.0.7 core on the v1.8 fixture: queries, record views and `reconcile` work unchanged; no 0.0.8 tag
-existed when this was verified). **Peer overlay:** an app that does not know
+existed when this was verified). **Rule change B14a (2026-12-12), version skew:** the op shape is unchanged, so every app version can send
+and parse it; only the *prediction* differs. An app built with the old rule (v0.0.8, verified by running its
+core against the new shared cases: it predicts `conflict` for an assignment of an unassigned record to a team
+the author is not in, for a reassignment or release of another team's record) greys out those choices and
+shows such a peer assignment as refused until the next published snapshot; the ingest (authoritative) applies
+it. Nothing is lost or mis-written. See `docs/status/B14a.md`.
+**Peer overlay:** an app that does not know
 `assign_team` cannot parse a changeset file of another user that contains it (strict operation enum) and
 skips the *whole file* (counted as `skipped` in the peer summary, no crash; verified with v0.0.7 for a
 file with only `assign_team` and for a file mixing it with `set_value`: both skipped, a plain `set_value`
