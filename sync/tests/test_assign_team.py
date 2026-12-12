@@ -379,10 +379,15 @@ def test_cycle_ingests_publishes_and_recover_restores_assignments(env):
                             "FROM record_teams ORDER BY 1, 2").fetchall()
     con.close()
     assert ("proposal", env.uid("p4"), "team_b", 1, "carol") in published
-    before = env.db().execute("SELECT * FROM record_teams ORDER BY 1,2").fetchall()
+    con = env.db()
+    before = con.execute("SELECT * FROM record_teams ORDER BY 1,2").fetchall()
+    con.close()  # Windows cannot delete a file that is still open
     env.master.unlink()
     recover_from_snapshot(env.cfg, snapshot)
-    assert env.db().execute("SELECT * FROM record_teams ORDER BY 1,2").fetchall() == before
+    con = env.db()
+    after = con.execute("SELECT * FROM record_teams ORDER BY 1,2").fetchall()
+    con.close()
+    assert after == before
 
 
 def test_migration_0013_up_and_down_on_a_copy(env, tmp_path):
