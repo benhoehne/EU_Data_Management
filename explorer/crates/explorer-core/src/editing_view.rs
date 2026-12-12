@@ -20,7 +20,7 @@ use rusqlite::Connection;
 use serde::Serialize;
 
 use crate::changeset::{Decision, EntityType, FieldType, MatchKind, Operation};
-use crate::edit::{apply_pending_choices, pending_field_defs, Editor, NewField};
+use crate::edit::{apply_pending_choices, pending_field_defs, queue_world, Editor, NewField};
 use crate::error::{Error, Result};
 use crate::fields::{load_field_defs, pi_field, stored_text, table_exists, FieldDef};
 use crate::matches::{
@@ -28,13 +28,13 @@ use crate::matches::{
     RecordBrief,
 };
 use crate::overlay::{overlay_page, record_detail, FieldValue, MarkState};
-use crate::peer::{PeerCell, PeerOverlay, PeerValue};
+use crate::peer::{PeerCell, PeerOverlay, PeerTeam, PeerTeamCell, PeerValue};
 use crate::pending::{EntryState, HeldOutcome, PendingEntry, PendingQueue};
 use crate::query::view::{run_view, QueryRequest, ViewResult, DISPLAY_TIMEZONE};
 use crate::query::{
     display_value, inherited_source, Context, Entity, Page, Query, USER_FIELD_PREFIX,
 };
-use crate::teams::{field_access_with, pending_team, FieldScope};
+use crate::teams::{field_access_with, is_member_with, load_teams, pending_team, FieldScope};
 
 fn fail<T>(message: impl Into<String>) -> Result<T> {
     Err(Error::Edit(message.into()))
@@ -395,6 +395,175 @@ pub struct EditState {
     pub entity_type: EntityType,
     pub redirected_from: Option<String>,
     pub fields: Vec<EditField>,
+    /// Contract v1.8: the team of the record and whether the user may change it (inspector header).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub team: Option<RecordTeamInfo>,
+}
+
+/// What peers did to the team of a record, for the UI.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PeerTeamMark {
+    pub applied: Option<PeerTeam>,
+    pub held: Vec<PeerTeam>,
+}
+
+impl From<&PeerTeamCell> for PeerTeamMark {
+    fn from(cell: &PeerTeamCell) -> Self {
+        Self {
+            applied: cell.applied.clone(),
+            held: cell.held.clone(),
+        }
+    }
+}
+
+/// The user's own pending team change on a record (queued, sent, held for the operator, or a
+/// conflict that still shows the published team).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PendingTeamMark {
+    pub entry_id: String,
+    pub state: MarkState,
+    /// The team the user asked for (`None` = release).
+    pub team_key: Option<String>,
+}
+
+/// The team of one record and what the user may do with it (contract v1.8). `team_key` is the
+/// *predicted* effective team: the snapshot plus the user's own live pending assignments.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RecordTeamInfo {
+    /// The record (the survivor if a merged id was asked for).
+    pub id: String,
+    pub entity_type: EntityType,
+    pub team_key: Option<String>,
+    pub team_label: Option<String>,
+    /// A project that takes the team of its linked proposal (shown greyed).
+    pub inherited: bool,
+    pub inherited_from: Option<String>,
+    /// The record's own team (incl. pending); `None` for a project means "inherits".
+    pub own_team_key: Option<String>,
+    pub pending: Option<PendingTeamMark>,
+    pub peer: Option<PeerTeamMark>,
+    /// Whether the user may assign this record to some team now.
+    pub may_change: bool,
+    /// Why not (`may_change` false).
+    pub reason: Option<String>,
+    /// Unassigned: only the user's own team can be chosen (a claim).
+    pub claim_only: bool,
+    /// The team keys the user may pick now (their own team for a claim, every team otherwise).
+    pub allowed_teams: Vec<String>,
+    pub can_release: bool,
+}
+
+/// [`RecordTeamInfo`] of records (`ids` may contain merged ids; duplicates are listed once).
+/// Unknown ids are left out. `peer` adds what peers sent that is not published yet.
+pub fn record_team_infos(
+    conn: &Connection,
+    queue: &PendingQueue,
+    peer: Option<&PeerOverlay>,
+    entity: EntityType,
+    ids: &[String],
+) -> Result<Vec<RecordTeamInfo>> {
+    let world = queue_world(conn, queue, queue.len())?;
+    let teams = load_teams(conn)?;
+    let pending = pending_team(queue);
+    let user = queue.user();
+    // the team the user will be in (a queued join counts)
+    let mut mine: Option<String> = None;
+    for team in &teams {
+        if is_member_with(conn, &team.key, user, pending)? {
+            mine = Some(team.key.clone());
+            break;
+        }
+    }
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for given in ids {
+        let Some(resolved) = resolve_record(conn, entity, given)? else {
+            continue;
+        };
+        if !seen.insert(resolved.id.clone()) {
+            continue;
+        }
+        let id = resolved.id;
+        let effective = world.effective(entity, &id)?;
+        let own = world.own(entity, &id)?;
+        let mark = queue
+            .entries()
+            .iter()
+            .filter(|e| {
+                matches!(&e.operation, Operation::AssignTeam { entity_id, .. } if *entity_id == id)
+            })
+            .rfind(|e| !matches!(e.state, EntryState::Conflict(_)))
+            .or_else(|| {
+                queue.entries().iter().rfind(|e| {
+                    matches!(&e.operation, Operation::AssignTeam { entity_id, .. } if *entity_id == id)
+                })
+            })
+            .map(|e| PendingTeamMark {
+                entry_id: e.id.clone(),
+                state: match e.state {
+                    EntryState::Queued | EntryState::Staged { .. } => MarkState::Queued,
+                    EntryState::Sent { held: Some(_), .. } => MarkState::Held,
+                    EntryState::Sent { .. } => MarkState::Sent,
+                    EntryState::Conflict(_) => MarkState::Conflict,
+                },
+                team_key: match &e.operation {
+                    Operation::AssignTeam { team_key, .. } => team_key.clone(),
+                    _ => None,
+                },
+            });
+        let (may_change, reason, claim_only, allowed, can_release) = match &effective.team_key {
+            None => match &mine {
+                Some(team) => (true, None, true, vec![team.clone()], false),
+                None => (
+                    false,
+                    Some("Join a team in Settings to assign records to it".to_string()),
+                    true,
+                    Vec::new(),
+                    false,
+                ),
+            },
+            Some(current) => {
+                if is_member_with(conn, current, user, pending)? {
+                    let others = teams
+                        .iter()
+                        .filter(|t| &t.key != current)
+                        .map(|t| t.key.clone())
+                        .collect();
+                    (true, None, false, others, true)
+                } else {
+                    (
+                        false,
+                        Some(format!(
+                            "Only members of {} can reassign or release this record",
+                            world.label(current)
+                        )),
+                        false,
+                        Vec::new(),
+                        false,
+                    )
+                }
+            }
+        };
+        out.push(RecordTeamInfo {
+            team_label: effective.team_key.as_deref().map(|k| world.label(k)),
+            team_key: effective.team_key,
+            inherited: effective.inherited,
+            inherited_from: effective.from,
+            own_team_key: own.team_key.filter(|k| world.is_known(k)),
+            pending: mark,
+            peer: peer
+                .and_then(|p| p.get_team(entity, &id))
+                .map(PeerTeamMark::from),
+            may_change,
+            reason,
+            claim_only,
+            allowed_teams: allowed,
+            can_release,
+            id,
+            entity_type: entity,
+        });
+    }
+    Ok(out)
 }
 
 fn user_suggestions(conn: &Connection, field_id: &str) -> Result<Vec<String>> {
@@ -480,11 +649,15 @@ pub fn edit_record(
             peer: None,
         });
     }
+    let team = record_team_infos(conn, queue, None, entity, std::slice::from_ref(&detail.id))?
+        .into_iter()
+        .next();
     Ok(Some(EditState {
         id: detail.id,
         entity_type: entity,
         redirected_from: detail.redirected_from,
         fields,
+        team,
     }))
 }
 
@@ -909,6 +1082,110 @@ pub struct QueryAnswer {
     /// D19: cells that carry (or wait for the operator with) other users' unpublished changes.
     #[serde(default)]
     pub peer: Vec<PeerListMark>,
+    /// Contract v1.8: rows whose team cell shows the user's own pending assignment.
+    #[serde(default)]
+    pub team_pending: Vec<TeamListMark>,
+    /// Contract v1.8: rows whose team cell shows (or waits for the operator with) a peer's
+    /// unpublished assignment.
+    #[serde(default)]
+    pub team_peer: Vec<TeamListPeerMark>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TeamListMark {
+    pub row: String,
+    #[serde(flatten)]
+    pub mark: PendingTeamMark,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TeamListPeerMark {
+    pub row: String,
+    #[serde(flatten)]
+    pub mark: PeerTeamMark,
+}
+
+const TEAM_COLUMNS: [&str; 3] = ["assigned_team", "assigned_team_label", "assigned_team_inherited"];
+
+/// Show `effective` in the team cells of a row (those of the three team columns that are visible).
+fn set_team_cells(
+    columns: &[String],
+    cells: &mut [crate::query::Cell],
+    team: Option<(&str, &str)>,
+    inherited: bool,
+) {
+    use crate::query::Cell;
+    for (index, key) in columns.iter().enumerate() {
+        cells[index] = match (key.as_str(), team) {
+            ("assigned_team", Some((k, _))) => Cell::Text(k.to_string()),
+            ("assigned_team_label", Some((_, l))) => Cell::Text(l.to_string()),
+            ("assigned_team_inherited", _) => {
+                Cell::Text(if inherited { "yes" } else { "no" }.to_string())
+            }
+            ("assigned_team" | "assigned_team_label", None) => Cell::Null,
+            _ => continue,
+        };
+    }
+}
+
+/// Lay the user's own live team assignments over a list (contract v1.8): the team cells of the
+/// affected rows show the predicted effective team; every row with an assignment of the user gets
+/// a mark (also a conflict, which keeps the published team in the cell).
+fn overlay_team_own(
+    conn: &Connection,
+    entity: Entity,
+    view: &mut ViewResult,
+    queue: &PendingQueue,
+) -> Result<Vec<TeamListMark>> {
+    let entity_type = crate::fields::entity_type_of(entity);
+    let relevant: Vec<&PendingEntry> = queue
+        .entries()
+        .iter()
+        .filter(|e| matches!(&e.operation, Operation::AssignTeam { entity_type: t, .. } if *t == entity_type))
+        .collect();
+    if relevant.is_empty() || !view.columns.iter().any(|c| TEAM_COLUMNS.contains(&c.as_str())) {
+        return Ok(Vec::new());
+    }
+    let world = queue_world(conn, queue, queue.len())?;
+    let columns = view.columns.clone();
+    let mut marks = Vec::new();
+    for row in &mut view.rows {
+        let mine: Vec<&&PendingEntry> = relevant
+            .iter()
+            .filter(|e| matches!(&e.operation, Operation::AssignTeam { entity_id, .. } if *entity_id == row.id))
+            .collect();
+        let Some(last) = mine
+            .iter()
+            .rfind(|e| !matches!(e.state, EntryState::Conflict(_)))
+            .or(mine.last())
+        else {
+            continue;
+        };
+        let live = !matches!(last.state, EntryState::Conflict(_));
+        if live {
+            let effective = world.effective(entity_type, &row.id)?;
+            let label = effective.team_key.as_deref().map(|k| world.label(k));
+            let team = effective.team_key.as_deref().zip(label.as_deref());
+            set_team_cells(&columns, &mut row.cells, team, effective.inherited);
+        }
+        marks.push(TeamListMark {
+            row: row.id.clone(),
+            mark: PendingTeamMark {
+                entry_id: last.id.clone(),
+                state: match last.state {
+                    EntryState::Queued | EntryState::Staged { .. } => MarkState::Queued,
+                    EntryState::Sent { held: Some(_), .. } => MarkState::Held,
+                    EntryState::Sent { .. } => MarkState::Sent,
+                    EntryState::Conflict(_) => MarkState::Conflict,
+                },
+                team_key: match &last.operation {
+                    Operation::AssignTeam { team_key, .. } => team_key.clone(),
+                    _ => None,
+                },
+            },
+        });
+    }
+    Ok(marks)
 }
 
 /// What peers did to a value, for the UI (`applied` is shown on top of the published value).
@@ -951,6 +1228,36 @@ pub fn overlay_peers(
     let ctx = Context::load(conn, entity, organisation_key, DISPLAY_TIMEZONE)?;
     let columns = ctx.columns();
     let entity_type = crate::fields::entity_type_of(entity);
+    // contract v1.8: peers' team assignments (a cell with the user's own pending team keeps it)
+    if answer
+        .view
+        .columns
+        .iter()
+        .any(|c| TEAM_COLUMNS.contains(&c.as_str()))
+    {
+        let world = crate::record_team::TeamWorld::load(conn)?;
+        let view_columns = answer.view.columns.clone();
+        let own_rows: HashSet<String> = answer
+            .team_pending
+            .iter()
+            .filter(|m| m.mark.state != MarkState::Conflict)
+            .map(|m| m.row.clone())
+            .collect();
+        for row in &mut answer.view.rows {
+            let Some(cell) = peer.get_team(entity_type, &row.id) else {
+                continue;
+            };
+            if let (Some(applied), false) = (&cell.applied, own_rows.contains(&row.id)) {
+                let label = applied.team_key.as_deref().map(|k| world.label(k));
+                let team = applied.team_key.as_deref().zip(label.as_deref());
+                set_team_cells(&view_columns, &mut row.cells, team, false);
+            }
+            answer.team_peer.push(TeamListPeerMark {
+                row: row.id.clone(),
+                mark: PeerTeamMark::from(cell),
+            });
+        }
+    }
     let own: std::collections::HashSet<(String, String)> = answer
         .pending
         .iter()
@@ -996,6 +1303,11 @@ pub fn overlay_peers(
 /// Add the peer marks to the fields of the inspector. A field whose own pending change is live
 /// keeps showing that; the peer mark is left off there.
 pub fn attach_peers(state: &mut EditState, peer: &PeerOverlay) {
+    if let Some(team) = state.team.as_mut() {
+        team.peer = peer
+            .get_team(state.entity_type, &state.id)
+            .map(PeerTeamMark::from);
+    }
     for field in &mut state.fields {
         let live_own = field
             .value
@@ -1032,6 +1344,7 @@ pub fn answer_query(
         view.rows = page.rows;
     }
     let mut pending = Vec::new();
+    let mut team_pending = Vec::new();
     if let Some(queue) = queue {
         let page = Page {
             total: view.total,
@@ -1055,10 +1368,13 @@ pub fn answer_query(
                 cells: row.cells,
             });
         }
+        team_pending = overlay_team_own(conn, entity, &mut view, queue)?;
     }
     Ok(QueryAnswer {
         view,
         pending,
         peer: Vec::new(),
+        team_pending,
+        team_peer: Vec::new(),
     })
 }

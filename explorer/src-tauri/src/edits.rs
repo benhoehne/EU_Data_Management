@@ -6,9 +6,9 @@
 
 use explorer_core::changeset::{Decision, EntityType, FieldType, MatchKind};
 use explorer_core::db::open_readonly;
-use explorer_core::edit::{BulkOutcome, EditOutcome, Editor};
+use explorer_core::edit::{AssignOutcome, BulkOutcome, EditOutcome, Editor};
 use explorer_core::editing_view::{
-    self, CandidateGroupEntry, EditState, Overlap, Ownership, PendingSummary,
+    self, CandidateGroupEntry, EditState, Overlap, Ownership, PendingSummary, RecordTeamInfo,
 };
 use explorer_core::fields::FieldDef;
 use explorer_core::matches::{list_merges, MergeView};
@@ -505,6 +505,44 @@ pub async fn set_team(app: AppHandle, team_key: Option<String>) -> CmdResult<Edi
     // the Settings window changed it: the main window re-reads teams, guards and the open record
     let _ = emitter.emit("team-changed", ());
     Ok(outcome)
+}
+
+/// Assign records to a team (`team_key`) or release them (`null`), contract v1.8. ONE queue save
+/// and, when sent, ONE changeset file. Rows the user may not change are skipped and listed in
+/// `refused` (with the reason); an unknown record or team is an error. Whether the user may
+/// change a record is answered by `record_team_info` (and the inspector's `edit_state.team`).
+#[tauri::command]
+pub async fn assign_team(
+    app: AppHandle,
+    entity: String,
+    ids: Vec<String>,
+    team_key: Option<String>,
+) -> CmdResult<AssignOutcome> {
+    let entity = entity_type(&entity)?;
+    with_queue(app, true, move |conn, snap, _, queue| {
+        Editor::new(conn, queue, snap.seq)
+            .assign_teams(entity, &ids, team_key.as_deref())
+            .map_err(err)
+    })
+    .await
+}
+
+/// The team of records (effective, predicted with the user's pending changes), peers' unpublished
+/// assignments, and what the user may do: for the team column, the inspector picker and the bulk
+/// assign menu.
+#[tauri::command]
+pub async fn record_team_info(
+    app: AppHandle,
+    entity: String,
+    ids: Vec<String>,
+) -> CmdResult<Vec<RecordTeamInfo>> {
+    let entity = entity_type(&entity)?;
+    with_queue(app, false, move |conn, snap, state, queue| {
+        let scanner = state.peer.lock().expect("peer lock");
+        let peer = scanner.overlay.for_snapshot(&snap.snapshot);
+        editing_view::record_team_infos(conn, queue, peer, entity, &ids).map_err(err)
+    })
+    .await
 }
 
 // ----------------------------------------------------------------------------- matches

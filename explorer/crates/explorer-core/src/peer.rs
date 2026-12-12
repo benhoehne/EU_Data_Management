@@ -76,6 +76,8 @@ pub struct PeerTeamCell {
     pub entity_id: String,
     /// The newest assignment the next `cycle` would apply.
     pub applied: Option<PeerTeam>,
+    /// The `record_teams.version` after the applied assignments (0 = none applied).
+    pub version: u64,
     /// Assignments that would be held for the operator (stale base, different team).
     pub held: Vec<PeerTeam>,
 }
@@ -455,6 +457,7 @@ pub fn predict_traced(
                     entity_type: *entity_type,
                     entity_id: target.clone(),
                     applied: None,
+                    version: 0,
                     held: Vec::new(),
                 };
                 let key = (crate::fields::table_of(*entity_type), target.clone());
@@ -463,7 +466,9 @@ pub fn predict_traced(
                         let version = world.own(*entity_type, &target)?.version + 1;
                         world.set(*entity_type, &target, team_key.clone(), version);
                         authors.insert(cs.author.clone());
-                        team_cells.entry(key).or_insert_with(cell).applied = Some(sent);
+                        let entry = team_cells.entry(key).or_insert_with(cell);
+                        entry.applied = Some(sent);
+                        entry.version = version;
                     }
                     "held" => {
                         authors.insert(cs.author.clone());
