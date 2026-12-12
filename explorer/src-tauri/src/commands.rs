@@ -69,6 +69,80 @@ pub async fn pick_folder(app: tauri::AppHandle) -> Option<String> {
         .map(|p| p.to_string_lossy().into_owned())
 }
 
+/// B12: save a small JSON text file chosen with a native dialog (the saved-filters export). Async for
+/// the same reason as `pick_folder`. Returns the path, or `None` when the user cancelled. Like the
+/// export, it refuses a target inside the shared folder (the app writes there only via its inbox).
+#[tauri::command]
+pub async fn save_json_file(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    suggested_name: String,
+    content: String,
+) -> CmdResult<Option<String>> {
+    let name: String = suggested_name
+        .chars()
+        .filter(|c| !c.is_control() && !"/\\:*?\"<>|".contains(*c))
+        .take(100)
+        .collect();
+    let target = app
+        .dialog()
+        .file()
+        .set_file_name(if name.is_empty() {
+            "saved-filters.json"
+        } else {
+            &name
+        })
+        .add_filter("JSON", &["json"])
+        .blocking_save_file()
+        .and_then(|p| p.into_path().ok());
+    let Some(target) = target else {
+        return Ok(None);
+    };
+    explorer_core::query::view::check_export_target(&target, state.shared_root().as_deref())
+        .map_err(err)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        std::fs::write(&target, content.as_bytes())
+            .map(|()| Some(target.to_string_lossy().into_owned()))
+            .map_err(|e| format!("could not write {}: {e}", target.display()))
+    })
+    .await
+    .map_err(|e| format!("the file could not be written: {e}"))?
+}
+
+/// B12: let the user pick a JSON file and return its text (at most `MAX_JSON_BYTES`); `None` when
+/// cancelled. The text is untrusted: the UI validates it.
+#[tauri::command]
+pub async fn open_json_file(app: tauri::AppHandle) -> CmdResult<Option<String>> {
+    let source = app
+        .dialog()
+        .file()
+        .add_filter("JSON", &["json"])
+        .blocking_pick_file()
+        .and_then(|p| p.into_path().ok());
+    let Some(source) = source else {
+        return Ok(None);
+    };
+    tauri::async_runtime::spawn_blocking(move || read_json_text(&source).map(Some))
+        .await
+        .map_err(|e| format!("the file could not be read: {e}"))?
+}
+
+const MAX_JSON_BYTES: u64 = 1_000_000;
+
+fn read_json_text(path: &std::path::Path) -> CmdResult<String> {
+    use std::io::Read;
+    let file =
+        std::fs::File::open(path).map_err(|e| format!("could not read {}: {e}", path.display()))?;
+    let mut text = String::new();
+    file.take(MAX_JSON_BYTES + 1)
+        .read_to_string(&mut text)
+        .map_err(|e| format!("could not read {} as text: {e}", path.display()))?;
+    if text.len() as u64 > MAX_JSON_BYTES {
+        return Err("the file is too large for a saved-filters file (limit 1 MB)".into());
+    }
+    Ok(text)
+}
+
 // async: may touch a OneDrive folder (slow, online-only files) - keep it off the UI thread
 #[tauri::command]
 pub async fn check_folder(path: String) -> FolderCheck {
@@ -356,4 +430,25 @@ pub async fn write_test_changeset(
         id: changeset.changeset_id,
         path: path.to_string_lossy().into_owned(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn json_text_is_read_and_size_limited() {
+        let dir = std::env::temp_dir().join(format!("b12-json-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let small = dir.join("small.json");
+        std::fs::write(&small, "{\"version\":1}").unwrap();
+        assert_eq!(read_json_text(&small).unwrap(), "{\"version\":1}");
+        let big = dir.join("big.json");
+        std::fs::write(&big, vec![b'a'; (MAX_JSON_BYTES + 1) as usize]).unwrap();
+        assert!(read_json_text(&big).unwrap_err().contains("too large"));
+        let binary = dir.join("bin.json");
+        std::fs::write(&binary, [0xff, 0xfe, 0x00]).unwrap();
+        assert!(read_json_text(&binary).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

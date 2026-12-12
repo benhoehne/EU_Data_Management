@@ -4,6 +4,7 @@ import { app } from "../lib/app-state.svelte";
 import { browse } from "../lib/browse.svelte";
 import { edits } from "../lib/edit.svelte";
 import { applyLanguagePref } from "../lib/i18n/index.svelte";
+import { savedFilters } from "../lib/saved-filters.svelte";
 import { teams } from "../lib/teams.svelte";
 import { ui } from "../lib/ui.svelte";
 import { createBackend, type MockOptions } from "../mock/backend";
@@ -56,6 +57,9 @@ export function resetState() {
   ui.inspectorOpen = false;
   ui.filtersOpen = false;
   ui.columnsOpen = false;
+  ui.savedOpen = false;
+  browse.activeSaved = null;
+  savedFilters.reset();
   ui.exportOpen = false;
   ui.pendingOpen = false;
   ui.addFieldOpen = false;

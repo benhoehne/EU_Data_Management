@@ -35,6 +35,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
             commands::pick_folder,
+            commands::save_json_file,
+            commands::open_json_file,
             commands::check_folder,
             commands::create_subfolder,
             commands::save_settings,

@@ -72,10 +72,12 @@ export function runCommand(id: string, now = performance.now(), force = false) {
       break;
     case "filters":
       ui.columnsOpen = false;
+      ui.savedOpen = false;
       ui.filtersOpen = !ui.filtersOpen;
       break;
     case "columns":
       ui.filtersOpen = false;
+      ui.savedOpen = false;
       ui.columnsOpen = !ui.columnsOpen;
       break;
     case "show-proposals":
