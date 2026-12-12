@@ -10,15 +10,18 @@
 //! **Prediction rule** (twin of `sync/src/portal_sync/ops/changesets.py`): changesets are taken
 //! in ingest order (`created_at`, then `changeset_id`; a duplicate id, e.g. an OneDrive conflict
 //! copy `...-PCNAME.json`, counts once), operations in file order. A `set_value` is
-//!   * refused (not shown) if the field is unknown, not a user field, archived, of another entity
-//!     type, refused by the team / personal-field guard for the author, the record is unknown, or
-//!     the value is invalid for the field type;
-//!   * `noop` if the value equals the current one (nothing to show);
-//!   * a clash if `base_value_version` differs from the current version: it is shown as
-//!     "waiting for the operator". ALIGN: ingest now calls this status `conflict` (author); with
-//!     the `held` status of D19 (contract v1.5) the same cases are `held`. This module already
-//!     uses the word "held" in its API;
-//!   * otherwise applied: the value and the version move on, later operations see them.
+//!   * `conflict` (author's problem, not shown) if the field is unknown, not a user field,
+//!     archived, of another entity type, refused by the team / personal-field guard for the
+//!     author, the record is unknown, or the value is invalid for the field type;
+//!   * `noop` if the new value equals the cell's stored value (an absent row equals only a
+//!     clear), whatever the base (nothing to show);
+//!   * `applied` if `base_value_version` equals the cell's version: the value is shown and the
+//!     version moves on (a missing row has version 0), later operations see it;
+//!   * otherwise `held` (contract v1.5, value clash): the cell does not change; it is shown as
+//!     "waiting for the operator".
+//!
+//! This is exactly the rule of `contracts/schema.md` ("Prediction rule"); the shared cases in
+//! `contracts/fixtures/set_value_cases.json` run against [`predict_traced`] in `tests/peer_parity.rs`.
 //!
 //! The scan is cached by `(path, mtime, size)`: with nothing changed a refresh costs one
 //! directory listing and one `stat` per file.
@@ -200,12 +203,29 @@ fn list_files(shared_root: &Path, user: &str) -> (Vec<FileKey>, usize) {
 }
 
 fn applied_ids(conn: &Connection) -> Result<HashSet<String>> {
-    if !table_exists(conn, "applied_changesets")? {
-        return Ok(HashSet::new());
+    let mut ids = HashSet::new();
+    // a changeset with a hold (`held_operations`, v1.5) was ingested, so its clash is the
+    // operator's to decide (or decided) and must not be predicted again from the file
+    for (table, sql) in [
+        (
+            "applied_changesets",
+            "SELECT changeset_id FROM applied_changesets",
+        ),
+        (
+            "held_operations",
+            "SELECT changeset_id FROM held_operations",
+        ),
+    ] {
+        if !table_exists(conn, table)? {
+            continue;
+        }
+        let mut statement = conn.prepare(sql)?;
+        let rows = statement.query_map([], |r| r.get::<_, String>(0))?;
+        for id in rows {
+            ids.insert(id?);
+        }
     }
-    let mut statement = conn.prepare("SELECT changeset_id FROM applied_changesets")?;
-    let rows = statement.query_map([], |r| r.get::<_, String>(0))?;
-    Ok(rows.collect::<std::result::Result<_, _>>()?)
+    Ok(ids)
 }
 
 /// A file named `<changeset id>[-suffix].json` whose id the snapshot lists is skipped without
@@ -291,12 +311,32 @@ struct CellState {
     cell: PeerCell,
 }
 
+/// The predicted result of one operation (parity with the contract fixtures).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpTrace {
+    pub changeset_id: String,
+    pub op_index: usize,
+    /// `applied` | `noop` | `held` | `conflict`
+    pub status: &'static str,
+}
+
 /// Predict the effect of `changesets` on top of the snapshot in `conn`. Pure given its inputs.
 pub fn predict(
+    conn: &Connection,
+    changesets: Vec<Changeset>,
+    applied: &HashSet<String>,
+    user: &str,
+) -> Result<PeerOverlay> {
+    predict_traced(conn, changesets, applied, user, &mut Vec::new())
+}
+
+/// [`predict`] that also records the status of every `set_value` operation in ingest order.
+pub fn predict_traced(
     conn: &Connection,
     mut changesets: Vec<Changeset>,
     applied: &HashSet<String>,
     user: &str,
+    trace: &mut Vec<OpTrace>,
 ) -> Result<PeerOverlay> {
     changesets.sort_by(|a, b| {
         (a.created_at.as_str(), a.changeset_id.as_str())
@@ -318,7 +358,14 @@ pub fn predict(
             continue;
         }
         files += 1;
-        for operation in &cs.operations {
+        for (op_index, operation) in cs.operations.iter().enumerate() {
+            let mut note = |status: &'static str| {
+                trace.push(OpTrace {
+                    changeset_id: cs.changeset_id.clone(),
+                    op_index,
+                    status,
+                })
+            };
             let Operation::SetValue {
                 entity_type,
                 entity_id,
@@ -337,11 +384,15 @@ pub fn predict(
                     f
                 }
             };
-            let Some(field) = field else { continue };
+            let Some(field) = field else {
+                note("conflict");
+                continue;
+            };
             if !field.is_editable()
                 || field.entity_type != *entity_type
                 || edit_refusal(conn, &field, &cs.author)?.is_some()
             {
+                note("conflict");
                 continue;
             }
             let target = match records.get(&(*entity_type, entity_id.clone())) {
@@ -352,8 +403,12 @@ pub fn predict(
                     t
                 }
             };
-            let Some(target) = target else { continue };
+            let Some(target) = target else {
+                note("conflict");
+                continue;
+            };
             let Ok(new) = encode_value(field.field_type, field.choices.as_deref(), value) else {
+                note("conflict");
                 continue;
             };
             let key = (
@@ -381,7 +436,8 @@ pub fn predict(
             }
             let state = cells.get_mut(&key).expect("just inserted");
             if (!state.exists && new.is_none()) || (state.exists && state.value == new) {
-                continue; // noop
+                note("noop");
+                continue;
             }
             let sent = PeerValue {
                 value: new.clone(),
@@ -390,8 +446,10 @@ pub fn predict(
             };
             authors.insert(cs.author.clone());
             if *base_value_version != state.version {
+                note("held");
                 state.cell.held.push(sent);
             } else {
+                note("applied");
                 state.value = new;
                 state.version += 1;
                 state.exists = true;
@@ -490,6 +548,37 @@ mod tests {
         assert_eq!(scanner.overlay.summary.authors, ["bob"]);
         // nothing changed: nothing is read again and nothing is reported
         assert!(!refresh(&env, &mut scanner, "alice"));
+    }
+
+    #[test]
+    fn a_changeset_with_a_hold_in_the_snapshot_is_not_predicted_again() {
+        let env = env();
+        // stale base against the published version 1: would be shown as a clash ...
+        let held = cs(
+            "bob",
+            "2026-12-01T10:00:00Z",
+            vec![set(P1, F_NOTES, 0, json!("late"))],
+        );
+        send(&env, &held);
+        let mut scanner = PeerScanner::default();
+        refresh(&env, &mut scanner, "alice");
+        assert!(scanner
+            .overlay
+            .get(EntityType::Proposal, P1, F_NOTES)
+            .unwrap()
+            .conflict());
+        // ... but once the snapshot lists the hold (open or decided) the operator owns it
+        env.conn
+            .execute_batch(&format!(
+                "CREATE TABLE held_operations(changeset_id TEXT, op_index INTEGER, status TEXT);
+                 INSERT INTO held_operations VALUES ('{}', 0, 'resolved');",
+                held.changeset_id
+            ))
+            .unwrap();
+        scanner.invalidate();
+        refresh(&env, &mut scanner, "alice");
+        assert!(scanner.overlay.is_empty());
+        assert_eq!(scanner.overlay.summary.conflicts, 0);
     }
 
     #[test]

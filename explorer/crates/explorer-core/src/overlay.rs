@@ -25,6 +25,9 @@ pub enum MarkState {
     Queued,
     /// Written to the shared folder, not applied by the operator yet.
     Sent,
+    /// Sent, and the operator holds it for a decision because it clashed with another user's
+    /// change (contract v1.5). Not a conflict of the author.
+    Held,
     /// Could not be applied; see the conflicts view. The cell still shows the snapshot value.
     Conflict,
 }
@@ -34,6 +37,9 @@ pub enum MarkState {
 pub struct PendingMark {
     pub entry_id: String,
     pub state: MarkState,
+    /// `Held` only: whose change the value clashed with, if the snapshot says.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub held_other: Option<String>,
     /// The pending value as stored text (`None` = pending clear).
     pub value: Option<String>,
 }
@@ -46,10 +52,17 @@ fn mark_of(entry: &PendingEntry) -> Option<PendingMark> {
         entry_id: entry.id.clone(),
         state: match entry.state {
             EntryState::Queued | EntryState::Staged { .. } => MarkState::Queued,
+            EntryState::Sent { held: Some(_), .. } => MarkState::Held,
             EntryState::Sent { .. } => MarkState::Sent,
             EntryState::Conflict(_) => MarkState::Conflict,
         },
         value: stored_text(value),
+        held_other: match &entry.state {
+            EntryState::Sent {
+                held: Some(note), ..
+            } => note.other_author.clone(),
+            _ => None,
+        },
     })
 }
 

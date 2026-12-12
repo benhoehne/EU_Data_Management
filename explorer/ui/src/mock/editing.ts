@@ -23,6 +23,7 @@ import type {
   PeerStatus,
   PeerValue,
   PendingCellMark,
+  HeldOutcome,
   PendingItem,
   PendingSummary,
   RecordBrief,
@@ -59,6 +60,8 @@ interface Entry {
   current?: { value: string | null; version: number; updated_by: string; updated_at: string };
   /** Set when a later ingest should end in a conflict instead of "applied". */
   willConflict?: boolean;
+  /** B10: sent, and the operator holds it after a clash (stays "sent"). */
+  held?: { other: string | null };
 }
 
 const SINGULAR: Record<Entity, EntityType> = { proposals: "proposal", projects: "project" };
@@ -121,7 +124,15 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
   const versions = new Map<string, number>();
   let nextId = 1;
   const id = () => `e-${nextId++}`;
-  const sim = { offline: false, applyNext: "applied" as "applied" | "conflict", userFolderError: null as string | null, pickConflict: 0 };
+  const sim = {
+    offline: false,
+    applyNext: "applied" as "applied" | "conflict" | "held",
+    /** B10: what the operator decided about held entries in the next snapshot. */
+    resolveNext: null as null | { decision: "keep_held" | "keep_current" | "value"; value?: string | null },
+    userFolderError: null as string | null, pickConflict: 0 };
+  /** B10: the operator's decisions on held entries, shown once (what `dismiss_held_outcomes` clears). */
+  let outcomes: HeldOutcome[] = [];
+  const markState = (e: Entry): MarkState => (e.state === "sent" && e.held ? "held" : e.state === "queued" ? "queued" : e.state);
 
   /** D19: what other users sent (synthetic). `peerVersion` moves with every change so `refresh_peers` can say "changed". */
   interface PeerSeed { entity: Entity; rid: string; key: string; applied: PeerValue | null; held: PeerValue[] }
@@ -273,7 +284,7 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
         const d = withChoices(d0);
         const value = d.pending ? null : stored(entity, rid, d);
         const m = markOf(rid, d.id);
-        const pending = m ? { entry_id: m.id, state: m.state as MarkState, value: m.to ?? null } : null;
+        const pending = m ? { entry_id: m.id, state: markState(m), value: m.to ?? null, ...(m.held?.other ? { held_other: m.held.other } : {}) } : null;
         const effective = pending && pending.state !== "conflict" ? pending.value : value;
         // projects inherit a blank PI from a linked proposal (the synthetic link: q-n -> p-n)
         let inheritedValue: string | null = null;
@@ -483,7 +494,8 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
     }
     return {
       id: e.id,
-      state: e.state === "queued" ? "unsent" : e.state,
+      state: e.state === "queued" ? "unsent" : e.held ? "held" : e.state,
+      ...(e.held?.other ? { held_other: e.held.other } : {}),
       op: e.op,
       text,
       record: rec,
@@ -495,12 +507,26 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
   function summary(): PendingSummary {
     const items = entries.map(describe);
     const n = (s: string) => items.filter((i) => i.state === s).length;
-    return { unsent: n("unsent"), sent: n("sent"), conflicts: n("conflict"), items, queue_error: null };
+    return { unsent: n("unsent"), sent: n("sent"), held: n("held"), conflicts: n("conflict"), items, outcomes: structuredClone(outcomes), queue_error: null };
   }
 
   // ---- ingest simulation (a newer snapshot arrives) ----
   function ingest() {
     for (const e of [...entries].filter((x) => x.state === "sent")) {
+      if (e.held) {
+        const r = sim.resolveNext;
+        if (!r) continue; // still waiting for the operator
+        entries.splice(entries.indexOf(e), 1);
+        const f = fieldById(e.field!)!;
+        const now = r.decision === "keep_held" ? (e.to ?? null) : r.decision === "value" ? (r.value ?? null) : stored(e.entity!, e.record!, f);
+        if (r.decision !== "keep_current") writeStored(e.entity!, e.record!, f, now);
+        outcomes.push({ id: `o-${outcomes.length + 1}`, text: describe(e).text, decision: r.decision, resolved_value: now, other_author: e.held.other, noticed_at: "2026-12-12T09:00:00Z" });
+        continue;
+      }
+      if (sim.applyNext === "held" && e.op === "set_value") {
+        e.held = { other: "bob" };
+        continue;
+      }
       if (e.willConflict || sim.applyNext === "conflict") {
         e.state = "conflict";
         e.reason = e.op === "set_value" ? "value was changed by someone else (version 2, expected 1)" : "candidate is already superseded";
@@ -528,6 +554,7 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
       }
     }
     sim.applyNext = "applied";
+    sim.resolveNext = null;
   }
 
   function conflicts(): ConflictView[] {
@@ -565,7 +592,7 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
         const d = allFields().find((f) => f.entity_type === SINGULAR[entity] && f.key === col.slice(6));
         if (!d) continue;
         const m = markOf(row.id, d.id);
-        if (m) out.push({ row: row.id, column: col, entry_id: m.id, state: m.state as MarkState, value: m.to ?? null });
+        if (m) out.push({ row: row.id, column: col, entry_id: m.id, state: markState(m), value: m.to ?? null, ...(m.held?.other ? { held_other: m.held.other } : {}) });
       }
     }
     return out;
@@ -588,6 +615,11 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
     switch (cmd) {
       case "pending_summary":
         return summary();
+      case "dismiss_held_outcomes": {
+        const n = outcomes.length;
+        outcomes = [];
+        return n;
+      }
       case "refresh_peers":
         if (args.force) peerSeen = -1;
         return peerStatus();

@@ -439,8 +439,13 @@ export function installMockBackend(options: MockOptions = {}): MockBackend {
   (window as unknown as Record<string, unknown>).__mock = {
     ...backend,
     /** Next reload brings a newer snapshot in which the operator applied (or refused) what was sent. */
-    deliver: (outcome: "applied" | "conflict" = "applied") => {
+    deliver: (outcome: "applied" | "conflict" | "held" = "applied") => {
       backend.editing.sim.applyNext = outcome;
+      backend.state.peekSeq = backend.state.seq + 1;
+    },
+    /** Next reload: the operator decided the held changes (B10). */
+    deliverDecision: (r: { decision: "keep_held" | "keep_current" | "value"; value?: string | null }) => {
+      backend.editing.sim.resolveNext = r;
       backend.state.peekSeq = backend.state.seq + 1;
     },
     emit: (event: string, payload?: unknown) => emit(event, payload),

@@ -5,6 +5,7 @@
   // pending one until a snapshot confirms it, marked with icon + words (never colour alone).
   import Lock from "@lucide/svelte/icons/lock";
   import Clock from "@lucide/svelte/icons/clock";
+  import Hourglass from "@lucide/svelte/icons/hourglass";
   import Plus from "@lucide/svelte/icons/plus";
   import Send from "@lucide/svelte/icons/send";
   import Users from "@lucide/svelte/icons/users";
@@ -122,7 +123,11 @@
       ? t("field.unsent")
       : field.pending?.state === "sent"
         ? t("field.sent")
-        : field.pending?.state === "conflict"
+        : field.pending?.state === "held"
+          ? field.pending.held_other
+            ? t("field.held", { other: field.pending.held_other })
+            : t("field.heldUnknown")
+          : field.pending?.state === "conflict"
           ? t("field.conflict")
           : null,
   );
@@ -227,7 +232,7 @@
       <span class="uf-problem" role="alert"><TriangleAlert size={14} aria-hidden="true" /> {problem}</span>
     {:else if stateLabel}
       <span class="uf-state" class:uf-conflict={field.pending?.state === "conflict"}>
-        {#if field.pending?.state === "sent"}<Send size={14} aria-hidden="true" />{:else if field.pending?.state === "conflict"}<TriangleAlert size={14} aria-hidden="true" />{:else}<Clock size={14} aria-hidden="true" />{/if}
+        {#if field.pending?.state === "sent"}<Send size={14} aria-hidden="true" />{:else if field.pending?.state === "held"}<Hourglass size={14} aria-hidden="true" />{:else if field.pending?.state === "conflict"}<TriangleAlert size={14} aria-hidden="true" />{:else}<Clock size={14} aria-hidden="true" />{/if}
         {stateLabel}{#if live}{" "}· {t("field.savedValue", { value: field.value ?? t("common.blank") })}{/if}
       </span>
     {:else if peerApplied || peerHeld.length}

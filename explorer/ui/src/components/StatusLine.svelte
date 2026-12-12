@@ -41,14 +41,16 @@
   {#if edits.summary?.queue_error}
     <span class="item status-error" role="alert"><TriangleAlert size={14} aria-hidden="true" /> {edits.summary.queue_error}</span>
   {:else}
-    <button type="button" class="link item pending-link" class:quiet={edits.unsent + edits.sent + edits.conflictCount === 0} onclick={() => (ui.pendingOpen = true)}>
+    <button type="button" class="link item pending-link" class:quiet={edits.unsent + edits.sent + edits.held + edits.conflictCount + edits.outcomes.length === 0} onclick={() => (ui.pendingOpen = true)}>
       <Pencil size={14} aria-hidden="true" />
-      {#if edits.unsent + edits.sent + edits.conflictCount === 0}
+      {#if edits.unsent + edits.sent + edits.held + edits.conflictCount + edits.outcomes.length === 0}
         {t("statusline.noUnsent")}
       {:else}
         {[
           edits.unsent ? t("statusline.unsent", { n: edits.unsent }) : "",
           edits.sent ? t("statusline.sent", { n: edits.sent }) : "",
+          edits.held ? t("statusline.held", { n: edits.held }) : "",
+          edits.outcomes.length ? t("statusline.outcomes", { n: edits.outcomes.length }) : "",
           edits.conflictCount ? t("statusline.notApplied", { n: edits.conflictCount }) : "",
         ].filter(Boolean).join(", ")}
       {/if}

@@ -51,6 +51,33 @@ pub struct ConflictInfo {
     pub detected_at: String,
 }
 
+/// A sent change the operator holds for a decision (contract v1.5).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HeldNote {
+    /// Whose value it clashed with, when the snapshot says (never the user themself).
+    #[serde(default)]
+    pub other_author: Option<String>,
+    /// The snapshot first showing the hold was reconciled at this time.
+    pub since: String,
+}
+
+/// What the operator decided about a held change of this user; shown once, then dismissed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HeldOutcome {
+    /// Local id (UUIDv7).
+    pub id: String,
+    /// The change the user made.
+    pub operation: Operation,
+    /// `keep_held` (the user's value was applied), `keep_current` or `value`.
+    pub decision: String,
+    /// What the cell holds now (stored text, `None` = blank).
+    pub resolved_value: Option<String>,
+    pub decided_by: Option<String>,
+    pub other_author: Option<String>,
+    /// When the app noticed the decision.
+    pub noticed_at: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum EntryState {
@@ -67,6 +94,10 @@ pub enum EntryState {
         changeset_id: String,
         op_index: usize,
         sent_at: String,
+        /// Contract v1.5: the ingest held this operation for the operator (value clash). The entry
+        /// stays `Sent`; this is a display note set and cleared by `reconcile`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        held: Option<HeldNote>,
     },
     Conflict(ConflictInfo),
 }
@@ -117,12 +148,15 @@ struct QueueFile {
     format: u32,
     user: String,
     entries: Vec<PendingEntry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    outcomes: Vec<HeldOutcome>,
 }
 
 pub struct PendingQueue {
     path: PathBuf,
     user: String,
     entries: Vec<PendingEntry>,
+    outcomes: Vec<HeldOutcome>,
 }
 
 impl PendingQueue {
@@ -149,7 +183,7 @@ impl PendingQueue {
             ));
         }
         let path = Self::file_for(dir, user);
-        let entries = match std::fs::read(&path) {
+        let (entries, outcomes) = match std::fs::read(&path) {
             Ok(bytes) => {
                 let file: QueueFile =
                     serde_json::from_slice(&bytes).map_err(|source| Error::Json {
@@ -162,9 +196,9 @@ impl PendingQueue {
                         found: file.format,
                     });
                 }
-                file.entries
+                (file.entries, file.outcomes)
             }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => (Vec::new(), Vec::new()),
             Err(error) => {
                 return Err(Error::Io {
                     context: format!("read {}", path.display()),
@@ -176,6 +210,7 @@ impl PendingQueue {
             path,
             user: user.to_string(),
             entries,
+            outcomes,
         })
     }
 
@@ -207,6 +242,27 @@ impl PendingQueue {
             .filter(|e| matches!(e.state, EntryState::Conflict(_)))
     }
 
+    /// Decisions on held changes not yet dismissed by the user (shown once).
+    pub fn outcomes(&self) -> &[HeldOutcome] {
+        &self.outcomes
+    }
+
+    pub(crate) fn outcomes_mut(&mut self) -> &mut Vec<HeldOutcome> {
+        &mut self.outcomes
+    }
+
+    /// The user has seen the decisions: forget them. Returns how many were cleared.
+    pub fn dismiss_outcomes(&mut self) -> Result<usize> {
+        let before = std::mem::take(&mut self.outcomes);
+        if !before.is_empty() {
+            if let Err(error) = self.save() {
+                self.outcomes = before;
+                return Err(error);
+            }
+        }
+        Ok(before.len())
+    }
+
     pub(crate) fn entries_mut(&mut self) -> &mut Vec<PendingEntry> {
         &mut self.entries
     }
@@ -216,6 +272,7 @@ impl PendingQueue {
             format: QUEUE_FORMAT,
             user: self.user.clone(),
             entries: self.entries.clone(),
+            outcomes: self.outcomes.clone(),
         };
         let json = serde_json::to_vec_pretty(&file).map_err(|source| Error::Json {
             what: "pending queue".into(),
@@ -419,6 +476,7 @@ impl PendingQueue {
                         changeset_id: changeset_id.clone(),
                         op_index: index,
                         sent_at: sent_at.clone(),
+                        held: None,
                     };
                 }
             }

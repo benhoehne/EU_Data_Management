@@ -3,6 +3,8 @@
   // with the operator and conflicts are resolved in the Conflicts view, so neither has a discard.
   import Clock from "@lucide/svelte/icons/clock";
   import Send from "@lucide/svelte/icons/send";
+  import Hourglass from "@lucide/svelte/icons/hourglass";
+  import CircleCheck from "@lucide/svelte/icons/circle-check";
   import Undo2 from "@lucide/svelte/icons/undo-2";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
   import { tick } from "svelte";
@@ -14,6 +16,7 @@
 
   const unsent = $derived((edits.summary?.items ?? []).filter((i) => i.state === "unsent"));
   const sent = $derived((edits.summary?.items ?? []).filter((i) => i.state === "sent"));
+  const held = $derived((edits.summary?.items ?? []).filter((i) => i.state === "held"));
   const conflicts = $derived((edits.summary?.items ?? []).filter((i) => i.state === "conflict"));
 
   // C6: Discard is undoable for a few seconds (store: `edits.discardSoon`). The row turns into "Discarded - Undo"
@@ -33,9 +36,22 @@
     announce = "";
     void tick().then(() => document.querySelector<HTMLElement>(`[data-discard="${id}"]`)?.focus());
   }
+  // B10: the operator's decisions are shown once; closing the sheet (or "Got it") dismisses them.
+  let sawOutcomes = false;
   $effect(() => {
-    if (!ui.pendingOpen) void edits.flushDiscards();
+    if (!ui.pendingOpen) {
+      void edits.flushDiscards();
+      if (sawOutcomes) {
+        sawOutcomes = false;
+        void edits.dismissOutcomes();
+      }
+    } else if (edits.outcomes.length) sawOutcomes = true;
   });
+  const outcomeText = (o: (typeof edits.outcomes)[number]) =>
+    t(o.decision === "keep_held" ? "pending.outcomeKeepHeld" : o.decision === "keep_current" ? "pending.outcomeKeepCurrent" : "pending.outcomeValue", {
+      text: o.text,
+      value: o.resolved_value === null || o.resolved_value === "" ? t("common.blank") : o.resolved_value,
+    });
 </script>
 
 <Sheet open={ui.pendingOpen} title={t("pending.title")} id="pending" onclose={() => (ui.pendingOpen = false)} wide>
@@ -75,6 +91,26 @@
       <h3 id="pend-sent">{t("pending.sentTitle", { n: sent.length })}</h3>
       <ul class="plain pending-list">
         {#each sent as item (item.id)}<li><span class="pending-text"><Send size={14} aria-hidden="true" /> {item.text}</span></li>{/each}
+      </ul>
+    </section>
+  {/if}
+
+  {#if edits.outcomes.length}
+    <section aria-labelledby="pend-out" data-testid="held-outcomes">
+      <h3 id="pend-out">{t("pending.outcomesTitle", { n: edits.outcomes.length })}</h3>
+      <ul class="plain pending-list">
+        {#each edits.outcomes as o (o.id)}<li><span class="pending-text"><CircleCheck size={14} aria-hidden="true" /> {outcomeText(o)}</span></li>{/each}
+      </ul>
+      <button type="button" class="small" onclick={() => edits.dismissOutcomes()}>{t("pending.outcomesDismiss")}</button>
+    </section>
+  {/if}
+
+  {#if held.length}
+    <section aria-labelledby="pend-held">
+      <h3 id="pend-held">{t("pending.heldTitle", { n: held.length })}</h3>
+      <p class="muted small">{t("pending.heldIntro")}</p>
+      <ul class="plain pending-list">
+        {#each held as item (item.id)}<li><span class="pending-text"><Hourglass size={14} aria-hidden="true" /> {item.held_other ? t("pending.heldItem", { text: item.text, other: item.held_other }) : t("pending.heldItemUnknown", { text: item.text })}</span></li>{/each}
       </ul>
     </section>
   {/if}

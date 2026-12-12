@@ -65,6 +65,7 @@ export const api = {
   refreshPeers: (force = false) => invoke<PeerStatus>("refresh_peers", { force }),
   pendingSummary: () => invoke<PendingSummary>("pending_summary"),
   discardPending: (ids: string[]) => invoke<number>("discard_pending", { ids }),
+  dismissHeldOutcomes: () => invoke<number>("dismiss_held_outcomes"),
   sendChanges: () => invoke<SendOutcome>("send_changes"),
   editState: (entity: Entity, id: string) => invoke<EditState | null>("edit_state", { entity, id }),
   setFieldValue: (entity: Entity, id: string, fieldId: string, input: string) =>

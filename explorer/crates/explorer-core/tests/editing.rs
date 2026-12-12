@@ -610,7 +610,9 @@ fn held_entries_wait_for_the_operator_until_the_hold_is_resolved() {
          base_value_version INTEGER, current_value TEXT, current_version INTEGER, created_at TEXT, \
          status TEXT, decision TEXT, resolved_value TEXT, decided_by TEXT, decided_at TEXT);
          INSERT INTO held_operations VALUES (1,'{id}',0,'alice','proposal','{P1}','{F_NOTES}','mine',\
-         1,'theirs',2,'t','open',NULL,NULL,NULL,NULL);"
+         1,'theirs',2,'t','open',NULL,NULL,NULL,NULL);\
+         UPDATE entity_field_values SET updated_by='bob', value='theirs', value_version=2 \
+         WHERE field_id='{F_NOTES}' AND entity_id='{P1}';"
     );
     let applied = format!(
         "INSERT INTO applied_changesets VALUES ('{id}','partial','1 held for the operator',\
@@ -625,6 +627,40 @@ fn held_entries_wait_for_the_operator_until_the_hold_is_resolved() {
     assert!(conflict_views(&env.conn, &queue).unwrap().is_empty());
     let h = held_status(&env.conn, &id, 0).unwrap().unwrap();
     assert_eq!(h.status, "open");
+    // display: a separate "held" state, not sent, not a conflict; the other author is named
+    let summary = explorer_core::editing_view::pending_summary(&env.conn, &queue);
+    assert_eq!(
+        (
+            summary.unsent,
+            summary.sent,
+            summary.held,
+            summary.conflicts
+        ),
+        (0, 0, 1, 0)
+    );
+    assert_eq!(
+        summary.items[0].state,
+        explorer_core::editing_view::ItemState::Held
+    );
+    assert!(!summary.items[0].can_discard);
+    let other = summary.items[0].held_other.clone();
+    assert_eq!(other.as_deref(), Some("bob"));
+    let detail = record_detail(&env.conn, EntityType::Proposal, P1, Some(&queue))
+        .unwrap()
+        .unwrap();
+    let notes = detail
+        .fields
+        .iter()
+        .find(|f| f.field.id == F_NOTES)
+        .unwrap();
+    assert_eq!(notes.pending.as_ref().unwrap().state, MarkState::Held);
+    assert_eq!(notes.pending.as_ref().unwrap().held_other, other);
+    // the note survives a restart of the app
+    let reopened = PendingQueue::open(&env.tmp.path().join("appdata"), "alice").unwrap();
+    assert!(matches!(
+        reopened.entries()[0].state,
+        EntryState::Sent { held: Some(_), .. }
+    ));
     // reconcile is idempotent while the hold is open
     assert_eq!(reconcile(&env.conn, &mut queue).unwrap().held, 1);
     // the operator resolved it: the entry is cleared, the outcome stays readable
@@ -635,6 +671,24 @@ fn held_entries_wait_for_the_operator_until_the_hold_is_resolved() {
     let r = reconcile(&env.conn, &mut queue).unwrap();
     assert_eq!((r.cleared, r.conflicts, r.held), (1, 0, 0));
     assert!(queue.is_empty());
+    // the decision is reported once, survives a restart and is gone after dismissing
+    let summary = explorer_core::editing_view::pending_summary(&env.conn, &queue);
+    assert_eq!(summary.held, 0);
+    assert_eq!(summary.outcomes.len(), 1);
+    assert_eq!(summary.outcomes[0].decision, "keep_current");
+    assert_eq!(
+        summary.outcomes[0].resolved_value.as_deref(),
+        Some("theirs")
+    );
+    assert!(summary.outcomes[0].text.contains("mine"));
+    // reconciling the same snapshot again does not report it twice
+    reconcile(&env.conn, &mut queue).unwrap();
+    assert_eq!(queue.outcomes().len(), 1);
+    let mut reopened = PendingQueue::open(&env.tmp.path().join("appdata"), "alice").unwrap();
+    assert_eq!(reopened.outcomes().len(), 1);
+    assert_eq!(reopened.dismiss_outcomes().unwrap(), 1);
+    let again = PendingQueue::open(&env.tmp.path().join("appdata"), "alice").unwrap();
+    assert!(again.outcomes().is_empty());
     let h = held_status(&env.conn, &id, 0).unwrap().unwrap();
     assert_eq!(h.decision.as_deref(), Some("keep_current"));
     assert_eq!(h.resolved_value.as_deref(), Some("theirs"));

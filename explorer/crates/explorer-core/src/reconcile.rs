@@ -27,7 +27,10 @@ use crate::edit::{cell_entries, lookup_field};
 use crate::error::{Error, Result};
 use crate::fields::{encode_value, stored_text, stored_value, table_exists, FieldDef, StoredValue};
 use crate::matches::{candidate, record_brief, resolve_record, CandidateView, RecordBrief};
-use crate::pending::{now, ConflictInfo, ConflictOrigin, EntryState, PendingEntry, PendingQueue};
+use crate::pending::{
+    now, ConflictInfo, ConflictOrigin, EntryState, HeldNote, HeldOutcome, PendingEntry,
+    PendingQueue,
+};
 use crate::teams::edit_refusal;
 
 fn edit<T>(message: impl Into<String>) -> Result<T> {
@@ -95,6 +98,9 @@ pub struct HeldStatus {
     /// The value in the cell after the decision (stored text).
     pub resolved_value: Option<String>,
     pub decided_by: Option<String>,
+    /// Who wrote the value now in the cell (`updated_by`), i.e. whose change the hold clashed
+    /// with; `None` if unknown. May be `operator` after a decision.
+    pub current_by: Option<String>,
 }
 
 /// The hold of operation `op_index` of `changeset_id`; `None` if the table is missing (older
@@ -107,21 +113,40 @@ pub fn held_status(
     if !table_exists(conn, "held_operations")? {
         return Ok(None);
     }
-    Ok(conn
+    let found = conn
         .query_row(
-            "SELECT status, decision, resolved_value, decided_by FROM held_operations \
-             WHERE changeset_id = ?1 AND op_index = ?2",
+            "SELECT status, decision, resolved_value, decided_by, entity_type, entity_id, \
+             field_id FROM held_operations WHERE changeset_id = ?1 AND op_index = ?2",
             rusqlite::params![changeset_id, op_index as i64],
             |r| {
-                Ok(HeldStatus {
-                    status: r.get(0)?,
-                    decision: r.get(1)?,
-                    resolved_value: r.get(2)?,
-                    decided_by: r.get(3)?,
-                })
+                Ok((
+                    HeldStatus {
+                        status: r.get(0)?,
+                        decision: r.get(1)?,
+                        resolved_value: r.get(2)?,
+                        decided_by: r.get(3)?,
+                        current_by: None,
+                    },
+                    [r.get::<_, String>(4)?, r.get(5)?, r.get(6)?],
+                ))
             },
         )
-        .optional()?)
+        .optional()?;
+    let Some((mut status, [entity_type, entity_id, field_id])) = found else {
+        return Ok(None);
+    };
+    if table_exists(conn, "entity_field_values")? {
+        status.current_by = conn
+            .query_row(
+                "SELECT updated_by FROM entity_field_values \
+                 WHERE entity_type = ?1 AND entity_id = ?2 AND field_id = ?3",
+                [entity_type, entity_id, field_id],
+                |r| r.get::<_, Option<String>>(0),
+            )
+            .optional()?
+            .flatten();
+    }
+    Ok(Some(status))
 }
 
 enum Verdict {
@@ -171,12 +196,14 @@ fn conflict_state(
 /// Apply what a (new) snapshot says to the queue; persists once. See the module docs.
 pub fn reconcile(conn: &Connection, queue: &mut PendingQueue) -> Result<Reconciled> {
     let before = queue.entries().to_vec();
+    let before_outcomes = queue.outcomes().to_vec();
     let result = reconcile_inner(conn, queue);
     match result {
         Ok(report) => {
-            if queue.entries() != before.as_slice() {
+            if queue.entries() != before.as_slice() || queue.outcomes() != before_outcomes {
                 if let Err(error) = queue.save() {
                     *queue.entries_mut() = before;
+                    *queue.outcomes_mut() = before_outcomes;
                     return Err(error);
                 }
             }
@@ -184,6 +211,7 @@ pub fn reconcile(conn: &Connection, queue: &mut PendingQueue) -> Result<Reconcil
         }
         Err(error) => {
             *queue.entries_mut() = before;
+            *queue.outcomes_mut() = before_outcomes;
             Err(error)
         }
     }
@@ -195,6 +223,8 @@ fn reconcile_inner(conn: &Connection, queue: &mut PendingQueue) -> Result<Reconc
 
     // 1. results of changesets this queue wrote
     let mut remove: Vec<String> = Vec::new();
+    let mut outcomes: Vec<HeldOutcome> = Vec::new();
+    let user = queue.user().to_string();
     if has_applied {
         let mut rows: std::collections::HashMap<String, Option<AppliedRow>> = Default::default();
         let ids: Vec<String> = queue
@@ -227,14 +257,43 @@ fn reconcile_inner(conn: &Connection, queue: &mut PendingQueue) -> Result<Reconc
                         remove.push(entry.id.clone());
                         report.cleared += 1;
                     }
-                    Verdict::Held => match held_status(conn, &changeset_id, op_index)? {
-                        Some(h) if h.status == "resolved" => {
-                            remove.push(entry.id.clone());
-                            report.cleared += 1;
+                    Verdict::Held => {
+                        let hold = held_status(conn, &changeset_id, op_index)?;
+                        let other = hold
+                            .as_ref()
+                            .and_then(|h| h.current_by.clone())
+                            .filter(|by| {
+                                crate::teams::user_key(by) != crate::teams::user_key(&user)
+                                    && by != "operator"
+                            });
+                        match hold {
+                            Some(h) if h.status == "resolved" => {
+                                outcomes.push(HeldOutcome {
+                                    id: uuid::Uuid::now_v7().to_string(),
+                                    operation: entry.operation.clone(),
+                                    decision: h.decision.unwrap_or_else(|| "value".into()),
+                                    resolved_value: h.resolved_value,
+                                    decided_by: h.decided_by,
+                                    other_author: other,
+                                    noticed_at: now(),
+                                });
+                                remove.push(entry.id.clone());
+                                report.cleared += 1;
+                            }
+                            // open, or a snapshot without the table: keep waiting
+                            _ => {
+                                if let EntryState::Sent { held, .. } = &mut entry.state {
+                                    let since =
+                                        held.as_ref().map(|h| h.since.clone()).unwrap_or_else(now);
+                                    *held = Some(HeldNote {
+                                        other_author: other,
+                                        since,
+                                    });
+                                }
+                                report.held += 1;
+                            }
                         }
-                        // open, or a snapshot without the table: keep waiting for the operator
-                        _ => report.held += 1,
-                    },
+                    }
                     Verdict::Conflict(reason, origin) => {
                         entry.state = conflict_state(reason, origin, Some(&changeset_id));
                         report.conflicts += 1;
@@ -248,6 +307,7 @@ fn reconcile_inner(conn: &Connection, queue: &mut PendingQueue) -> Result<Reconc
             }
         }
         queue.entries_mut().retain(|e| !remove.contains(&e.id));
+        queue.outcomes_mut().extend(outcomes);
     } else {
         report.waiting = queue
             .entries()
