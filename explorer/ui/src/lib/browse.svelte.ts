@@ -37,19 +37,33 @@ function stored(entity: Entity): string[] | null {
   }
 }
 
+/** Columns that became visible by default after users could already save their own column choice. */
+export const INTRODUCED_DEFAULTS = [TEAM_COLUMN, "contact_email", "contact_name", "contact_role"];
+
 /**
- * B14: the Team column is visible by default, also for users who already chose their columns: once per view the
- * stored choice gets it added (a later "hide" is kept). It lands where the order of the view puts it.
+ * New default columns (B13 contact, B14 Team, and any later default column) are visible by default also for users
+ * who already chose their columns: once per view, every default column the user has not seen yet is added to the
+ * stored choice (a later "hide" is kept, because the column is then remembered as seen). The first run of this
+ * mechanism treats every default column as seen except `INTRODUCED_DEFAULTS` (and Team, if 0.0.8 already added it).
  */
-function withTeamColumn(entity: Entity, stored: string[] | null, known: Set<string>): string[] | null {
-  const flag = `columns:${entity}:team-added`;
+export function withNewDefaults(entity: Entity, stored: string[] | null, columns: Column[]): string[] | null {
+  const seenKey = `columns:${entity}:defaults-seen`;
   try {
-    if (localStorage.getItem(flag)) return stored;
-    // the first open after the upgrade decides, also for users without a stored choice (their later "hide" must stay)
-    localStorage.setItem(flag, "1");
-    if (!stored || !known.has(TEAM_COLUMN) || stored.includes(TEAM_COLUMN)) return stored;
-    const next = [...stored, TEAM_COLUMN];
-    localStorage.setItem(`columns:${entity}`, JSON.stringify(next));
+    const defaults = columns.filter((c) => c.default).map((c) => c.key);
+    const raw = localStorage.getItem(seenKey);
+    let seen: string[];
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      seen = Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === "string") : [];
+    } else {
+      const teamDone = localStorage.getItem(`columns:${entity}:team-added`) !== null;
+      seen = defaults.filter((k) => !INTRODUCED_DEFAULTS.includes(k) || (k === TEAM_COLUMN && teamDone));
+    }
+    const fresh = defaults.filter((k) => !seen.includes(k));
+    localStorage.setItem(seenKey, JSON.stringify([...new Set([...seen, ...defaults])]));
+    if (!stored || fresh.length === 0) return stored;
+    const next = [...stored, ...fresh.filter((k) => !stored.includes(k))];
+    if (next.length !== stored.length) localStorage.setItem(`columns:${entity}`, JSON.stringify(next));
     return next;
   } catch {
     return stored;
@@ -259,7 +273,7 @@ class Browse {
       return;
     }
     const known = new Set(this.meta.columns.map((c) => c.key));
-    const saved = withTeamColumn(entity, stored(entity), known)?.filter((k) => known.has(k));
+    const saved = withNewDefaults(entity, stored(entity), this.meta.columns)?.filter((k) => known.has(k));
     this.visible = saved?.length ? saved : this.meta.columns.filter((c) => c.default).map((c) => c.key);
     this.widths = Object.fromEntries(Object.entries(storedWidths(entity)).filter(([k]) => known.has(k)));
     this.order = storedOrder(entity).filter((k) => known.has(k));
