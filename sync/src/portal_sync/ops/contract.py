@@ -36,6 +36,8 @@ OPTIONAL_PUBLISHED_TABLES = (
     "teams", "team_members",
     # contract v1.5 (migration 0011): operations held for the operator (value-vs-value clashes)
     "held_operations",
+    # contract v1.8 (migration 0013): the team of a proposal or project
+    "record_teams",
 )
 # Columns that must never reach the shared folder.  ``source_hash`` and ``source_key`` are
 # deliberately KEPT: the hash contains no business data and lets ``recover`` restore the change

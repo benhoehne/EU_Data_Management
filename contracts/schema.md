@@ -1,4 +1,4 @@
-# Contract schema (version 1, minor 1.7) - FROZEN v1 (G3, 2026-12-11)
+# Contract schema (version 1, minor 1.8) - FROZEN v1 (G3, 2026-12-11)
 
 **Status: frozen v1 (G3, 2026-12-11).** This file, `changeset.schema.json`, `manifest.schema.json`
 and `field_ownership.md` form contract v1. Change policy:
@@ -24,7 +24,7 @@ Source of truth for the DDL: the Alembic migrations (`sync/src/portal_sync/persi
 migrations/versions/`): `0005` (user fields, edit log, applied changesets, match candidates,
 merge log), `0006` (`applied_changesets.app_version`/`base_snapshot_seq`; `publish_log` is master
 only), `0007` (link provenance, `proposal_links`), `0009` (teams, v1.3; `0008` is operator-only
-bookkeeping), `0010` (personal fields, v1.4), `0011` (held operations, v1.5; v1.6 needs no migration), `0012` (contact person of a proposal, v1.7) on top of `0001`-`0004`. The deterministic
+bookkeeping), `0010` (personal fields, v1.4), `0011` (held operations, v1.5; v1.6 needs no migration), `0012` (contact person of a proposal, v1.7), `0013` (team of a record, v1.8) on top of `0001`-`0004`. The deterministic
 test database is built by `contracts/fixtures/build_fixture_db.py`.
 
 Conventions: ids are TEXT UUIDs; timestamps are ISO-8601 UTC strings; money is decimal TEXT;
@@ -408,6 +408,106 @@ into all three. Visible by default in the proposal list, hidden by default in pr
 and ignores the new columns; it simply does not show the contact. An app that knows v1.7 and opens a snapshot
 without the columns (published before `0012`) feature-detects them (`PRAGMA table_info`) and shows empty
 values instead of failing. `min_app_version` does not need to change.
+
+## Contract v1.8 (additive, 2026-12-12): team of a record (plan B14, step B14-backend)
+A proposal or a project belongs to **at most one team** (or none). Like v1.3 / v1.6 this is a guard
+against mistakes, not security: names are self-declared. `format_version` and `user_version` stay 1;
+migration `0013` adds one table; no existing table, column or value is touched.
+
+**`record_teams`** (published; optional table, absent in older snapshots = "nobody has a team").
+One row per record that was ever assigned: `entity_type` (`proposal` \| `project`), `entity_id` (the
+record, never a merged one; no foreign key), `team_key` (a key of `teams`, **NULL = released**),
+`version` INTEGER (starts at 1, +1 on every change, the base check of `assign_team`; an absent row is
+version 0), `updated_by`, `updated_at`, `changeset_id` (NULL for an operator change); PK
+`(entity_type, entity_id)`. A release **keeps the row** (`team_key` NULL, version +1): deleting it would
+reset the version and let a stale base-0 claim apply after a claim and a release. There is no foreign
+key, so a `team_key` that no longer exists in `teams` is possible; every reader treats it as **not
+assigned** (see below).
+
+**Effective team** of a record (the "team" everybody sees; apps and `services/explore.py` compute it
+identically, nothing is stored):
+1. the record's own row `team_key`, if the row exists, the key is not NULL **and exists in `teams`**;
+2. for a **project** only: otherwise the effective *own* team of its linked proposal, chosen like the
+   contact person (v1.7): among the linked proposals only those with `merged_into IS NULL`, the latest
+   `submission_date` first (integer, NULL last), then the lowest proposal id; the proposal is chosen
+   first, no fallback to another one (a merge re-points the links to the survivor). The inheritance
+   does not go further (a proposal has no parent). `inherited` is true exactly in this case;
+3. otherwise none (unassigned).
+A project's **explicit release** is therefore "no own assignment": it falls back to inheritance (it can
+not be made "explicitly none" while its proposal has a team). A proposal's release means none.
+Merged records are hidden, as everywhere.
+
+**New changeset operation `assign_team`**
+`{op: "assign_team", entity_type, entity_id, team_key: <key> | null, base_version}`
+(`changeset.schema.json`; `entity_id` is the same record reference `set_value` uses, `team_key` null =
+release, `base_version` the `record_teams.version` of the **own row** the author saw, 0 = no row).
+Owner rules: **anyone may claim an unassigned record for their own team; once assigned, only the members
+of the assigned team (or the operator, with `portal-sync teams assign`) may reassign it to any team or
+release it.** Membership is the one of v1.3/v1.6 (`user_key` comparison, the author's own `set_team` earlier
+in ingest order counts).
+
+### Prediction rule for `assign_team` (apps and ingest implement it identically)
+Changesets in the order of the `set_value` rule (`created_at`, `changeset_id`), operations in order, state per
+record `(own team_key, version)` (no row = `(NULL, 0)`); `E` = the effective team of the record at that
+moment (above; a proposal assigned earlier in the same run counts). First matching rule wins:
+1. the record is unknown -> `conflict` (follow `merged_into` first: the assignment is for the survivor);
+2. `team_key` is not NULL and not a team -> `conflict` (`unknown team 'x'`);
+3. `team_key` equals the own row's `team_key` (an absent row equals only NULL) -> `noop` (whatever the base;
+   nothing changes, the version stays). A project "released" while it has no own team is a `noop`, also when
+   it inherits;
+4. **claim guard:** `team_key` is not NULL, `E` is none, and the author is **not a member of `team_key`** ->
+   `conflict` (you can claim only for your own team);
+5. `base_version` differs from the own row's version -> **`held`** (contract v1.5 mechanism: a clash the
+   operator decides; nothing changes). Two teams claiming the same unassigned record from base 0 therefore
+   give `applied` for the first and `held` for the second author *if that author belongs to the target
+   team* (rule 4 passed); a non-member claim is a `conflict` by rule 4;
+6. `E` is a team and the author is **not a member of `E`** -> `conflict` (`only members of <label> can
+   reassign or release this`). For a project that only inherits `E`, the inherited team counts: a
+   non-member cannot pin it to another team;
+7. otherwise `applied`: the own row becomes `(team_key, version + 1)` (a missing row is created with version 1).
+A `held`, `conflict` or `noop` operation never changes the simulated state. The permission rules 4 and 6 are
+evaluated against the **current** state, after the stale-base test only for 6; this order makes `held`
+reachable across teams (rule 5 before 6). The overlay only *predicts*; `applied_changesets` is authoritative.
+
+**Results.** Per-operation `applied` / `noop` / `conflict` (for the author) / `held` (for the operator).
+**Held assignments** use `held_operations` (v1.5) with `field_id` = `__team__` (a fixed marker, not a field),
+`held_value` = the wanted `team_key` (NULL = release), `current_value` / `current_version` = the own row at hold
+time, `base_value_version` = the `base_version`. `conflicts resolve <id>` decides them (`--keep current|held`,
+`--value <team key>`, `--clear` = release); the decision writes `record_teams` (`updated_by` = the held author
+for `--keep held`, `operator` otherwise) with version +1 and an `edit_log` row `resolve_held`; an app finds
+its entry by `(changeset_id, op_index)` as for `set_value`.
+
+**Log.** Every applied assignment writes `edit_log` `op` `assign_team` (`entity_type`, `entity_id`, `field_id`
+NULL, `old_value` / `new_value` = the own team keys, `detail_json` `{"redirected_from": <id>}` when the record
+was merged away).
+
+**Merges.** An assignment sent for an absorbed record is applied to the survivor (rule 1). A merge keeps the
+survivor's own assignment; if the survivor has **no own team** (no row, NULL or an unknown key) and the absorbed
+record has a known one, the survivor takes it (version +1, `updated_by` = the merge's author; recorded in
+`merge_log.detail_json` as `team_filled`). The absorbed record's row stays untouched. `undo_merge` restores the
+survivor's previous team if its row was not changed since the merge (same version), as a **new** version
+(+1, never reusing a number); otherwise it keeps the later change. Merge logs written before v1.8 have no
+`team_filled` key and are undone as before.
+
+**Fixtures.** `contracts/fixtures/assign_team_cases.json`: teams with members, records (proposals with
+`submission_date`, projects, links), initial `record_teams` rows, changesets and the expected status per
+operation and the rows afterwards. Python runs them through the real ingest
+(`sync/tests/test_assign_team.py`), Rust through `peer::predict_traced` and the Editor
+(`explorer-core/tests/assign_team.rs`). The derived columns (below) have golden cases in `query_cases.json`.
+
+**Derived columns** (read side, `services/explore.py` and `explorer-core/src/query.rs`, identical): `assigned_team`
+(key of the effective team; blank = unassigned; multi-select filter, the "(blank)" option is the app's
+"Unassigned"; sortable; exported), `assigned_team_label` (`teams.label` of it, text), `assigned_team_inherited`
+(`yes` / `no`, multi-select). `assigned_team` is visible by default in both views, the other two are hidden by
+default. A snapshot without `record_teams` or `teams` shows everybody as unassigned.
+
+**Compatibility (version skew, verified, see `docs/status/B14-backend.md`).** An ingest older than v1.8 rejects a
+changeset with `assign_team` (schema `oneOf`; shown to the author as rejected). Apps up to 0.0.8 never
+send it and ignore the table and the columns of a v1.8 snapshot. **Peer overlay:** an app that does not know
+`assign_team` cannot parse a changeset file of another user that contains it (strict operation enum) and
+skips the *whole file* (counted as "skipped", no crash); the app therefore writes `assign_team` operations
+into **their own changeset file**, separate from `set_value` operations, so no value edit is hidden from old
+apps. `min_app_version` does not need to change.
 
 ## Aliases (published when present, not relied on by the app)
 `entity_aliases` (migration `0004`: older portal keys of a record) is copied into the snapshot so

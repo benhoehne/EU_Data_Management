@@ -23,7 +23,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from ..publishing.files import now_iso
-from ..services import user_fields
+from ..services import record_teams, user_fields
 from .contract import CHANGESET_FORMAT_VERSION, ENTITY_TABLES, validator
 from .layout import SharedLayout, sha256_bytes
 from .matching_hooks import MATCH_OPS, MatchConflict, MatchingHooks
@@ -336,6 +336,38 @@ def _op_set_team(session, cs, idx, op) -> OpResult:
     return OpResult("applied")
 
 
+def _op_assign_team(session, cs, idx, op) -> OpResult:
+    """Contract v1.8: assign a proposal/project to one team or release it (prediction rule in
+    ``contracts/schema.md``; the rules themselves are ``record_teams.decide``)."""
+    target, redirected, error = _resolve_entity(session, op["entity_type"], op["entity_id"])
+    if error:
+        return OpResult("conflict", error)
+    team_key, base = op["team_key"], op["base_version"]
+    decision = record_teams.decide(session, op["entity_type"], target, team_key, base,
+                                   cs["author"])
+    if decision.status == "held":
+        own = record_teams.own_row(session, op["entity_type"], target)
+        session.execute(
+            text(
+                "INSERT INTO held_operations (changeset_id, op_index, author, entity_type, "
+                "entity_id, field_id, held_value, base_value_version, current_value, "
+                "current_version, created_at, status) VALUES "
+                "(:cs,:i,:a,:e,:t,:f,:hv,:b,:cv,:v,:at,'open')"
+            ),
+            {"cs": cs["changeset_id"], "i": idx, "a": cs["author"], "e": op["entity_type"],
+             "t": target, "f": record_teams.HELD_TEAM_MARKER, "hv": team_key, "b": base,
+             "cv": own.team_key, "v": own.version, "at": now_iso()},
+        )
+    if decision.status != "applied":
+        return OpResult(decision.status, decision.reason)
+    old = record_teams.own_row(session, op["entity_type"], target).team_key
+    record_teams.write_team(session, op["entity_type"], target, team_key, by=cs["author"],
+                            at=cs["created_at"], changeset_id=cs["changeset_id"])
+    detail = {"redirected_from": op["entity_id"]} if redirected else None
+    _log(session, cs, idx, "assign_team", op["entity_type"], target, None, old, team_key, detail)
+    return OpResult("applied", f"redirected to {target}" if redirected else None)
+
+
 def _call_hook(hook, session, cs, **kwargs) -> OpResult:
     try:
         result = hook(session, author=cs["author"], changeset_id=cs["changeset_id"],
@@ -417,6 +449,8 @@ def apply_changeset(session: Session, cs: dict, hooks: MatchingHooks) -> tuple[s
             res = _op_add_choices(session, cs, idx, op, aliases)
         elif name == "set_team":
             res = _op_set_team(session, cs, idx, op)
+        elif name == "assign_team":
+            res = _op_assign_team(session, cs, idx, op)
         elif name == "decide_match":
             res = _op_decide_match(session, cs, idx, op, hooks)
         elif name == "create_match":
