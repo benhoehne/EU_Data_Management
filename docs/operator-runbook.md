@@ -7,6 +7,10 @@ git-ignored `sync/runtime/`. No real path, key or record ever goes into Git.
 For the end users of the app (install, first start, editing, PIs, matches), point them to
 [`docs/user-guide.md`](user-guide.md). Edits they send reach everyone only after your next run.
 
+**Weekly routine:** `sync/scripts/weekly.sh` (Windows: `weekly.ps1`) runs doctor, a confirmed
+`db upgrade` if needed, `cycle --fetch --auto`, the held-conflict list and the identity report in one
+go. One-page guide: [`docs/weekly-operator.md`](weekly-operator.md).
+
 ## Command overview
 
 Run `portal-sync <command> --help` for every option. `--config/-c <file>` exists on every command
