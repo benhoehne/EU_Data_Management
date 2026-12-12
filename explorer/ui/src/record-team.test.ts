@@ -442,7 +442,7 @@ describe("saved filters with the team column", () => {
     expect(browse.multi).toEqual({});
     await savedFilters.apply("Beta work");
     expect(browse.multi).toEqual({ assigned_team: ["team_beta"] });
-    expect(savedFilters.skippedNotice ?? null).toBeNull();
+    expect(savedFilters.notice?.key).toBe("saved.applied"); // nothing skipped: the column exists in both views
     await waitFor(() => expect(browse.total).toBeGreaterThan(0));
     // the export of the filtered rows is the same request without the helper column
     expect(browse.request(1).columns).not.toContain("assigned_team_inherited");
