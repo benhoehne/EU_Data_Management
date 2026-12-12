@@ -784,6 +784,16 @@ author). Decided:
 5. **Compatibility.** Check what 0.0.6 does with a `held` result (it treats unknown per-operation
    statuses as cleared); raise `min_app_version` only if that misleads users.
 
+### Step B12 – Saved filters (owner 2026-12-12)
+
+Owner decisions: saved filters are **personal and stored on this machine only** (app local storage,
+like column widths; no contract change, nothing sent to the operator). A saved filter remembers the
+**filter conditions, the search text and the sort order** (not columns, widths or order). There is
+**one list for all views**: applying it on Proposals, Projects or "PI missing" uses the conditions
+whose columns exist in that view and names the skipped ones. Save / apply / rename / overwrite /
+delete from the filter bar; export and import as a JSON file so the list can move between the owner's
+Mac and Windows machine. Agent: rust-ui. Done = unit + e2e tests, 4 languages, user guide section.
+
 ### ⛩ G6 – Core parity
 All parity tests (query, export) green on Windows and macOS.
 
