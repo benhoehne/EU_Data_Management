@@ -71,6 +71,10 @@ const COLUMNS: Column[] = [
   { key: "number_of_partners", label: "Partners", kind: "int", filter: "range", default: false },
   { key: "call_year", label: "Call year", kind: "year", filter: "range", default: false },
   { key: "own_role", label: "Rolle", kind: "enum", filter: "multi", default: true },
+  // B14: the team of the record (key; the label and the inherited flag are hidden columns, like the core's)
+  { key: "assigned_team", label: "Team", kind: "enum", filter: "multi", default: true },
+  { key: "assigned_team_label", label: "Team name", kind: "text", filter: "none", default: false },
+  { key: "assigned_team_inherited", label: "Team inherited", kind: "flag", filter: "multi", default: false },
   { key: "field:pi", label: "PI", kind: "text", filter: "contains", default: false },
   { key: "field:amount", label: "Amount (user)", kind: "number", filter: "range", default: false },
   { key: "field:due_date", label: "Due date (user)", kind: "day", filter: "range", default: false },
@@ -239,7 +243,10 @@ export function createBackend(options: MockOptions = {}) {
     const slice = rows.slice(start, start + req.page_size);
     const pending = editing.pendingMarks(req.entity, slice, cols);
     const peer = editing.peerMarks(req.entity, slice, cols, pending);
+    const team = editing.teamOverlay(req.entity, slice, cols);
     const shown = (r: Rec, k: string): Cell => {
+      const t = team.cell(r.id, k);
+      if (t !== undefined) return t;
       const m = pending.find((p) => p.row === r.id && p.column === k);
       const pm = peer.find((p) => p.row === r.id && p.column === k);
       if ((!m || m.state === "conflict") && pm?.applied) {
@@ -276,6 +283,8 @@ export function createBackend(options: MockOptions = {}) {
       summary: cs.map((c) => `${c.label}: ${c.text}`).join(" · "),
       pending,
       peer,
+      ...(team.pending.length ? { team_pending: team.pending } : {}),
+      ...(team.peer.length ? { team_peer: team.peer } : {}),
     };
   }
 

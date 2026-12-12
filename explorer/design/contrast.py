@@ -70,6 +70,11 @@ PAIRS = []  # (foreground token, background token, minimum ratio)
 for bg in BGS:
     for fg in ["--label", "--label-2", "--accent-text", "--success", "--warning", "--danger", "--info"]:
         PAIRS.append((fg, bg, 4.5))
+# Team badges (B14): filled badge = fg on its own bg (opaque); outlined (inherited) badge = fg on the surfaces
+for n in range(1, 7):
+    PAIRS.append((f"--team-{n}-fg", f"--team-{n}-bg", 4.5))
+    for bg in ["--bg", "--bg-cell", "--bg-inspector"]:
+        PAIRS.append((f"--team-{n}-fg", bg, 4.5))
 PAIRS += [("--placeholder", "--bg", 4.5), ("--placeholder", "--bg-cell", 4.5)]
 PAIRS += [("--on-accent", "--accent-fill", 4.5), ("--on-accent", "--accent-pressed", 4.5)]
 PAIRS += [("--focus-ring", "--bg", 3.0)]  # non-text: 3:1
@@ -79,6 +84,18 @@ PAIRS += [("--focus-ring", "--bg", 3.0)]  # non-text: 3:1
 # hovered rows, the selected sidebar item and the search field are checked as drawn.
 STATES = [
     ("--label", ["--bg-cell", "--fill"], 4.5, "text on a selected table row"),
+    ("--team-1-fg", ["--bg-cell", "--fill"], 4.5, "outlined team badge 1 on a selected table row"),
+    ("--team-1-fg", ["--bg-cell", "--fill-2"], 4.5, "outlined team badge 1 on a hovered table row"),
+    ("--team-2-fg", ["--bg-cell", "--fill"], 4.5, "outlined team badge 2 on a selected table row"),
+    ("--team-2-fg", ["--bg-cell", "--fill-2"], 4.5, "outlined team badge 2 on a hovered table row"),
+    ("--team-3-fg", ["--bg-cell", "--fill"], 4.5, "outlined team badge 3 on a selected table row"),
+    ("--team-3-fg", ["--bg-cell", "--fill-2"], 4.5, "outlined team badge 3 on a hovered table row"),
+    ("--team-4-fg", ["--bg-cell", "--fill"], 4.5, "outlined team badge 4 on a selected table row"),
+    ("--team-4-fg", ["--bg-cell", "--fill-2"], 4.5, "outlined team badge 4 on a hovered table row"),
+    ("--team-5-fg", ["--bg-cell", "--fill"], 4.5, "outlined team badge 5 on a selected table row"),
+    ("--team-5-fg", ["--bg-cell", "--fill-2"], 4.5, "outlined team badge 5 on a hovered table row"),
+    ("--team-6-fg", ["--bg-cell", "--fill"], 4.5, "outlined team badge 6 on a selected table row"),
+    ("--team-6-fg", ["--bg-cell", "--fill-2"], 4.5, "outlined team badge 6 on a hovered table row"),
     ("--label", ["--bg-cell", "--fill-2"], 4.5, "text on a hovered / ticked table row"),
     ("--label", ["--bg-grouped", "--fill"], 4.5, "text on the selected sidebar item"),
     ("--label-2", ["--bg-grouped"], 4.5, "sidebar group heading"),

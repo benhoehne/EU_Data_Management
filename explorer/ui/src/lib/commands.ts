@@ -27,6 +27,7 @@ export type CommandId =
   | "add-field"
   | "edit-value"
   | "set-pi"
+  | "assign-team"
   | "match-with"
   | "pi-missing"
   | "select-all";
@@ -115,6 +116,10 @@ export function runCommand(id: string, now = performance.now(), force = false) {
     case "set-pi":
       if (isListView() && browse.targetIds().length) ui.piOpen = true;
       else edits.notice = msg("info", "cmd.selectRowsPi");
+      break;
+    case "assign-team":
+      if (isListView() && browse.targetIds().length) ui.teamOpen = true;
+      else edits.notice = msg("info", "cmd.selectRowsTeam");
       break;
     case "match-with":
       if (needRow("cmd.selectRowMatch")) ui.matchWithOpen = true;

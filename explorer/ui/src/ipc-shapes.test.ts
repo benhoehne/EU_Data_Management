@@ -52,7 +52,8 @@ describe("mock backend editing shapes equal the real IPC shapes (B6)", () => {
   const text = state.fields.find((f: any) => f.field.key === "pi");
 
   it("edit state", () => {
-    expect(keys(state)).toEqual(shapes.EditState);
+    const optional = shapes._optional.EditState;
+    expect(keys(state).filter((k) => !optional.includes(k))).toEqual(shapes.EditState);
     expect(keys(text)).toEqual(shapes.EditField);
     expect(keys(text.field)).toEqual(shapes.FieldDef);
   });
@@ -196,5 +197,35 @@ describe("mock backend team shapes equal the real IPC shapes (B9)", () => {
     expect(call("list_known_names")).toEqual(expect.arrayContaining(["Alice Example", "anna"]));
     expect(call("set_team", { teamKey: "team_beta" })).toMatchObject({ outcome: "queued" });
     expect(call("team_status")).toEqual({ current: null, pending: true, pending_team: "team_beta", effective: "team_beta" });
+  });
+});
+
+// B14: the team of a record. Same key lists as the real serialisation (explorer-core/tests/ipc_team.rs).
+describe("mock backend team-assignment shapes equal the real IPC shapes (B14)", () => {
+  const backend = createBackend({ proposals: 30, projects: 8 });
+  const call = (cmd: string, args: object = {}) => backend.handler(cmd, args) as any;
+
+  it("edit state, record_team_info and assign_team", () => {
+    const state = call("edit_state", { entity: "proposals", id: "p-00001" });
+    expect(keys(state.team)).toEqual(shapes.RecordTeamInfo);
+    expect(keys(call("record_team_info", { entity: "projects", ids: ["q-00001"] })[0])).toEqual(shapes.RecordTeamInfo);
+    // tester is in no team: claiming an unassigned record is refused, with the core's wording
+    const outcome = call("assign_team", { entity: "proposals", ids: ["p-00003"], teamKey: "team_alpha" });
+    expect(keys(outcome)).toEqual(shapes.AssignOutcome);
+    expect(keys(outcome.refused[0])).toEqual(shapes.TeamRefusal);
+  });
+
+  it("a pending assignment has a mark in the record and in the list", () => {
+    const bob = createBackend({ proposals: 30, projects: 8, settings: { user: "Bob Sample" } });
+    const run = (cmd: string, args: object = {}) => bob.handler(cmd, args) as any;
+    run("assign_team", { entity: "proposals", ids: ["p-00003"], teamKey: "team_alpha" });
+    expect(keys(run("edit_state", { entity: "proposals", id: "p-00003" }).team.pending)).toEqual(shapes.PendingTeamMark);
+    const answer = run("run_query", {
+      request: { entity: "proposals", search: "", multi: [], contains: [], ranges: [], sort: null, direction: null, page: 1, page_size: 200, columns: ["acronym", "assigned_team"] },
+      withFacets: false,
+      piMissing: false,
+    });
+    expect(answer.team_pending).toHaveLength(1);
+    expect(keys(answer.team_pending[0])).toEqual(["entry_id", "row", "state", "team_key"]);
   });
 });

@@ -81,6 +81,11 @@
         {browse.marked.length > 1 ? t("ctx.setPiN", { n: browse.marked.length }) : t("ctx.setPi")}
       </button>
     </li>
+    <li role="none">
+      <button role="menuitem" type="button" onclick={() => run("assign-team")}>
+        {browse.marked.length > 1 ? t("ctx.assignTeamN", { n: browse.marked.length }) : t("ctx.assignTeam")}
+      </button>
+    </li>
     {#if browse.marked.length <= 1}
       <li role="none"><button role="menuitem" type="button" onclick={() => run("match-with")}>{t("ctx.matchWith")}</button></li>
     {/if}

@@ -14,6 +14,14 @@ import type {
   QueryAnswer,
 } from "./types";
 import { columnWidth } from "./format";
+import {
+  TEAM_COLUMN,
+  TEAM_INHERITED_COLUMN,
+  teamViewValues,
+  type TeamListMark,
+  type TeamListPeerMark,
+  type TeamPreset,
+} from "./record-team";
 import { teams } from "./teams.svelte";
 import { ui } from "./ui.svelte";
 import type { FilterState } from "./saved-filters";
@@ -26,6 +34,25 @@ function stored(entity: Entity): string[] | null {
     return raw ? (JSON.parse(raw) as string[]) : null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * B14: the Team column is visible by default, also for users who already chose their columns: once per view the
+ * stored choice gets it added (a later "hide" is kept). It lands where the order of the view puts it.
+ */
+function withTeamColumn(entity: Entity, stored: string[] | null, known: Set<string>): string[] | null {
+  const flag = `columns:${entity}:team-added`;
+  try {
+    if (localStorage.getItem(flag)) return stored;
+    // the first open after the upgrade decides, also for users without a stored choice (their later "hide" must stay)
+    localStorage.setItem(flag, "1");
+    if (!stored || !known.has(TEAM_COLUMN) || stored.includes(TEAM_COLUMN)) return stored;
+    const next = [...stored, TEAM_COLUMN];
+    localStorage.setItem(`columns:${entity}`, JSON.stringify(next));
+    return next;
+  } catch {
+    return stored;
   }
 }
 
@@ -77,6 +104,11 @@ class Browse {
   marks = $state<Record<string, PendingCellMark>>({});
   /** D19: other users' unpublished values the rows already carry (or that wait for the operator), same key as `marks`. */
   peerMarks = $state<Record<string, PeerListMark>>({});
+  /** B14: the rows whose team is an unsent / sent change of the user (by row id) or a peer's unpublished one. */
+  teamMarks = $state<Record<string, TeamListMark>>({});
+  teamPeerMarks = $state<Record<string, TeamListPeerMark>>({});
+  /** B14: every column of the last answer (the shown ones plus the hidden "inherited" flag the badge needs). */
+  answerColumns = $state<string[]>([]);
   /** B12: name of the saved filter that was applied or saved last in this view (null = none); cleared when the view is opened. */
   activeSaved = $state<string | null>(null);
   /** Rows ticked for a bulk action (ids, in click order). The inspector row is separate. */
@@ -144,6 +176,24 @@ class Browse {
     return this.pages[Math.floor(index / PAGE) + 1]?.[index % PAGE];
   }
 
+  /** The request the list sends: `request` plus the hidden "inherited" flag (last, so the shown cells keep their index). */
+  private listRequest(page: number): QueryRequest {
+    const request = this.request(page);
+    if (request.columns.includes(TEAM_COLUMN) && !request.columns.includes(TEAM_INHERITED_COLUMN)) {
+      request.columns = [...request.columns, TEAM_INHERITED_COLUMN];
+    }
+    return request;
+  }
+
+  /** B14: the team of a loaded row: its key and whether a project only inherits it (`null` key = unassigned). */
+  teamOf(row: Row): { key: string | null; inherited: boolean } | null {
+    const at = this.answerColumns.indexOf(TEAM_COLUMN);
+    if (at < 0) return null;
+    const key = row.cells[at];
+    const flag = this.answerColumns.indexOf(TEAM_INHERITED_COLUMN);
+    return { key: typeof key === "string" && key ? key : null, inherited: flag >= 0 && row.cells[flag] === "yes" };
+  }
+
   request(page: number): QueryRequest {
     return {
       entity: this.entity,
@@ -172,6 +222,8 @@ class Browse {
     this.piMissing = false;
     this.marks = {};
     this.peerMarks = {};
+    this.teamMarks = {};
+    this.teamPeerMarks = {};
     this.marked = [];
     this.search = "";
     this.multi = {};
@@ -180,6 +232,7 @@ class Browse {
     this.sort = null;
     this.pages = {};
     this.columnKeys = [];
+    this.answerColumns = [];
     this.total = 0;
     this.chips = [];
     this.summary = "";
@@ -194,7 +247,7 @@ class Browse {
       return;
     }
     const known = new Set(this.meta.columns.map((c) => c.key));
-    const saved = stored(entity)?.filter((k) => known.has(k));
+    const saved = withTeamColumn(entity, stored(entity), known)?.filter((k) => known.has(k));
     this.visible = saved?.length ? saved : this.meta.columns.filter((c) => c.default).map((c) => c.key);
     this.widths = Object.fromEntries(Object.entries(storedWidths(entity)).filter(([k]) => known.has(k)));
     this.order = storedOrder(entity).filter((k) => known.has(k));
@@ -231,7 +284,7 @@ class Browse {
     this.loading = true;
     let result: QueryAnswer;
     try {
-      result = await api.runQuery(this.request(1), withFacets, this.piMissing);
+      result = await api.runQuery(this.listRequest(1), withFacets, this.piMissing);
     } catch (e) {
       if (token === this.token) {
         // keep the previous rows: an invalid bound must not blank the list
@@ -248,14 +301,23 @@ class Browse {
     this.chips = result.chips;
     this.summary = result.summary;
     if (result.facets) this.facets = result.facets;
-    this.columnKeys = result.columns;
+    this.answerColumns = result.columns;
+    this.columnKeys = this.shownColumns(result.columns);
     this.pages = { 1: result.rows };
     this.marks = Object.fromEntries(result.pending.map((m) => [`${m.row}|${m.column}`, m]));
     this.peerMarks = Object.fromEntries((result.peer ?? []).map((m) => [`${m.row}|${m.column}`, m]));
+    this.teamMarks = Object.fromEntries((result.team_pending ?? []).map((m) => [m.row, m]));
+    this.teamPeerMarks = Object.fromEntries((result.team_peer ?? []).map((m) => [m.row, m]));
     if (top) {
       this.generation++;
       this.selectedIndex = null;
     }
+  }
+
+  /** The columns the table shows: the answer's, without the hidden "inherited" flag that was only asked for the badge. */
+  private shownColumns(answer: string[]): string[] {
+    const extra = answer.includes(TEAM_INHERITED_COLUMN) && !this.effective.includes(TEAM_INHERITED_COLUMN);
+    return extra ? answer.filter((k) => k !== TEAM_INHERITED_COLUMN) : answer;
   }
 
   /** Load the pages that cover rows `first..=last` (called while scrolling). */
@@ -268,12 +330,14 @@ class Browse {
       this.pending.add(page);
       const token = this.token;
       api
-        .runQuery(this.request(page), false, this.piMissing)
+        .runQuery(this.listRequest(page), false, this.piMissing)
         .then((result) => {
           if (token !== this.token) return;
           this.pages = { ...this.pages, [page]: result.rows };
           this.marks = { ...this.marks, ...Object.fromEntries(result.pending.map((m) => [`${m.row}|${m.column}`, m])) };
           this.peerMarks = { ...this.peerMarks, ...Object.fromEntries((result.peer ?? []).map((m) => [`${m.row}|${m.column}`, m])) };
+          this.teamMarks = { ...this.teamMarks, ...Object.fromEntries((result.team_pending ?? []).map((m) => [m.row, m])) };
+          this.teamPeerMarks = { ...this.teamPeerMarks, ...Object.fromEntries((result.team_peer ?? []).map((m) => [m.row, m])) };
         })
         .catch((e) => {
           if (token === this.token) this.error = errorText(e);
@@ -350,6 +414,23 @@ class Browse {
     this.search = state.search;
     this.sort = state.sort;
     await this.refresh(true);
+  }
+
+  /**
+   * B14, sidebar views: "My team" / "Unassigned" are filters on the team column (the published, effective team;
+   * the user's own unsent assignments only change the cells). Returns false when there is nothing to filter by.
+   */
+  async setTeamPreset(preset: TeamPreset | null, mineKeys: readonly string[]): Promise<boolean> {
+    const { [TEAM_COLUMN]: _drop, ...rest } = this.multi;
+    if (preset === null) {
+      this.multi = rest;
+    } else {
+      const values = teamViewValues(preset, mineKeys);
+      if (!values) return false;
+      this.multi = { ...rest, [TEAM_COLUMN]: values };
+    }
+    await this.refresh(true);
+    return true;
   }
 
   async setPiMissing(on: boolean) {

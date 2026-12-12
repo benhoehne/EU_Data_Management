@@ -5,12 +5,14 @@ import { api, errorText } from "./api";
 import { app } from "./app-state.svelte";
 import { browse } from "./browse.svelte";
 import { msg, t } from "./i18n/index.svelte";
+import type { AssignOutcome } from "./record-team";
 import { teams } from "./teams.svelte";
 import type {
   CandidateGroupEntry,
   ConflictAction,
   ConflictView,
   EditState,
+  Entity,
   FieldDef,
   MergeView,
   PendingSummary,
@@ -160,6 +162,25 @@ class Edits {
       this.error = null;
       await this.afterChange();
       return null;
+    } catch (e) {
+      return errorText(e);
+    }
+  }
+
+  /**
+   * B14: assign records to a team (`null` = release). Partial: the core queues what the user may change and
+   * returns the rest in `refused`. Returns the outcome, or the error text when the call itself failed.
+   */
+  assignTeam(ids: string[], teamKey: string | null, entity: Entity = browse.entity): Promise<AssignOutcome | string> {
+    return this.track(this.doAssignTeam(ids, teamKey, entity));
+  }
+
+  private async doAssignTeam(ids: string[], teamKey: string | null, entity: Entity): Promise<AssignOutcome | string> {
+    try {
+      const outcome = await api.assignTeam(entity, ids, teamKey);
+      this.error = null;
+      await this.afterChange();
+      return outcome;
     } catch (e) {
       return errorText(e);
     }

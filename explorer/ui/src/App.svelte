@@ -9,6 +9,7 @@
   import MatchWithSheet from "./components/MatchWithSheet.svelte";
   import PendingSheet from "./components/PendingSheet.svelte";
   import PiSheet from "./components/PiSheet.svelte";
+  import TeamSheet from "./components/TeamSheet.svelte";
   import SettingsWindow from "./components/SettingsWindow.svelte";
   import Sidebar from "./components/Sidebar.svelte";
   import UpdateNotice from "./components/UpdateNotice.svelte";
@@ -58,5 +59,6 @@
   <AddFieldSheet />
   <AddChoiceSheet />
   <PiSheet />
+  <TeamSheet />
   <MatchWithSheet />
 {/if}

@@ -4,11 +4,16 @@
   import FileText from "@lucide/svelte/icons/file-text";
   import FolderKanban from "@lucide/svelte/icons/folder-kanban";
   import GitCompareArrows from "@lucide/svelte/icons/git-compare-arrows";
+  import CircleDashed from "@lucide/svelte/icons/circle-dashed";
   import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
+  import UsersRound from "@lucide/svelte/icons/users-round";
   import { app, type View } from "../lib/app-state.svelte";
   import { logoSmall } from "../lib/brand";
   import { edits } from "../lib/edit.svelte";
+  import { browse } from "../lib/browse.svelte";
   import { count } from "../lib/format";
+  import { activeTeamView, teamViewValues, type TeamPreset } from "../lib/record-team";
+  import { teams } from "../lib/teams.svelte";
   import { t, type MessageKey } from "../lib/i18n/index.svelte";
   import Logo from "./Logo.svelte";
 
@@ -19,6 +24,22 @@
     // the user's own changes the operator could not apply (needs the queue, so only after a snapshot is loaded)
     { view: "conflicts", label: "nav.conflicts", icon: TriangleAlert, value: () => (edits.summary ? edits.conflictCount : null) },
   ];
+
+  // B14: "My team" and "Unassigned" are filters on the team column of the list on screen (proposals or projects)
+  const isList = $derived(app.view === "proposals" || app.view === "projects");
+  const activeView = $derived(isList ? activeTeamView(browse.multi, teams.mineKeys) : null);
+  const hasTeam = $derived(teams.mineKeys.length > 0);
+  const teamViews: { preset: TeamPreset; label: MessageKey; icon: typeof FileText }[] = [
+    { preset: "mine", label: "nav.myTeam", icon: UsersRound },
+    { preset: "unassigned", label: "nav.unassigned", icon: CircleDashed },
+  ];
+
+  async function pickTeamView(preset: TeamPreset) {
+    if (teamViewValues(preset, teams.mineKeys) === null) return; // "My team" without a team: nothing to filter by
+    // from Matches or Conflicts: the list that was open last
+    if (!isList) await app.show(browse.entity);
+    await browse.setTeamPreset(activeView === preset ? null : preset, teams.mineKeys);
+  }
 </script>
 
 <nav class="sidebar" aria-label={t("nav.main")}>
@@ -49,4 +70,26 @@
       </li>
     {/each}
   </ul>
+
+  <h2 class="group group-gap">{t("nav.teamViews")}</h2>
+  <ul>
+    {#each teamViews as item (item.preset)}
+      {@const unavailable = item.preset === "mine" && !hasTeam}
+      <li>
+        <button
+          type="button"
+          class="nav-item"
+          title={unavailable ? t("nav.myTeamNone") : t(item.label)}
+          aria-pressed={activeView === item.preset}
+          aria-disabled={unavailable ? "true" : undefined}
+          aria-describedby={unavailable ? "nav-myteam-hint" : undefined}
+          onclick={() => pickTeamView(item.preset)}
+        >
+          <item.icon size={16} aria-hidden="true" />
+          <span class="nav-label">{t(item.label)}</span>
+        </button>
+      </li>
+    {/each}
+  </ul>
+  {#if !hasTeam}<p id="nav-myteam-hint" class="nav-hint">{t("nav.myTeamNone")}</p>{/if}
 </nav>

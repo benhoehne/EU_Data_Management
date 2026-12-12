@@ -134,6 +134,15 @@ const TEXTS: &[(&str, [&str; 4])] = &[
         ],
     ),
     (
+        "assign_team",
+        [
+            "Assign to Team\u{2026}",
+            "Team zuweisen\u{2026}",
+            "Affecter \u{e0} une \u{e9}quipe\u{2026}",
+            "Asignar a un equipo\u{2026}",
+        ],
+    ),
+    (
         "match_with",
         [
             "Match with\u{2026}",
@@ -266,6 +275,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, lang: &str) -> tauri::Result<Menu<R
     let add_field = item(app, "add-field", t("add_field"), Some("CmdOrCtrl+Shift+N"))?;
     let edit_value = item(app, "edit-value", t("edit_value"), None)?;
     let set_pi = item(app, "set-pi", t("set_pi"), Some("CmdOrCtrl+Shift+P"))?;
+    let assign_team = item(app, "assign-team", t("assign_team"), None)?;
     let match_with = item(
         app,
         "match-with",
@@ -293,6 +303,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, lang: &str) -> tauri::Result<Menu<R
         .separator()
         .item(&edit_value)
         .item(&set_pi)
+        .item(&assign_team)
         .item(&match_with)
         .build()?;
     let view_builder = SubmenuBuilder::new(app, title(lang, "view"))

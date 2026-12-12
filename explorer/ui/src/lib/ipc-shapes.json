@@ -1,7 +1,13 @@
 {
   "_comment": "Keys of the JSON that crosses the Tauri IPC boundary (mirrors types.ts). Checked by the Rust test crates/explorer-core/tests/view_detail.rs against the real serialisation and by src/ipc-shapes.test.ts against the mock backend.",
   "_optional": {
-    "EditState": ["team"]
+    "EditState": [
+      "team"
+    ],
+    "QueryAnswer": [
+      "team_pending",
+      "team_peer"
+    ]
   },
   "ViewResult": [
     "chips",
@@ -469,5 +475,37 @@
     "owner_user",
     "pending",
     "scope"
+  ],
+  "RecordTeamInfo": [
+    "allowed_teams",
+    "can_release",
+    "claim_only",
+    "entity_type",
+    "id",
+    "inherited",
+    "inherited_from",
+    "may_change",
+    "own_team_key",
+    "peer",
+    "pending",
+    "reason",
+    "team_key",
+    "team_label"
+  ],
+  "PendingTeamMark": [
+    "entry_id",
+    "state",
+    "team_key"
+  ],
+  "AssignOutcome": [
+    "queued",
+    "refused",
+    "replaced",
+    "reverted",
+    "unchanged"
+  ],
+  "TeamRefusal": [
+    "entity_id",
+    "reason"
   ]
 }

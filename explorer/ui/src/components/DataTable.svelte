@@ -17,10 +17,11 @@
   import { tick } from "svelte";
   import { columnLabel, t } from "../lib/i18n/index.svelte";
   import { ui } from "../lib/ui.svelte";
-  import type { PeerListMark } from "../lib/types";
+  import { TEAM_COLUMN } from "../lib/record-team";
+  import TeamBadge from "./TeamBadge.svelte";
 
-  /** D19: tooltip of a cell that carries (or waits with) other users' unpublished values. */
-  function peerTitle(pm: PeerListMark): string {
+  /** D19: tooltip of a cell that carries (or waits with) other users' unpublished values (B14: also a team). */
+  function peerTitle(pm: { applied: { author: string; at: string } | null; held: unknown[] }): string {
     const sent = pm.applied ? t("cell.peer", { author: pm.applied.author, when: brussels(pm.applied.at) }) : "";
     return pm.held.length ? [t("cell.peerConflict"), sent].filter(Boolean).join(" ") : sent;
   }
@@ -482,16 +483,20 @@
             {#each browse.shown as column, c (column.key)}
               {@const cell = row?.cells[c]}
               {@const shown = row ? cellText(column, cell ?? null) : ""}
-              {@const mark = row ? browse.marks[`${row.id}|${column.key}`] : undefined}
-              {@const pm = row && !(mark && mark.state !== "conflict") ? browse.peerMarks[`${row.id}|${column.key}`] : undefined}
+              {@const isTeam = column.key === TEAM_COLUMN}
+              {@const team = isTeam && row ? browse.teamOf(row) : null}
+              {@const mark = row ? (isTeam ? browse.teamMarks[row.id] : browse.marks[`${row.id}|${column.key}`]) : undefined}
+              {@const pm = row && !(mark && mark.state !== "conflict") ? (isTeam ? browse.teamPeerMarks[row.id] : browse.peerMarks[`${row.id}|${column.key}`]) : undefined}
               <div role="gridcell" id="cell-{i}-{c}" aria-colindex={c + 1} class:cell-focus={browse.selectedIndex === i && focusCol === c} class:num={isNumeric(column.kind)} class:cell-pending={mark && mark.state !== "conflict"} class:cell-peer={pm}
-                title={mark ? (mark.state === "queued" ? t("cell.queued") : mark.state === "sent" ? t("cell.sent") : mark.state === "held" ? t("cell.held") : t("cell.conflict")) : pm ? peerTitle(pm) : (shown ?? undefined)}>
+                title={mark ? (mark.state === "queued" ? t("cell.queued") : mark.state === "sent" ? t("cell.sent") : mark.state === "held" ? t("cell.held") : t("cell.conflict")) : pm ? peerTitle(pm) : team?.inherited ? t("team.inheritedTip") : (shown ?? undefined)}>
                 {#if c === 0 && row && browse.isMarked(row.id)}<span class="mark-tick"><Check size={12} aria-hidden="true" /><span class="visually-hidden">{t("table.selectedForBulk")} </span></span>{/if}
                 {#if mark && mark.state !== "conflict"}{#if mark.state === "held"}<Hourglass size={12} aria-hidden="true" />{:else}<Clock size={12} aria-hidden="true" />{/if}<span class="visually-hidden">{mark.state === "queued" ? t("cell.srQueued") : mark.state === "held" ? t("cell.srHeld") : t("cell.srSent")} </span>{:else if pm}{#if pm.held.length}<TriangleAlert size={12} aria-hidden="true" /><span class="visually-hidden">{t("cell.srPeerConflict")} </span>{:else}<Users size={12} aria-hidden="true" /><span class="visually-hidden">{t("cell.srPeer")} </span>{/if}{/if}
                 {#if !row}
                   <span class="skeleton" aria-hidden="true"></span>
                 {:else if shown === null}
                   <span class="blank" aria-hidden="true">&ndash;</span><span class="visually-hidden">{t("common.blank")}</span>
+                {:else if team?.key}
+                  <TeamBadge teamKey={team.key} inherited={team.inherited} />
                 {:else}
                   {shown}
                 {/if}
