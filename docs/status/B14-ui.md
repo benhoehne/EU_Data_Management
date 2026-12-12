@@ -67,3 +67,7 @@ shell only; no change to `sync/` Python, `contracts/` or migrations.
 - Copy of a Team cell and "Copy value" put the team key (e.g. `team_alpha`) on the clipboard, not the label.
 - No per-view counts on the sidebar views (would need extra queries).
 - The English refusal texts of the core are mapped by code; if the core adds a new refusal it shows in English.
+
+## Final Playwright result
+
+Full run (159 tests, 28 opt-in screenshot tests skipped): all other tests passed, including the 10 new `team-assign.spec.ts` tests (axe A+AA light/dark at 1280 and 700 px). One existing test (`table-tools.spec.ts` "the context menu copies the value ...") picked the Status cell by fixed index 3; the Team column now sits after Acronym, so it was adjusted to look the index up from the column headers. Re-run alone: passes. `npm test`: 257 passed; `npm run check`: 0 errors.

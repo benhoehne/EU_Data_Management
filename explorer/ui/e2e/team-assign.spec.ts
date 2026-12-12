@@ -155,7 +155,7 @@ test("the sidebar views My team and Unassigned filter and toggle", async ({ page
   const mine = page.getByRole("button", { name: "My team" });
   const unassigned = page.getByRole("button", { name: "Unassigned" });
   await expect(page.getByRole("columnheader", { name: /^Team/ })).toBeVisible(); // visible by default
-  await mine.click();
+  await mine.click({ force: true }); // aria-disabled: Playwright would wait for it to be enabled
   await expect(mine).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("grid")).toHaveAttribute("aria-rowcount", "401"); // 2000 / 5 proposals of Team Alpha
   for (const badge of await page.locator(".team-badge").all()) await expect(badge).toHaveText("Team Alpha");
@@ -170,7 +170,7 @@ test("the sidebar views My team and Unassigned filter and toggle", async ({ page
   await expect(page.getByRole("grid")).toHaveAttribute("aria-rowcount", "2001");
   // projects, from another view
   await page.getByRole("button", { name: /^Match suggestions/ }).click();
-  await mine.click();
+  await mine.click({ force: true }); // aria-disabled: Playwright would wait for it to be enabled
   await expect(page.getByRole("grid", { name: "Proposals" })).toBeVisible(); // the list shown last
   await expect(mine).toHaveAttribute("aria-pressed", "true");
 });
@@ -180,7 +180,7 @@ test("without a team My team is disabled and says why", async ({ page }) => {
   const mine = page.getByRole("button", { name: "My team" });
   await expect(mine).toHaveAttribute("aria-disabled", "true");
   await expect(page.getByText("Join a team in Settings to use this view.")).toBeVisible();
-  await mine.click();
+  await mine.click({ force: true }); // aria-disabled: Playwright would wait for it to be enabled
   await expect(page.getByRole("grid")).toHaveAttribute("aria-rowcount", "2001");
   await expectNoSeriousViolationsEverywhere(page, "My team disabled");
 });
