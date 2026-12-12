@@ -43,3 +43,40 @@ def apply(
         typer.echo(prefix + line)
     if dry_run:
         typer.echo("dry-run: nothing was written")
+
+
+@teams_app.command("assign")
+def assign(
+    entity: Annotated[str, typer.Argument(help="proposal or project")],
+    record: Annotated[str, typer.Argument(help="record id, portal number or source key")],
+    team: Annotated[str | None, typer.Argument(help="team key (see `teams apply`)")] = None,
+    none: Annotated[bool, typer.Option("--none", help="Release the record (no team)")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Validate and print; write nothing")] = False,
+    config: ConfigOpt = None,
+) -> None:
+    """Assign a proposal or project to a team, or release it with --none (operator; always allowed).
+
+    Guards 36 -> 2 -> 35 and the cycle lock like `conflicts resolve`; one transaction; published by
+    the next `cycle`. A project without an own team inherits the team of its linked proposal.
+    """
+    from .ops.fields_apply import run_on_master
+    from .ops.teams_assign import AssignError
+    from .ops.teams_assign import assign as do_assign
+
+    try:
+        if none == (team is not None):
+            raise AssignError("give a team key or --none (exactly one)")
+        cfg = load_config(config)
+        notes: list[str] = []
+        line = run_on_master(
+            cfg, lambda session: do_assign(session, entity, record, None if none else team),
+            dry_run=dry_run, lock_path=None, work_root=None, tmp_prefix="teams-assign-",
+            notes=notes)
+    except PortalSyncError as exc:
+        typer.echo(f"error [{exc.code}]: {exc}", err=True)
+        raise typer.Exit(code=exc.exit_code) from exc
+    for note in notes:
+        typer.echo(note, err=True)
+    typer.echo(("dry-run: " if dry_run else "") + line)
+    if dry_run:
+        typer.echo("dry-run: nothing was written")

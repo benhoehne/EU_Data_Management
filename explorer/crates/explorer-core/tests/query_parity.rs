@@ -216,6 +216,48 @@ fn contact_columns_are_null_on_a_snapshot_before_contract_v1_7() {
     }
 }
 
+/// A snapshot from before contract v1.8 has no `record_teams`; one without `teams` (before v1.3)
+/// neither can name a team. Everybody is unassigned then; display, sort, filter and facets of the
+/// team columns work instead of "no such table".
+#[test]
+fn team_columns_show_everybody_unassigned_without_record_teams_or_teams() {
+    for dropped in ["record_teams", "teams"] {
+        let tmp = tempfile::tempdir().unwrap();
+        let Some(db) = fixture_db::build(tmp.path()) else {
+            return;
+        };
+        {
+            let rw = rusqlite::Connection::open(&db).unwrap();
+            rw.execute_batch(&format!("DROP TABLE {dropped}")).unwrap();
+        }
+        let conn = open_readonly(&db).unwrap();
+        let columns = "acronym,assigned_team,assigned_team_label,assigned_team_inherited";
+        for (entity, rows) in [(Entity::Proposals, 5), (Entity::Projects, 6)] {
+            let ctx = Context::load(&conn, entity, fixture_db::ORG, fixture_db::TZ).unwrap();
+            assert!(!ctx.has_record_teams, "{dropped}");
+            let run = |params: &[(&str, &str)]| {
+                let params: Vec<(String, String)> = params
+                    .iter()
+                    .map(|(k, v)| (k.to_string(), v.to_string()))
+                    .collect();
+                let query = ctx.parse_query(&params, 50).unwrap();
+                let page = run_query(&conn, &query, &ctx, true).unwrap();
+                (page, query)
+            };
+            let (page, _) = run(&[("columns", columns), ("sort", "assigned_team")]);
+            assert_eq!(page.total, rows, "{dropped}");
+            assert!(page.rows.iter().all(|r| {
+                matches!(r.cells[1], Cell::Null)
+                    && matches!(r.cells[2], Cell::Null)
+                    && format!("{:?}", r.cells[3]).contains("no")
+            }));
+            assert_eq!(run(&[("assigned_team", "(blank)")]).0.total, rows);
+            assert_eq!(run(&[("assigned_team", "team_a")]).0.total, 0);
+            assert_eq!(run(&[("assigned_team_inherited", "yes")]).0.total, 0);
+        }
+    }
+}
+
 /// Column-chooser attribute `team_key` of the user-field columns (contract v1.3): the same
 /// golden values as `test_user_field_columns_carry_the_team_key` in Python.
 #[test]

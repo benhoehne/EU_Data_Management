@@ -287,6 +287,9 @@ export interface PeerStatus {
   authors: string[];
   files: number;
   skipped: number;
+  /** B14: records with a peer team assignment not published yet (absent in older core builds). */
+  team_changes?: number;
+  team_conflicts?: number;
 }
 
 export interface EditField {
@@ -316,6 +319,8 @@ export interface EditState {
   entity_type: EntityType;
   redirected_from: string | null;
   fields: EditField[];
+  /** B14 (contract v1.8): the team of the record; absent in older core builds. */
+  team?: import("./record-team").RecordTeamInfo | null;
 }
 
 export type EditOutcome =
@@ -342,6 +347,9 @@ export interface PendingCellMark {
 
 /** `ViewResult` plus the marks of the pending values the rows already carry. */
 export interface QueryAnswer extends ViewResult {
+  /** B14 (contract v1.8): rows whose team cell shows the user's own / a peer's pending assignment. */
+  team_pending?: import("./record-team").TeamListMark[];
+  team_peer?: import("./record-team").TeamListPeerMark[];
   pending: PendingCellMark[];
   /** D19: cells with other users' unpublished values (the rows already carry the applied ones). */
   peer: PeerListMark[];
@@ -418,7 +426,8 @@ export type ConflictKind =
   | "decide_match"
   | "create_match"
   | "undo_merge"
-  | "set_team";
+  | "set_team"
+  | "assign_team";
 export type ConflictAction = "reapply_on_current" | "discard";
 
 export interface Signal {

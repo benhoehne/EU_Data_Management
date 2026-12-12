@@ -159,6 +159,42 @@ def _move_values(session: Session, etype: str, survivor: str, merged: str, detai
             })
 
 
+def _move_team(session: Session, etype: str, survivor: str, merged: str, detail: dict, *,
+               by: str, at: str, changeset_id: str | None) -> None:
+    """Contract v1.8: the survivor keeps its own team; without one (no row, NULL or an unknown key)
+    it takes the absorbed record's known team.  The absorbed row stays untouched.  Recorded in
+    ``detail["team_filled"]`` so ``undo_merge`` can restore the previous team."""
+    detail["team_filled"] = None
+    if not _has_table(session, "record_teams") or not _has_table(session, "teams"):
+        return
+    from . import record_teams as rt
+
+    if rt.own_known_team(session, etype, survivor) is not None:
+        return
+    taken = rt.own_known_team(session, etype, merged)
+    if taken is None:
+        return
+    prev = rt.own_row(session, etype, survivor)
+    version = rt.write_team(session, etype, survivor, taken, by=by, at=at,
+                            changeset_id=changeset_id)
+    detail["team_filled"] = {"prev_team_key": prev.team_key, "prev_version": prev.version,
+                             "new_version": version}
+
+
+def _undo_team(session: Session, etype: str, survivor: str, detail: dict, *, by: str, at: str,
+               changeset_id: str | None) -> None:
+    """Restore the survivor's previous team if its row is unchanged since the merge, as a NEW
+    version (a version number is never reused).  A later change wins."""
+    filled = detail.get("team_filled")
+    if not filled:
+        return
+    from . import record_teams as rt
+
+    if rt.own_row(session, etype, survivor).version == filled["new_version"]:
+        rt.write_team(session, etype, survivor, filled["prev_team_key"], by=by, at=at,
+                      changeset_id=changeset_id)
+
+
 def _move_links(session: Session, etype: str, survivor: str, merged: str, detail: dict) -> None:
     links: dict[str, Any] = {"repointed": [], "dropped": [], "proposal_links": {
         "repointed": [], "dropped": []}}
@@ -271,6 +307,8 @@ def apply_merge(
 
     detail: dict[str, Any] = {}
     _move_values(session, entity_type, survivor_id, merged_id, detail)
+    _move_team(session, entity_type, survivor_id, merged_id, detail, by=by, at=now,
+               changeset_id=changeset_id)
     _move_links(session, entity_type, survivor_id, merged_id, detail)
     _move_sync_links(session, entity_type, survivor_id, merged_id, detail)
     _move_aliases(session, entity_type, survivor_id, merged_id, detail)
@@ -390,6 +428,8 @@ def undo_merge(
              "a": prev["updated_at"], "t": etype, "s": survivor, "f": fill["field_id"],
              "cur": fill["new_version"]},
         )
+
+    _undo_team(session, etype, survivor, detail, by=by, at=now, changeset_id=changeset_id)
 
     links = detail.get("links", {})
     for item in links.get("repointed", []):

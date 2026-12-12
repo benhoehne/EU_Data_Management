@@ -86,7 +86,7 @@ the master: HRS (owner's 9 list fields), MedHD, MedMA in `sync/runtime/teams.tom
 - **Agent worktree traps** (put into every brief): the root `.venv` editable install points at the
   main checkout → run Python with `PYTHONPATH=<worktree>/sync/src` and check `portal_sync.__file__`;
   run `git submodule update --init` in each worktree; only one agent may add an Alembic revision
-  (next free: `0012`); after merging, check `git status --ignored` in the worktree for files `.gitignore`
+  (next free: `0014`); after merging, check `git status --ignored` in the worktree for files `.gitignore`
   swallowed.
 - `pytest -q` sometimes prints no summary line; judge by exit code and `-rfE`.
 - The master database has exactly one writer: currently the **Mac** (operator role movable via

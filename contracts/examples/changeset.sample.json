@@ -72,6 +72,13 @@
     {
       "op": "set_team",
       "team_key": "team_a"
+    },
+    {
+      "op": "assign_team",
+      "entity_type": "project",
+      "entity_id": "99999999-9999-4999-8999-999999999999",
+      "team_key": "team_a",
+      "base_version": 0
     }
   ]
 }

@@ -65,7 +65,7 @@ pub enum CandidateStatus {
     Superseded,
 }
 
-/// The eight operations of the contract (`add_choices` since v1.2, `set_team` since v1.6). Unknown keys are refused so that a typo cannot silently
+/// The nine operations of the contract (`add_choices` since v1.2, `set_team` since v1.6, `assign_team` since v1.8). Unknown keys are refused so that a typo cannot silently
 /// change the meaning of a file.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -129,6 +129,16 @@ pub enum Operation {
     /// every team (`None`, serialised as `null`). Applied by the ingest in operation order.
     SetTeam {
         team_key: Option<String>,
+    },
+    /// Contract v1.8: assign a proposal or project to one team (`Some(key)`) or release it
+    /// (`None`, serialised as `null`). `base_version` is the `record_teams.version` of the own
+    /// row the author saw (0 = no row). Old apps cannot parse this operation, so the app writes
+    /// it into its own changeset file (see `pending::flush`).
+    AssignTeam {
+        entity_type: EntityType,
+        entity_id: String,
+        team_key: Option<String>,
+        base_version: u64,
     },
 }
 
@@ -325,6 +335,18 @@ impl Operation {
                     return Err(at("team_key must match ^[a-z][a-z0-9_]{0,63}$ or be null"));
                 }
             }
+            Operation::AssignTeam {
+                entity_id,
+                team_key,
+                ..
+            } => {
+                if !is_uuid(entity_id, false) {
+                    return Err(at("entity_id must be a UUID"));
+                }
+                if team_key.as_deref().is_some_and(|t| !is_field_key(t)) {
+                    return Err(at("team_key must match ^[a-z][a-z0-9_]{0,63}$ or be null"));
+                }
+            }
         }
         Ok(())
     }
@@ -471,7 +493,7 @@ mod tests {
     #[test]
     fn contract_example_parses_and_round_trips_losslessly() {
         let cs = Changeset::parse(SAMPLE.as_bytes()).unwrap();
-        assert_eq!(cs.operations.len(), 8 + 2); // all eight operations, set_value and define_field twice
+        assert_eq!(cs.operations.len(), 9 + 2); // all nine operations, set_value and define_field twice
         let kinds: Vec<&str> = cs
             .operations
             .iter()
@@ -484,6 +506,7 @@ mod tests {
                 Operation::CreateMatch { .. } => "create_match",
                 Operation::UndoMerge { .. } => "undo_merge",
                 Operation::SetTeam { .. } => "set_team",
+                Operation::AssignTeam { .. } => "assign_team",
             })
             .collect();
         for op in [
@@ -495,6 +518,7 @@ mod tests {
             "create_match",
             "undo_merge",
             "set_team",
+            "assign_team",
         ] {
             assert!(kinds.contains(&op), "{op}");
         }

@@ -159,7 +159,7 @@ def test_migration_0011_on_a_copy_of_the_fixture_database(env, tmp_path):
     database.upgrade_db(engine)
     engine.dispose()
     values1, applied1, rev, tables = snap()
-    assert rev == ("0012",) and "held_operations" in tables
+    assert rev == ("0013",) and "held_operations" in tables
     assert (values1, applied1) == (values0, applied0)
     con = sqlite3.connect(copy_path)
     assert con.execute("PRAGMA integrity_check").fetchone() == ("ok",)

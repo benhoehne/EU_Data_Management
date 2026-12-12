@@ -22,6 +22,7 @@ pub mod pending;
 pub mod pi;
 pub mod query;
 pub mod reconcile;
+pub mod record_team;
 pub mod release;
 pub mod settings;
 pub mod signing;

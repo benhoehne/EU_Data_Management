@@ -1,5 +1,8 @@
 {
   "_comment": "Keys of the JSON that crosses the Tauri IPC boundary (mirrors types.ts). Checked by the Rust test crates/explorer-core/tests/view_detail.rs against the real serialisation and by src/ipc-shapes.test.ts against the mock backend.",
+  "_optional": {
+    "EditState": ["team"]
+  },
   "ViewResult": [
     "chips",
     "columns",

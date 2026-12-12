@@ -553,14 +553,29 @@ impl PendingQueue {
         }
         let before = self.entries.clone();
         let created_at = now();
-        for chunk in queued.chunks(MAX_OPERATIONS) {
-            let changeset_id = Uuid::now_v7().to_string();
-            for (op_index, index) in chunk.iter().enumerate() {
-                self.entries[*index].state = EntryState::Staged {
-                    changeset_id: changeset_id.clone(),
-                    op_index,
-                    created_at: created_at.clone(),
-                };
+        // Contract v1.8: apps before it cannot parse a changeset that contains `assign_team` and
+        // would skip the WHOLE file, so these operations get changesets of their own. Runs of the
+        // same kind stay together in queue order, and the ids are generated in that order, so the
+        // ingest order (`created_at`, `changeset_id`) is the queue order.
+        let is_assign =
+            |index: &usize| matches!(self.entries[*index].operation, Operation::AssignTeam { .. });
+        let mut runs: Vec<Vec<usize>> = Vec::new();
+        for index in queued {
+            match runs.last_mut() {
+                Some(run) if is_assign(&run[0]) == is_assign(&index) => run.push(index),
+                _ => runs.push(vec![index]),
+            }
+        }
+        for run in runs {
+            for chunk in run.chunks(MAX_OPERATIONS) {
+                let changeset_id = Uuid::now_v7().to_string();
+                for (op_index, index) in chunk.iter().enumerate() {
+                    self.entries[*index].state = EntryState::Staged {
+                        changeset_id: changeset_id.clone(),
+                        op_index,
+                        created_at: created_at.clone(),
+                    };
+                }
             }
         }
         if let Err(error) = self.save() {

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://eu-data-management.invalid/contracts/changeset.schema.json",
-  "title": "Changeset (contract format_version 1, frozen G3 2026-12-11; add_choices added in contract v1.2, team on define_field in v1.3, personal on define_field in v1.4; result status held for set_value in v1.5, set_team in v1.6)",
+  "title": "Changeset (contract format_version 1, frozen G3 2026-12-11; add_choices added in contract v1.2, team on define_field in v1.3, personal on define_field in v1.4; result status held for set_value in v1.5, set_team in v1.6; assign_team in v1.8)",
   "description": "One file written by the Explorer app to inbox/<user>/ and applied idempotently by the operator ingest (portal-sync). Operations are applied in order. A changeset never contains portal data.",
   "type": "object",
   "additionalProperties": false,
@@ -58,7 +58,8 @@
         { "$ref": "#/$defs/decide_match" },
         { "$ref": "#/$defs/create_match" },
         { "$ref": "#/$defs/undo_merge" },
-        { "$ref": "#/$defs/set_team" }
+        { "$ref": "#/$defs/set_team" },
+        { "$ref": "#/$defs/assign_team" }
       ]
     },
     "set_value": {
@@ -183,6 +184,22 @@
           "type": ["string", "null"],
           "pattern": "^[a-z][a-z0-9_]{0,63}$"
         }
+      }
+    },
+    "assign_team": {
+      "description": "Contract v1.8, additive: assign a proposal or project to one team (team_key) or release it (null). Anyone may claim an unassigned record for their own team (conflict if the author is not a member of team_key); once assigned, only members of the assigned team may reassign or release it (conflict otherwise). A project inherits the team of its linked proposal until its own team is set; permission is judged on the effective team, noop and base_version on the project's own row. base_version is the record_teams.version of the own row the author saw (0 = no row); an identical team is a noop, a stale base with a different team is held for the operator (contract v1.5 mechanism), an unknown record or team is a conflict. entity_id may be a merged record: the survivor is assigned. See contracts/schema.md, 'Prediction rule for assign_team'. Old readers cannot parse this operation: the app writes it into its own changeset file.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "entity_type", "entity_id", "team_key", "base_version"],
+      "properties": {
+        "op": { "const": "assign_team" },
+        "entity_type": { "$ref": "#/$defs/entity_type" },
+        "entity_id": { "$ref": "#/$defs/uuid" },
+        "team_key": {
+          "type": ["string", "null"],
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        "base_version": { "type": "integer", "minimum": 0 }
       }
     },
     "undo_merge": {
