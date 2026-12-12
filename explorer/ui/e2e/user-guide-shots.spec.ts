@@ -179,3 +179,28 @@ test("teams: inspector, columns, name picker", async ({ page }) => {
   await expect(page.getByText("Your team: Team Alpha")).toBeVisible();
   await shot(page, "teams-settings");
 });
+
+test("assigning records to a team: picker and bulk sheet", async ({ page }) => {
+  await readyAs(page, "Alice Example");
+  const search = page.getByRole("searchbox", { name: "Search" });
+  await search.fill("10110000"); // proposals 0 .. 9: some without a team, some Team Alpha, some Team Beta
+  await search.press("Enter");
+  await expect(page.getByRole("grid")).toHaveAttribute("aria-rowcount", "11");
+  const rows = page.getByRole("row").filter({ has: page.getByRole("gridcell") });
+  await rows.nth(2).click();
+  const pane = page.locator(".inspector");
+  await expect(pane).toBeVisible();
+  await page.waitForTimeout(350);
+  await pane.getByRole("button", { name: /^Team:/ }).click();
+  await expect(pane.getByRole("menu")).toBeVisible();
+  await shot(page, "team-picker");
+  await page.keyboard.press("Escape");
+  await page.getByRole("grid").focus();
+  await page.keyboard.press(`${await modifier(page)}+a`);
+  await rows.nth(1).click({ button: "right" });
+  await page.getByRole("menuitem", { name: /^Assign \d+ rows to a team/ }).click();
+  const dialog = page.getByRole("dialog", { name: /^Assign \d+ records to a team/ });
+  await dialog.getByRole("radio", { name: "Team Alpha" }).check();
+  await expect(dialog.getByText(/cannot be changed/)).toBeVisible();
+  await shot(page, "team-bulk");
+});

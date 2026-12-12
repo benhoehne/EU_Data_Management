@@ -112,7 +112,8 @@ test.describe("copying", () => {
   test("the context menu copies the value and the row (as displayed) and adds a filter on the exact value", async ({ page }) => {
     await ready(page);
     const row = page.getByRole("row").nth(3);
-    const status = row.getByRole("gridcell").nth(3); // Status (list facet)
+    const headers = await page.getByRole("columnheader").allInnerTexts();
+    const status = row.getByRole("gridcell").nth(headers.findIndex((h) => /^Status/.test(h))); // Status (list facet)
     const value = (await status.innerText()).trim();
     await status.click({ button: "right" });
     const menu = page.getByRole("menu", { name: "Row actions" });

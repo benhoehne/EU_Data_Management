@@ -1,6 +1,7 @@
 // The only place that calls Tauri's invoke. Components import `api`, so tests mock the IPC
 // layer (`mockIPC` from @tauri-apps/api/mocks) and never touch a real backend.
 import { invoke } from "@tauri-apps/api/core";
+import type { AssignOutcome, RecordTeamInfo } from "./record-team";
 import type {
   BulkOutcome,
   CandidateGroupEntry,
@@ -96,6 +97,11 @@ export const api = {
   ) => invoke<string[]>("define_field", { entities, key, label, fieldType, choices, team, personal }),
   listTeams: () => invoke<TeamView[]>("list_teams"),
   myTeams: () => invoke<Team[]>("my_teams"),
+  /** B14: assign records to a team (`null` = release); partial: rows the user may not change come back in `refused`. */
+  assignTeam: (entity: Entity, ids: string[], teamKey: string | null) =>
+    invoke<AssignOutcome>("assign_team", { entity, ids, teamKey }),
+  /** B14: the team of records and what the user may do with it (picker, bulk preview). */
+  recordTeamInfo: (entity: Entity, ids: string[]) => invoke<RecordTeamInfo[]>("record_team_info", { entity, ids }),
   /** B11: names for "Your name" (team members and authors of ingested changesets). */
   listKnownNames: () => invoke<string[]>("list_known_names"),
   /** B11: the user's team in the snapshot and a queued join/leave. */

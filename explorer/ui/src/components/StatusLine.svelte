@@ -57,10 +57,11 @@
       {/if}
     </button>
   {/if}
-  {#if app.peers && app.peers.changes > 0}
+  <!-- B14: a peer's team assignment counts like a peer's value -->
+  {#if app.peers && app.peers.changes + (app.peers.team_changes ?? 0) > 0}
     <span class="item peers-note" role="status" title={t("statusline.peersTip", { authors: app.peers.authors.join(", ") })}>
       <Users size={14} aria-hidden="true" />
-      {t("statusline.peers", { n: app.peers.changes })}{#if app.peers.conflicts > 0}, {t("statusline.peersConflicts", { n: app.peers.conflicts })}{/if}
+      {t("statusline.peers", { n: app.peers.changes + (app.peers.team_changes ?? 0) })}{#if app.peers.conflicts + (app.peers.team_conflicts ?? 0) > 0}, {t("statusline.peersConflicts", { n: app.peers.conflicts + (app.peers.team_conflicts ?? 0) })}{/if}
     </span>
   {/if}
   {#if edits.notice}

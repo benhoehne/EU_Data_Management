@@ -28,6 +28,8 @@ class UiState {
   pendingOpen = $state(false);
   addFieldOpen = $state(false);
   piOpen = $state(false);
+  /** B14: the bulk "Assign to team" sheet. */
+  teamOpen = $state(false);
   matchWithOpen = $state(false);
   /** "Add choice" for this field id. */
   addChoiceFor = $state<string | null>(null);

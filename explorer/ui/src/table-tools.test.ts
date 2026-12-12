@@ -174,7 +174,7 @@ describe("column order", () => {
     await waitFor(() => expect(browse.shown.map((c) => c.key)).toEqual(after));
     expect(document.activeElement).toBe(sorts()[1]);
     expect(browse.sort?.key).not.toBe(before[0]);
-    expect(backend.calls.filter((c) => c.cmd === "run_query").at(-1)!.args.request.columns).toEqual(after);
+    expect(backend.calls.filter((c) => c.cmd === "run_query").at(-1)!.args.request.columns.filter((k: string) => k !== "assigned_team_inherited")).toEqual(after);
     expect(JSON.parse(localStorage.getItem("order:proposals")!).slice(0, 2)).toEqual([before[1], before[0]]);
     expect(screen.getByText(/moved to position 2 of/)).toBeInTheDocument();
     // at the edges nothing happens; Alt+Left moves it back

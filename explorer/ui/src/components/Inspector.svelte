@@ -10,8 +10,10 @@
   import { tick } from "svelte";
   import CopyButton from "./CopyButton.svelte";
   import FieldEditor from "./FieldEditor.svelte";
+  import TeamPicker from "./TeamPicker.svelte";
   import { brussels, cellText } from "../lib/format";
   import { columnLabel, t, tOptional } from "../lib/i18n/index.svelte";
+  import { TEAM_COLUMN, TEAM_INHERITED_COLUMN } from "../lib/record-team";
   import { groupFields } from "../lib/teams";
   import { teams } from "../lib/teams.svelte";
   import { INSPECTOR_MIN, ui } from "../lib/ui.svelte";
@@ -31,7 +33,8 @@
       : null,
   );
   const fields = $derived(
-    (detail?.fields ?? []).filter((f) => !["acronym", "title"].includes(f.key)),
+    // the team has its own picker in the header; its published key, label and flag are not shown as plain facts
+    (detail?.fields ?? []).filter((f) => !["acronym", "title", TEAM_COLUMN, "assigned_team_label", TEAM_INHERITED_COLUMN].includes(f.key)),
   );
 
   // B9 / B9a: my team(s), my personal fields, the shared fields, then one collapsed read-only section per
@@ -41,6 +44,9 @@
     groupFields(edits.state && edits.stateFor === browse.selectedId ? edits.state.fields : [], teams.mineKeys, teams.all),
   );
   const hasTeamFields = $derived(groups.mine.length > 0 || groups.others.length > 0 || groups.personal.length > 0);
+
+  // B14: the team of the record and what the user may do with it (absent in an older core: no picker)
+  const teamInfo = $derived(edits.state && edits.stateFor === browse.selectedId && edits.state.team ? edits.state.team : null);
 
   let panel: HTMLElement;
 
@@ -213,7 +219,10 @@
     {:else if !detail}
       <p class="muted">{browse.selectedId ? t("common.loading") : t("inspector.select")}</p>
     {:else}
-      <h2 class="inspector-title">{header?.acronym ?? t("inspector.noAcronym")}</h2>
+      <div class="inspector-titlerow">
+        <h2 class="inspector-title">{header?.acronym ?? t("inspector.noAcronym")}</h2>
+        {#if teamInfo}<TeamPicker info={teamInfo} name={header?.acronym ?? detail.id} />{/if}
+      </div>
       <p class="muted">{detail.entity === "projects" ? t("inspector.project") : t("inspector.proposal")} · {header?.number ?? ""}</p>
       <p class="inspector-subtitle">{header?.title ?? ""}</p>
 

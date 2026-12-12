@@ -6,6 +6,7 @@
   import { browse } from "../lib/browse.svelte";
   import { count } from "../lib/format";
   import { columnLabel, t } from "../lib/i18n/index.svelte";
+  import { TEAM_COLUMN, teamLabelOf } from "../lib/record-team";
   import { groupColumns } from "../lib/teams";
   import { teams } from "../lib/teams.svelte";
   import type { Column } from "../lib/types";
@@ -59,7 +60,7 @@
                 checked={(browse.multi[column.key] ?? []).includes(item.value)}
                 onchange={() => browse.toggleMulti(column.key, item.value)}
               />
-              <span class="facet-value">{item.value}</span>
+              <span class="facet-value">{column.key === TEAM_COLUMN ? teamLabelOf(item.value, teams.all) : item.value}</span>
               <span class="facet-count">{count(item.count)}</span>
             </label>
           </li>

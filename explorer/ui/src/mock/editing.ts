@@ -31,6 +31,7 @@ import type {
   Team,
   TeamView,
 } from "../lib/types";
+import type { AssignOutcome, RecordTeamInfo, TeamListMark, TeamListPeerMark } from "../lib/record-team";
 
 export interface MockRecord {
   id: string;
@@ -41,8 +42,8 @@ type Data = Record<Entity, MockRecord[]>;
 
 interface Entry {
   id: string;
-  op: "set_value" | "define_field" | "add_choices" | "decide_match" | "create_match" | "undo_merge" | "set_team";
-  /** `set_team`: the team to join, `null` = leave. */
+  op: "set_value" | "define_field" | "add_choices" | "decide_match" | "create_match" | "undo_merge" | "set_team" | "assign_team";
+  /** `set_team`: the team to join, `null` = leave. `assign_team`: the team of the record, `null` = release. */
   team?: string | null;
   state: "queued" | "sent" | "conflict";
   entity?: Entity;
@@ -176,7 +177,9 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
       changed,
       changes: peers.length,
       conflicts: peers.filter((p) => p.held.length).length,
-      authors: [...new Set(peers.flatMap((p) => [p.applied?.author, ...p.held.map((h) => h.author)].filter((a): a is string => !!a)))].sort(),
+      team_changes: peerTeams.length,
+      team_conflicts: peerTeams.filter((p) => p.held.length).length,
+      authors: [...new Set([...peers, ...peerTeams].flatMap((p) => [p.applied?.author, ...p.held.map((h) => h.author)].filter((a): a is string => !!a)))].sort(),
       files: peers.length,
       skipped: 0,
     };
@@ -260,6 +263,165 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
       merged_into: null,
     };
   };
+
+  // ---- B14: the team of a proposal or project (twin of `record_team.rs` / `editing_view::record_team_infos`) ----
+  // Synthetic snapshot: derived from the row index (not from the PRNG), so the older data stays as it was.
+  // Proposals: index % 5 = 1 -> Team Alpha, 2 -> Team Beta, else unassigned. Projects: index % 7 = 0 -> own Team Beta,
+  // else they inherit the team of the proposal with the same number (q-n -> p-n, the synthetic link).
+  const ownTeams = new Map<string, string | null>(); // `${entity}|${id}` -> the record's own team in the snapshot
+  data.proposals.forEach((r, i) => ownTeams.set(`proposals|${r.id}`, i % 5 === 1 ? "team_alpha" : i % 5 === 2 ? "team_beta" : null));
+  data.projects.forEach((r, i) => ownTeams.set(`projects|${r.id}`, i % 7 === 0 ? "team_beta" : null));
+  const linkedProposal = (rid: string) => `p-${rid.slice(2)}`;
+  /** The own team of a record: the snapshot's, with the user's queued / sent assignments on top (`withQueue`). */
+  function ownTeam(entity: Entity, rid: string, withQueue: boolean, skip?: Entry): string | null {
+    if (withQueue) {
+      const live = entries.filter((e) => e.op === "assign_team" && e.entity === entity && e.record === rid && e.state !== "conflict" && e !== skip);
+      if (live.length) return live[live.length - 1].team ?? null;
+    }
+    return ownTeams.get(`${entity}|${rid}`) ?? null;
+  }
+  function effectiveTeam(entity: Entity, rid: string, withQueue: boolean, skip?: Entry): { key: string | null; inherited: boolean; from: string | null } {
+    const own = ownTeam(entity, rid, withQueue, skip);
+    if (own || entity === "proposals") return { key: own, inherited: false, from: null };
+    const from = linkedProposal(rid);
+    const inherited = recOf("proposals", from) ? ownTeam("proposals", from, withQueue) : null;
+    return { key: inherited, inherited: inherited !== null, from: inherited ? from : null };
+  }
+  /** Write the three team cells of a record from the snapshot (what the query shows and filters on). */
+  function writeTeamCells(entity: Entity, rid: string) {
+    const r = recOf(entity, rid);
+    if (!r) return;
+    const e = effectiveTeam(entity, rid, false);
+    r.v.assigned_team = e.key;
+    r.v.assigned_team_label = e.key ? teamLabel(e.key) : null;
+    r.v.assigned_team_inherited = e.inherited ? "yes" : "no";
+  }
+  const refreshTeamCells = () => {
+    for (const entity of ["proposals", "projects"] as Entity[]) for (const r of data[entity]) writeTeamCells(entity, r.id);
+  };
+  const isMemberOf = (key: string) => isMember(key);
+  /** Twin of `TeamWorld::decide` (no base version: the mock always works on the newest snapshot). */
+  function decideTeam(entity: Entity, rid: string, target: string | null, skip?: Entry): { status: "applied" | "noop" | "conflict"; reason?: string } {
+    if (target !== null && !MOCK_TEAMS.some((t) => t.key === target)) return { status: "conflict", reason: `unknown team '${target}'` };
+    if (target === ownTeam(entity, rid, true, skip)) return { status: "noop", reason: "team already set" };
+    const current = effectiveTeam(entity, rid, true, skip).key;
+    if (target !== null && current === null && !isMemberOf(target)) {
+      return { status: "conflict", reason: `only members of ${teamLabel(target)} can assign a record to that team` };
+    }
+    if (current !== null && !isMemberOf(current)) {
+      return { status: "conflict", reason: `only members of ${teamLabel(current)} can reassign or release this record` };
+    }
+    return { status: "applied" };
+  }
+  const teamEntry = (entity: Entity, rid: string) =>
+    [...entries].reverse().find((e) => e.op === "assign_team" && e.entity === entity && e.record === rid && e.state === "queued");
+  const liveTeamEntry = (entity: Entity, rid: string) =>
+    [...entries].reverse().find((e) => e.op === "assign_team" && e.entity === entity && e.record === rid);
+  /** Twin of `editing_view::record_team_infos`. */
+  function teamInfo(entity: Entity, rid: string): RecordTeamInfo {
+    const eff = effectiveTeam(entity, rid, true);
+    const own = ownTeam(entity, rid, true);
+    const mark = liveTeamEntry(entity, rid);
+    const peer = peerTeams.find((p) => p.entity === entity && p.rid === rid);
+    const mine = teamViews().filter((t) => isMember(t.key)).map((t) => t.key);
+    let may = true;
+    let reason: string | null = null;
+    let claimOnly = false;
+    let allowed: string[] = [];
+    let release = false;
+    if (eff.key === null) {
+      claimOnly = true;
+      allowed = mine;
+      may = mine.length > 0;
+      reason = may ? null : "Join a team in Settings to assign records to it";
+    } else if (isMember(eff.key)) {
+      allowed = MOCK_TEAMS.map((t) => t.key).filter((k) => k !== eff.key);
+      release = true;
+    } else {
+      may = false;
+      reason = `Only members of ${teamLabel(eff.key)} can reassign or release this record`;
+    }
+    return {
+      id: rid,
+      entity_type: SINGULAR[entity],
+      team_key: eff.key,
+      team_label: eff.key ? teamLabel(eff.key) : null,
+      inherited: eff.inherited,
+      inherited_from: eff.from,
+      own_team_key: own,
+      pending: mark ? { entry_id: mark.id, state: markState(mark), team_key: mark.team ?? null } : null,
+      peer: peer ? { applied: peer.applied, held: peer.held } : null,
+      may_change: may,
+      reason,
+      claim_only: claimOnly,
+      allowed_teams: allowed,
+      can_release: release,
+    };
+  }
+  /** Twin of `Editor::assign_teams` (partial: refused rows are reported, the rest is queued). */
+  function assignTeams(entity: Entity, ids: string[], target: string | null): AssignOutcome {
+    if (target !== null && !MOCK_TEAMS.some((t) => t.key === target)) throw `unknown team '${target}'`;
+    for (const rid of ids) if (!recOf(entity, rid)) throw `unknown ${SINGULAR[entity]} ${rid}`;
+    const out: AssignOutcome = { queued: 0, replaced: 0, reverted: 0, unchanged: 0, refused: [] };
+    for (const rid of new Set(ids)) {
+      for (const stale of entries.filter((e) => e.op === "assign_team" && e.entity === entity && e.record === rid && e.state === "conflict")) entries.splice(entries.indexOf(stale), 1);
+      const unsent = teamEntry(entity, rid);
+      const decision = decideTeam(entity, rid, target, unsent);
+      if (decision.status === "conflict") out.refused.push({ entity_id: rid, reason: decision.reason ?? "" });
+      else if (decision.status === "applied") {
+        if (unsent) {
+          unsent.team = target;
+          out.replaced++;
+        } else {
+          entries.push({ id: id(), op: "assign_team", state: "queued", entity, record: rid, team: target, from: ownTeam(entity, rid, false) });
+          out.queued++;
+        }
+      } else if (unsent) {
+        entries.splice(entries.indexOf(unsent), 1);
+        out.reverted++;
+      } else out.unchanged++;
+    }
+    return out;
+  }
+  /** The rows' team marks and the cells the user's own queued assignments change (list overlay). */
+  function teamOverlay(entity: Entity, rows: { id: string }[], columns: string[]): { pending: TeamListMark[]; peer: TeamListPeerMark[]; cell: (rid: string, key: string) => string | null | undefined } {
+    const pending: TeamListMark[] = [];
+    const peer: TeamListPeerMark[] = [];
+    const shown = new Map<string, { key: string | null; inherited: boolean }>();
+    if (columns.some((c) => c.startsWith("assigned_team"))) {
+      for (const row of rows) {
+        const mark = liveTeamEntry(entity, row.id);
+        const p = peerTeams.find((x) => x.entity === entity && x.rid === row.id);
+        if (mark) {
+          pending.push({ row: row.id, entry_id: mark.id, state: markState(mark), team_key: mark.team ?? null });
+          if (mark.state !== "conflict") shown.set(row.id, effectiveTeam(entity, row.id, true));
+        }
+        if (p) {
+          peer.push({ row: row.id, applied: p.applied, held: p.held });
+          if (p.applied && !(mark && mark.state !== "conflict")) shown.set(row.id, { key: p.applied.team_key, inherited: false });
+        }
+      }
+    }
+    const cell = (rid: string, key: string) => {
+      const s = shown.get(rid);
+      if (!s) return undefined;
+      return key === "assigned_team" ? s.key : key === "assigned_team_label" ? (s.key ? teamLabel(s.key) : null) : s.inherited ? "yes" : "no";
+    };
+    return { pending, peer, cell };
+  }
+  /** Peers' unpublished team assignments (synthetic), seeded by the tests. */
+  const peerTeams: { entity: Entity; rid: string; applied: { team_key: string | null; author: string; at: string } | null; held: { team_key: string | null; author: string; at: string }[] }[] = [];
+  const peerTeamSim = {
+    add(seed: (typeof peerTeams)[number]) {
+      peerTeams.push(seed);
+      peerVersion++;
+    },
+    clear() {
+      peerTeams.length = 0;
+      peerVersion++;
+    },
+  };
+  refreshTeamCells();
 
   // ---- field helpers ----
   const allFields = () => [...fields, ...entries.filter((e) => e.op === "define_field").map((e) => ({ ...e.fieldDef!, pending: true }))];
@@ -366,7 +528,7 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
           ...(!(pending && pending.state !== "conflict") && !d.pending && peerOf(entity, rid, d.key) ? { peer: peerOf(entity, rid, d.key) } : {}),
         };
       });
-    return { id: rid, entity_type: et, redirected_from: null, fields: list };
+    return { id: rid, entity_type: et, redirected_from: null, fields: list, team: teamInfo(entity, rid) };
   }
 
   // ---- edits ----
@@ -537,6 +699,9 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
       case "set_team":
         text = e.team ? `Join team ${teamLabel(e.team)}` : "Leave your team";
         break;
+      case "assign_team":
+        text = e.team ? `Team of ${name(rec, e.record!)}: ${teamLabel(e.team)}` : `Release the team of ${name(rec, e.record!)}`;
+        break;
       case "undo_merge": {
         const m = merges.find((x) => x.id === e.merge)!;
         text = `Undo merge of ${name(brief("proposal", m.merged), m.merged)} into ${name(brief("proposal", m.survivor), m.survivor)}`;
@@ -580,7 +745,7 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
       }
       if (e.willConflict || sim.applyNext === "conflict") {
         e.state = "conflict";
-        e.reason = e.op === "set_value" ? "value was changed by someone else (version 2, expected 1)" : e.op === "set_team" ? `unknown team '${e.team}'` : "candidate is already superseded";
+        e.reason = e.op === "set_value" ? "value was changed by someone else (version 2, expected 1)" : e.op === "set_team" ? `unknown team '${e.team}'` : e.op === "assign_team" ? "only members of Team Beta can reassign or release this record" : "candidate is already superseded";
         if (e.op === "set_value") e.current = { value: "Changed by Bob", version: 2, updated_by: "bob", updated_at: "2026-12-11T10:00:00Z" };
         continue;
       }
@@ -591,6 +756,10 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
         if (e.team) memberLists.set(e.team, [...(memberLists.get(e.team) ?? []), sanitizeUser(user())]);
       }
       if (e.op === "set_value") writeStored(e.entity!, e.record!, fieldById(e.field!)!, e.to ?? null);
+      if (e.op === "assign_team") {
+        ownTeams.set(`${e.entity}|${e.record}`, e.team ?? null);
+        refreshTeamCells(); // a proposal's team is also what its project inherits
+      }
       if (e.op === "define_field") fields.push({ ...e.fieldDef!, pending: false });
       if (e.op === "add_choices") {
         const d = fields.find((f) => f.id === e.field);
@@ -618,7 +787,7 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
       .filter((e) => e.state === "conflict")
       .map((e): ConflictView => {
         const rec = e.record && e.entity ? brief(SINGULAR[e.entity], e.record) : null;
-        const kindMap = { set_value: "set_value", define_field: "define_field", add_choices: "add_choices", decide_match: "decide_match", create_match: "create_match", undo_merge: "undo_merge", set_team: "set_team" } as const;
+        const kindMap = { set_value: "set_value", define_field: "define_field", add_choices: "add_choices", decide_match: "decide_match", create_match: "create_match", undo_merge: "undo_merge", set_team: "set_team", assign_team: "assign_team" } as const;
         const cand = e.candidate ? candidateDefs.find((c) => c.id === e.candidate) : null;
         return {
           entry_id: e.id,
@@ -745,6 +914,13 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
         e.willConflict = false;
         return "requeued";
       }
+      case "assign_team":
+        return assignTeams(args.entity, args.ids, args.teamKey ?? null);
+      case "record_team_info":
+        return (args.ids as string[]).map((rid) => {
+          if (!recOf(args.entity, rid)) throw `unknown ${SINGULAR[args.entity as Entity]} ${rid}`;
+          return teamInfo(args.entity, rid);
+        });
       case "list_teams":
         return teamViews();
       case "my_teams":
@@ -830,7 +1006,7 @@ export function createEditing(opts: { data: Data; me: string; user?: () => strin
     }
   }
 
-  return { handle, sim, isMember, isSnapshotMember: (teamKey: string) => snapshotTeams().includes(teamKey), peerSim, peerMarks, entries, ingest, pendingMarks, effectivePi, summary, candidateDefs, openCandidates: () => candidateDefs.filter((c) => c.status === "open").length };
+  return { handle, sim, isMember, isSnapshotMember: (teamKey: string) => snapshotTeams().includes(teamKey), peerSim, peerTeamSim, peerMarks, teamOverlay, entries, ingest, pendingMarks, effectivePi, summary, candidateDefs, openCandidates: () => candidateDefs.filter((c) => c.status === "open").length };
 }
 
 export type MockEditing = ReturnType<typeof createEditing>;
