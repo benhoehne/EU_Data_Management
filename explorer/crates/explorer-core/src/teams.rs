@@ -9,8 +9,10 @@
 use rusqlite::Connection;
 use serde::Serialize;
 
+use crate::changeset::Operation;
 use crate::error::Result;
 use crate::fields::{table_exists, FieldDef};
+use crate::pending::{EntryState, PendingQueue};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Team {
@@ -62,6 +64,39 @@ pub fn members_of(conn: &Connection, team_key: &str) -> Result<Vec<String>> {
 }
 
 pub fn is_member(conn: &Connection, team_key: &str, user: &str) -> Result<bool> {
+    is_member_with(conn, team_key, user, None)
+}
+
+/// A membership that is queued but not yet in the snapshot (contract v1.6, `set_team`):
+/// `None` = nothing pending, `Some(None)` = the user will leave every team, `Some(Some(key))` =
+/// the user will be in exactly that team (joining removes every other membership).
+pub type PendingTeam<'a> = Option<Option<&'a str>>;
+
+/// The effect of the user's own queued `set_team` entries (the last one that is not a conflict
+/// wins, as in the ingest order); `None` when nothing is pending.
+pub fn pending_team(queue: &PendingQueue) -> PendingTeam<'_> {
+    queue
+        .entries()
+        .iter()
+        .filter(|e| !matches!(e.state, EntryState::Conflict(_)))
+        .filter_map(|e| match &e.operation {
+            Operation::SetTeam { team_key } => Some(team_key.as_deref()),
+            _ => None,
+        })
+        .next_back()
+}
+
+/// Membership with a pending `set_team` taken into account: a pending join makes the user a
+/// member of that team only, a pending leave of none. Without one, the snapshot decides.
+pub fn is_member_with(
+    conn: &Connection,
+    team_key: &str,
+    user: &str,
+    pending: PendingTeam<'_>,
+) -> Result<bool> {
+    if let Some(team) = pending {
+        return Ok(team == Some(team_key));
+    }
     let wanted = user_key(user);
     Ok(members_of(conn, team_key)?
         .iter()
@@ -90,6 +125,16 @@ fn label_or_key(conn: &Connection, team_key: &str) -> Result<String> {
 /// Contract v1.4: a personal field (`owner_user` set) can only be changed by its creator; a
 /// member of the creator's team is refused like everybody else.
 pub fn edit_refusal(conn: &Connection, def: &FieldDef, user: &str) -> Result<Option<String>> {
+    edit_refusal_with(conn, def, user, None)
+}
+
+/// [`edit_refusal`] with a pending membership (own queued `set_team`, or a peer's, see `peer.rs`).
+pub fn edit_refusal_with(
+    conn: &Connection,
+    def: &FieldDef,
+    user: &str,
+    pending: PendingTeam<'_>,
+) -> Result<Option<String>> {
     if let Some(owner) = def.owner_user.as_deref() {
         if user_key(owner) == user_key(user) {
             return Ok(None);
@@ -99,7 +144,7 @@ pub fn edit_refusal(conn: &Connection, def: &FieldDef, user: &str) -> Result<Opt
     let Some(team_key) = def.team_key.as_deref() else {
         return Ok(None);
     };
-    if is_member(conn, team_key, user)? {
+    if is_member_with(conn, team_key, user, pending)? {
         return Ok(None);
     }
     Ok(Some(format!(
@@ -140,6 +185,17 @@ pub fn field_scope(
     owner_user: Option<&str>,
     user: &str,
 ) -> Result<FieldScope> {
+    field_scope_with(conn, team_key, owner_user, user, None)
+}
+
+/// [`field_scope`] with the user's pending membership (own queued `set_team`).
+pub fn field_scope_with(
+    conn: &Connection,
+    team_key: Option<&str>,
+    owner_user: Option<&str>,
+    user: &str,
+    pending: PendingTeam<'_>,
+) -> Result<FieldScope> {
     if let Some(owner) = owner_user {
         return Ok(if user_key(owner) == user_key(user) {
             FieldScope::MyPersonal
@@ -149,7 +205,7 @@ pub fn field_scope(
     }
     Ok(match team_key {
         None => FieldScope::Shared,
-        Some(team) if is_member(conn, team, user)? => FieldScope::MyTeam,
+        Some(team) if is_member_with(conn, team, user, pending)? => FieldScope::MyTeam,
         Some(_) => FieldScope::OtherTeam,
     })
 }
@@ -183,6 +239,65 @@ pub fn team_views(conn: &Connection, user: &str) -> Result<Vec<TeamView>> {
         .collect()
 }
 
+/// Where the current user stands (Settings > Team): the snapshot's membership and what is queued.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TeamState {
+    /// The team the snapshot says the user is in (the first if the operator put them in several).
+    pub current: Option<String>,
+    /// A `set_team` is queued or sent but not yet in the snapshot.
+    pub pending: bool,
+    /// What the pending change leads to (`None` = leave); meaningful when `pending`.
+    pub pending_team: Option<String>,
+    /// `pending_team` when something is pending, else `current`: the membership the app assumes.
+    pub effective: Option<String>,
+}
+
+pub fn team_state(conn: &Connection, queue: &PendingQueue) -> Result<TeamState> {
+    let current = teams_of(conn, queue.user())?
+        .into_iter()
+        .next()
+        .map(|t| t.key);
+    let pending = pending_team(queue);
+    let pending_team = pending.flatten().map(str::to_string);
+    let effective = match pending {
+        Some(_) => pending_team.clone(),
+        None => current.clone(),
+    };
+    Ok(TeamState {
+        current,
+        pending: pending.is_some(),
+        pending_team,
+        effective,
+    })
+}
+
+/// Names Settings offers (contract v1.6, "Known names"): the team members as the operator wrote
+/// them and the authors of changesets the operator ingested (`applied`, `partial`, `conflict`),
+/// one entry per `user_key` (the operator's spelling wins), sorted case-insensitively.
+pub fn known_names(conn: &Connection) -> Result<Vec<String>> {
+    let mut by_key: std::collections::BTreeMap<String, String> = Default::default();
+    if table_exists(conn, "team_members")? {
+        let mut statement = conn.prepare("SELECT DISTINCT \"user\" FROM team_members")?;
+        for name in statement.query_map([], |r| r.get::<_, String>(0))? {
+            let name = name?;
+            by_key.entry(user_key(&name)).or_insert(name);
+        }
+    }
+    if table_exists(conn, "applied_changesets")? {
+        let mut statement = conn.prepare(
+            "SELECT DISTINCT author FROM applied_changesets \
+             WHERE author IS NOT NULL AND status IN ('applied', 'partial', 'conflict')",
+        )?;
+        for name in statement.query_map([], |r| r.get::<_, String>(0))? {
+            let name = name?;
+            by_key.entry(user_key(&name)).or_insert(name);
+        }
+    }
+    let mut names: Vec<String> = by_key.into_values().collect();
+    names.sort_by_key(|n| (n.to_lowercase(), n.clone()));
+    Ok(names)
+}
+
 /// What the views say about the ownership of a field. Everything is `None` for a shared field,
 /// so the JSON of a shared field is the one of older versions.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -202,6 +317,17 @@ pub fn field_access(
     owner_user: Option<&str>,
     user: Option<&str>,
 ) -> Result<FieldAccess> {
+    field_access_with(conn, team_key, owner_user, user, None)
+}
+
+/// [`field_access`] with the user's pending membership (own queued `set_team`).
+pub fn field_access_with(
+    conn: &Connection,
+    team_key: Option<&str>,
+    owner_user: Option<&str>,
+    user: Option<&str>,
+    pending: PendingTeam<'_>,
+) -> Result<FieldAccess> {
     if team_key.is_none() && owner_user.is_none() {
         return Ok(FieldAccess::default());
     }
@@ -211,7 +337,7 @@ pub fn field_access(
     };
     let (editable_by_me, scope) = match user {
         Some(user) => {
-            let scope = field_scope(conn, team_key, owner_user, user)?;
+            let scope = field_scope_with(conn, team_key, owner_user, user, pending)?;
             (Some(scope.editable()), Some(scope))
         }
         None => (None, None),

@@ -62,6 +62,12 @@ fn team_fields_have_the_optional_keys_and_global_fields_do_not() {
     assert_eq!(views[1]["mine"], false);
     let mine = serde_json::to_value(teams_of(&conn, "alice").unwrap()).unwrap();
     same(&shapes, "Team", &mine[0]);
+    // B11: where the user stands (Settings > Team)
+    let queue = PendingQueue::open(&tmp.path().join("appdata"), "alice").unwrap();
+    let state =
+        serde_json::to_value(explorer_core::teams::team_state(&conn, &queue).unwrap()).unwrap();
+    same(&shapes, "TeamState", &state);
+    assert_eq!(state["current"], "team_a");
 
     // column chooser
     let meta = serde_json::to_value(view_meta(&conn, Entity::Proposals, fixture_db::ORG).unwrap())

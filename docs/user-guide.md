@@ -338,8 +338,8 @@ Fields cannot be deleted in the app. Ask the operator to archive one.
 3. Send. Everyone sees the new value after the operator's next run. Values cannot be renamed or removed.
 
 ### Teams
-Teams organise the fields. The operator keeps the list of teams and their members; the app shows it from
-the snapshot. If your snapshot has no teams, none of this appears and all fields are shared. A field belongs either to **one team** or to nobody in particular (a **shared** field such
+Teams organise the fields. The operator creates the teams; you join one yourself in Settings (below). The
+app shows teams and members from the snapshot. If your snapshot has no teams, none of this appears and all fields are shared. A field belongs either to **one team** or to nobody in particular (a **shared** field such
 as PI, which everyone can change).
 
 - In the inspector, **My team: …** comes first (one section for each team you are in), then **Shared
@@ -349,22 +349,30 @@ as PI, which everyone can change).
   tick **Show other teams' fields** to list them (the label reads **Show other teams' and personal fields**
   when other people's personal fields exist too). The choice stays on your computer, nothing is deleted
   or unticked, and the export contains the columns you see.
-- Choose who you are in **Settings** under **Your name**: pick yourself from the member list (each entry
-  shows the team or teams), or **Other…** to type a name if you are in no team. Settings then shows
-  "Your teams: …". The name is also how others see your edits, and it decides which team fields you can
-  change. If you are in no team, all team fields are read-only for you, you can still change shared fields,
-  and **Add field…** offers only **Shared (all)**.
+- Choose who you are in **Settings** under **Your name**: pick yourself from the list of known names (team
+  members and everyone whose changes the operator has already published; a member's entry shows the team),
+  or choose **New name…** and type your name once if you are new. The name is also how others see your
+  edits, and it decides which team fields you can change.
+- Join a team in **Settings** under **Team**: choose one of the published teams, or **No team**. You are in
+  **one team at a time**: choosing another team leaves the current one, and you can switch or leave later.
+  Your choice is a change like any other: Settings shows "Pending – applies after sending", the inspector
+  marks your team "pending – applies after sending", and the choice is sent with your other changes
+  (**Send changes**, ⌘S / Ctrl+S). Until it is sent you can already edit the fields of the team you chose
+  (they are marked pending too); once the operator has published the next snapshot, everyone sees you as
+  a member. Only teams the operator has created can be chosen; if a team does not exist (any more), the
+  change comes back under **Conflicts** and can be discarded. If you are in no team, all team fields are
+  read-only for you, you can still change shared fields, and **Add field…** offers only **Shared (all)**.
 - There are **no logins**. The check protects against mistakes, not against someone who types another
   member's name. If an edit of a team field still reaches the operator from a non-member (for example from an
   older app version), it appears under **Conflicts** with the reason and can only be discarded.
 
-If you are missing from your team's member list, ask the operator.
+If your name or team is wrong in the list, pick the right one in Settings; the operator can also correct it.
 
 ![Inspector of a member of Team Alpha: "My team: Team Alpha", "My fields" (personal fields), "Shared fields" and the folded "Other team: Team Beta".](images/user-guide/teams-inspector.png)
 
 ![The Columns panel with the groups of your team, "My fields" and the option "Show other teams' fields".](images/user-guide/teams-columns.png)
 
-![Settings with the name picker (members and their teams) and "Your teams: Team Alpha".](images/user-guide/teams-settings.png)
+![Settings with the name picker (known names and their teams) and the Team choice.](images/user-guide/teams-settings.png)
 
 ### Personal fields
 Every user can create **personal fields**, also users who are in no team. Only the creator can change the
@@ -499,7 +507,7 @@ Settings is a small window of its own. Its sections:
   headings of Excel and CSV exports. Data from the portal, your own entries and some technical messages
   (for example the reason text in **Conflicts**) are not translated.
 - **Shared folder** and **Your name**: see [3](#3-first-start). With teams, **Your name** is a list of
-  the published members (plus **Other…**) and shows your team(s); see [Teams](#teams).
+  the known names (plus **New name…**) and **Team** lets you join or leave a team; see [Teams](#teams).
 - **CSV export**: see [5](#5-export).
 - **Snapshot**: **Reload snapshot**, and details of the data you are looking at.
 - **Update**: **Check for update**, **Install update** and **Check for updates automatically**; see
@@ -548,7 +556,7 @@ Open **Settings…** › **General** › **Language** and choose it. **System de
 language and shows English if that is not Deutsch, Français or Español.
 
 **I cannot change a field ("Only members of … can change this field").**
-It belongs to a team you are not in. Check **Your name** in Settings, or ask the operator to add you.
+It belongs to a team you are not in. Check **Your name** and **Team** in Settings (join the team there), or ask the operator.
 
 **My change is not visible yet.**
 Sent changes appear for everyone only after the operator's next run (usually weekly). Until then

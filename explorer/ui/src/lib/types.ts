@@ -417,7 +417,8 @@ export type ConflictKind =
   | "add_choices"
   | "decide_match"
   | "create_match"
-  | "undo_merge";
+  | "undo_merge"
+  | "set_team";
 export type ConflictAction = "reapply_on_current" | "discard";
 
 export interface Signal {
@@ -509,6 +510,18 @@ export interface PiSuggestion {
 export interface Team {
   key: string;
   label: string;
+}
+
+/** B11 (contract v1.6): where the user stands: the snapshot's team and a queued join/leave (`team_status`). */
+export interface TeamState {
+  /** The team the snapshot says the user is in. */
+  current: string | null;
+  /** A `set_team` is queued or sent but not yet in the snapshot. */
+  pending: boolean;
+  /** What the pending change leads to (`null` = leave); meaningful when `pending`. */
+  pending_team: string | null;
+  /** `pending_team` when something is pending, else `current`: the membership the app assumes. */
+  effective: string | null;
 }
 
 /** A team with its members as the operator wrote them; `mine` = the name in Settings is a member. */

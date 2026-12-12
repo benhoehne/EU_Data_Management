@@ -5,7 +5,7 @@
 // good enough to exercise the screens. It is never part of the production bundle (see main.ts).
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
-import { createEditing, isMockOwner, MOCK_PERSONAL_OWNER, MOCK_TEAMS, teamsOfUser } from "./editing";
+import { createEditing, isMockOwner, MOCK_PERSONAL_OWNER, MOCK_TEAMS } from "./editing";
 import type {
   Cell,
   Column,
@@ -317,8 +317,9 @@ export function createBackend(options: MockOptions = {}) {
             inherited_from: null,
             team_key: team.key,
             team_label: team.label,
-            editable_by_me: teamsOfUser(state.settings.user).some((t) => t.key === team.key),
-            scope: (teamsOfUser(state.settings.user).some((t) => t.key === team.key) ? "my_team" : "other_team") as FieldScope,
+            // the record detail (get_record) reads the snapshot only, like the core's `record_detail_as`
+            editable_by_me: editing.isSnapshotMember(team.key),
+            scope: (editing.isSnapshotMember(team.key) ? "my_team" : "other_team") as FieldScope,
           };
         }),
         {
@@ -342,6 +343,7 @@ export function createBackend(options: MockOptions = {}) {
   function handler(cmd: string, args: any): unknown {
     calls.push({ cmd, args });
     const edited = editing.handle(cmd, args);
+    if (cmd === "set_team") void emit("team-changed").catch(() => undefined); // the shell tells the main window, as for a name change
     if (edited !== undefined) return edited;
     switch (cmd) {
       case "get_settings":

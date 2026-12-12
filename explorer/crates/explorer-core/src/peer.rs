@@ -40,7 +40,7 @@ use crate::fields::{encode_value, find_field, stored_value, table_exists, FieldD
 use crate::fsutil::sanitize_user;
 use crate::matches::resolve_record;
 use crate::snapshot::data_root;
-use crate::teams::edit_refusal;
+use crate::teams::{edit_refusal_with, load_teams, user_key};
 
 /// Files above this size are ignored (the operator's cap is 10 MiB; the app is stricter).
 pub const MAX_PEER_FILE_BYTES: u64 = 1024 * 1024;
@@ -347,6 +347,10 @@ pub fn predict_traced(
     let mut records: HashMap<(EntityType, String), Option<String>> = HashMap::new();
     let mut cells: HashMap<(&'static str, String, String), CellState> = HashMap::new();
     let mut authors: HashSet<String> = HashSet::new();
+    // contract v1.6: a peer's `set_team` (in ingest order) is that peer's membership for the
+    // peer's later operations; an unknown team changes nothing (a conflict at ingest)
+    let known_teams: HashSet<String> = load_teams(conn)?.into_iter().map(|t| t.key).collect();
+    let mut joined: HashMap<String, Option<String>> = HashMap::new();
     let mut files = 0usize;
     // sort by id as well so the "own" skip below never depends on the file system order
     for cs in changesets {
@@ -366,6 +370,12 @@ pub fn predict_traced(
                     status,
                 })
             };
+            if let Operation::SetTeam { team_key } = operation {
+                if team_key.as_ref().is_none_or(|k| known_teams.contains(k)) {
+                    joined.insert(user_key(&cs.author), team_key.clone());
+                }
+                continue;
+            }
             let Operation::SetValue {
                 entity_type,
                 entity_id,
@@ -390,7 +400,13 @@ pub fn predict_traced(
             };
             if !field.is_editable()
                 || field.entity_type != *entity_type
-                || edit_refusal(conn, &field, &cs.author)?.is_some()
+                || edit_refusal_with(
+                    conn,
+                    &field,
+                    &cs.author,
+                    joined.get(&user_key(&cs.author)).map(Option::as_deref),
+                )?
+                .is_some()
             {
                 note("conflict");
                 continue;

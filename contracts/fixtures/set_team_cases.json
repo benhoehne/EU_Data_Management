@@ -1,0 +1,623 @@
+{
+  "description": "Parity cases for the set_team operation (contract v1.6, contracts/schema.md). Python ingest (sync/tests/test_set_team.py) and the Rust peer prediction (explorer-core/src/peer.rs tests) run them. Each case: changesets (given unsorted; apply in the order (created_at, changeset_id), operations in order), expected per-operation status in that order, the team_members that exist afterwards ([team, user], sorted) and the cells that exist afterwards (all cells start empty; every set_value has base 0). Synthetic data only.",
+  "entities": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002"
+  ],
+  "teams": {
+    "team_a": [
+      "alice",
+      "Erin Example"
+    ],
+    "team_b": [
+      "bob"
+    ]
+  },
+  "fields": [
+    {
+      "id": "00000000-0000-4000-8000-000000000021",
+      "entity_type": "proposal",
+      "key": "review_a",
+      "type": "text",
+      "team": "team_a"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000022",
+      "entity_type": "proposal",
+      "key": "review_b",
+      "type": "text",
+      "team": "team_b"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000023",
+      "entity_type": "proposal",
+      "key": "note",
+      "type": "text"
+    }
+  ],
+  "cases": [
+    {
+      "name": "join_then_edit_in_one_changeset",
+      "description": "a join is applied before later operations of the same changeset",
+      "changesets": [
+        {
+          "changeset_id": "01900000-0000-7000-8000-000000000001",
+          "author": "carol",
+          "created_at": "2026-04-01T10:00:00Z",
+          "operations": [
+            {
+              "op": "set_team",
+              "team_key": "team_a"
+            },
+            {
+              "op": "set_value",
+              "entity_type": "proposal",
+              "entity_id": "00000000-0000-4000-8000-000000000001",
+              "field_id": "00000000-0000-4000-8000-000000000021",
+              "base_value_version": 0,
+              "value": "x"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "ops": [
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000001",
+            "op_index": 0,
+            "status": "applied"
+          },
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000001",
+            "op_index": 1,
+            "status": "applied"
+          }
+        ],
+        "members": [
+          [
+            "team_a",
+            "Erin Example"
+          ],
+          [
+            "team_a",
+            "alice"
+          ],
+          [
+            "team_a",
+            "carol"
+          ],
+          [
+            "team_b",
+            "bob"
+          ]
+        ],
+        "values": [
+          {
+            "entity_id": "00000000-0000-4000-8000-000000000001",
+            "field_id": "00000000-0000-4000-8000-000000000021",
+            "value": "x",
+            "version": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "edit_before_join_is_a_conflict",
+      "description": "the edit comes first: carol is no member yet",
+      "changesets": [
+        {
+          "changeset_id": "01900000-0000-7000-8000-000000000002",
+          "author": "carol",
+          "created_at": "2026-04-01T10:00:00Z",
+          "operations": [
+            {
+              "op": "set_value",
+              "entity_type": "proposal",
+              "entity_id": "00000000-0000-4000-8000-000000000001",
+              "field_id": "00000000-0000-4000-8000-000000000021",
+              "base_value_version": 0,
+              "value": "x"
+            },
+            {
+              "op": "set_team",
+              "team_key": "team_a"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "ops": [
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000002",
+            "op_index": 0,
+            "status": "conflict"
+          },
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000002",
+            "op_index": 1,
+            "status": "applied"
+          }
+        ],
+        "members": [
+          [
+            "team_a",
+            "Erin Example"
+          ],
+          [
+            "team_a",
+            "alice"
+          ],
+          [
+            "team_a",
+            "carol"
+          ],
+          [
+            "team_b",
+            "bob"
+          ]
+        ],
+        "values": []
+      }
+    },
+    {
+      "name": "join_in_an_earlier_changeset",
+      "description": "join in one changeset, edit in a later one",
+      "changesets": [
+        {
+          "changeset_id": "01900000-0000-7000-8000-000000000003",
+          "author": "carol",
+          "created_at": "2026-04-01T10:01:00Z",
+          "operations": [
+            {
+              "op": "set_value",
+              "entity_type": "proposal",
+              "entity_id": "00000000-0000-4000-8000-000000000001",
+              "field_id": "00000000-0000-4000-8000-000000000021",
+              "base_value_version": 0,
+              "value": "x"
+            }
+          ]
+        },
+        {
+          "changeset_id": "01900000-0000-7000-8000-000000000004",
+          "author": "carol",
+          "created_at": "2026-04-01T10:00:00Z",
+          "operations": [
+            {
+              "op": "set_team",
+              "team_key": "team_a"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "ops": [
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000004",
+            "op_index": 0,
+            "status": "applied"
+          },
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000003",
+            "op_index": 0,
+            "status": "applied"
+          }
+        ],
+        "members": [
+          [
+            "team_a",
+            "Erin Example"
+          ],
+          [
+            "team_a",
+            "alice"
+          ],
+          [
+            "team_a",
+            "carol"
+          ],
+          [
+            "team_b",
+            "bob"
+          ]
+        ],
+        "values": [
+          {
+            "entity_id": "00000000-0000-4000-8000-000000000001",
+            "field_id": "00000000-0000-4000-8000-000000000021",
+            "value": "x",
+            "version": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "changesets_in_created_at_order",
+      "description": "listed unsorted: the edit (earlier created_at) precedes the join",
+      "changesets": [
+        {
+          "changeset_id": "01900000-0000-7000-8000-000000000005",
+          "author": "carol",
+          "created_at": "2026-04-01T10:02:00Z",
+          "operations": [
+            {
+              "op": "set_team",
+              "team_key": "team_a"
+            }
+          ]
+        },
+        {
+          "changeset_id": "01900000-0000-7000-8000-000000000006",
+          "author": "carol",
+          "created_at": "2026-04-01T10:01:00Z",
+          "operations": [
+            {
+              "op": "set_value",
+              "entity_type": "proposal",
+              "entity_id": "00000000-0000-4000-8000-000000000001",
+              "field_id": "00000000-0000-4000-8000-000000000021",
+              "base_value_version": 0,
+              "value": "x"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "ops": [
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000006",
+            "op_index": 0,
+            "status": "conflict"
+          },
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000005",
+            "op_index": 0,
+            "status": "applied"
+          }
+        ],
+        "members": [
+          [
+            "team_a",
+            "Erin Example"
+          ],
+          [
+            "team_a",
+            "alice"
+          ],
+          [
+            "team_a",
+            "carol"
+          ],
+          [
+            "team_b",
+            "bob"
+          ]
+        ],
+        "values": []
+      }
+    },
+    {
+      "name": "switching_removes_from_the_other_team",
+      "description": "one team at a time: alice moves to team_b and loses team_a",
+      "changesets": [
+        {
+          "changeset_id": "01900000-0000-7000-8000-000000000007",
+          "author": "alice",
+          "created_at": "2026-04-01T10:00:00Z",
+          "operations": [
+            {
+              "op": "set_team",
+              "team_key": "team_b"
+            },
+            {
+              "op": "set_value",
+              "entity_type": "proposal",
+              "entity_id": "00000000-0000-4000-8000-000000000001",
+              "field_id": "00000000-0000-4000-8000-000000000021",
+              "base_value_version": 0,
+              "value": "x"
+            },
+            {
+              "op": "set_value",
+              "entity_type": "proposal",
+              "entity_id": "00000000-0000-4000-8000-000000000001",
+              "field_id": "00000000-0000-4000-8000-000000000022",
+              "base_value_version": 0,
+              "value": "y"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "ops": [
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000007",
+            "op_index": 0,
+            "status": "applied"
+          },
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000007",
+            "op_index": 1,
+            "status": "conflict"
+          },
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000007",
+            "op_index": 2,
+            "status": "applied"
+          }
+        ],
+        "members": [
+          [
+            "team_a",
+            "Erin Example"
+          ],
+          [
+            "team_b",
+            "alice"
+          ],
+          [
+            "team_b",
+            "bob"
+          ]
+        ],
+        "values": [
+          {
+            "entity_id": "00000000-0000-4000-8000-000000000001",
+            "field_id": "00000000-0000-4000-8000-000000000022",
+            "value": "y",
+            "version": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "leave_removes_membership",
+      "description": "null leaves; the team field is then refused",
+      "changesets": [
+        {
+          "changeset_id": "01900000-0000-7000-8000-000000000008",
+          "author": "alice",
+          "created_at": "2026-04-01T10:00:00Z",
+          "operations": [
+            {
+              "op": "set_team",
+              "team_key": null
+            },
+            {
+              "op": "set_value",
+              "entity_type": "proposal",
+              "entity_id": "00000000-0000-4000-8000-000000000001",
+              "field_id": "00000000-0000-4000-8000-000000000021",
+              "base_value_version": 0,
+              "value": "x"
+            },
+            {
+              "op": "set_value",
+              "entity_type": "proposal",
+              "entity_id": "00000000-0000-4000-8000-000000000001",
+              "field_id": "00000000-0000-4000-8000-000000000023",
+              "base_value_version": 0,
+              "value": "n"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "ops": [
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000008",
+            "op_index": 0,
+            "status": "applied"
+          },
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000008",
+            "op_index": 1,
+            "status": "conflict"
+          },
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000008",
+            "op_index": 2,
+            "status": "applied"
+          }
+        ],
+        "members": [
+          [
+            "team_a",
+            "Erin Example"
+          ],
+          [
+            "team_b",
+            "bob"
+          ]
+        ],
+        "values": [
+          {
+            "entity_id": "00000000-0000-4000-8000-000000000001",
+            "field_id": "00000000-0000-4000-8000-000000000023",
+            "value": "n",
+            "version": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "unknown_team_is_a_conflict",
+      "description": "a team the operator did not create",
+      "changesets": [
+        {
+          "changeset_id": "01900000-0000-7000-8000-000000000009",
+          "author": "carol",
+          "created_at": "2026-04-01T10:00:00Z",
+          "operations": [
+            {
+              "op": "set_team",
+              "team_key": "nope"
+            },
+            {
+              "op": "set_value",
+              "entity_type": "proposal",
+              "entity_id": "00000000-0000-4000-8000-000000000001",
+              "field_id": "00000000-0000-4000-8000-000000000023",
+              "base_value_version": 0,
+              "value": "n"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "ops": [
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000009",
+            "op_index": 0,
+            "status": "conflict"
+          },
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000009",
+            "op_index": 1,
+            "status": "applied"
+          }
+        ],
+        "members": [
+          [
+            "team_a",
+            "Erin Example"
+          ],
+          [
+            "team_a",
+            "alice"
+          ],
+          [
+            "team_b",
+            "bob"
+          ]
+        ],
+        "values": [
+          {
+            "entity_id": "00000000-0000-4000-8000-000000000001",
+            "field_id": "00000000-0000-4000-8000-000000000023",
+            "value": "n",
+            "version": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "same_team_and_leave_without_team_are_noops",
+      "description": "nothing changes",
+      "changesets": [
+        {
+          "changeset_id": "01900000-0000-7000-8000-000000000010",
+          "author": "alice",
+          "created_at": "2026-04-01T10:00:00Z",
+          "operations": [
+            {
+              "op": "set_team",
+              "team_key": "team_a"
+            }
+          ]
+        },
+        {
+          "changeset_id": "01900000-0000-7000-8000-000000000011",
+          "author": "carol",
+          "created_at": "2026-04-01T10:01:00Z",
+          "operations": [
+            {
+              "op": "set_team",
+              "team_key": null
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "ops": [
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000010",
+            "op_index": 0,
+            "status": "noop"
+          },
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000011",
+            "op_index": 0,
+            "status": "noop"
+          }
+        ],
+        "members": [
+          [
+            "team_a",
+            "Erin Example"
+          ],
+          [
+            "team_a",
+            "alice"
+          ],
+          [
+            "team_b",
+            "bob"
+          ]
+        ],
+        "values": []
+      }
+    },
+    {
+      "name": "names_compare_like_members",
+      "description": "member \"Erin Example\" is the author Erin_Example: the old row is removed",
+      "changesets": [
+        {
+          "changeset_id": "01900000-0000-7000-8000-000000000012",
+          "author": "Erin_Example",
+          "created_at": "2026-04-01T10:00:00Z",
+          "operations": [
+            {
+              "op": "set_team",
+              "team_key": "team_b"
+            },
+            {
+              "op": "set_value",
+              "entity_type": "proposal",
+              "entity_id": "00000000-0000-4000-8000-000000000002",
+              "field_id": "00000000-0000-4000-8000-000000000022",
+              "base_value_version": 0,
+              "value": "z"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "ops": [
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000012",
+            "op_index": 0,
+            "status": "applied"
+          },
+          {
+            "changeset_id": "01900000-0000-7000-8000-000000000012",
+            "op_index": 1,
+            "status": "applied"
+          }
+        ],
+        "members": [
+          [
+            "team_a",
+            "alice"
+          ],
+          [
+            "team_b",
+            "Erin_Example"
+          ],
+          [
+            "team_b",
+            "bob"
+          ]
+        ],
+        "values": [
+          {
+            "entity_id": "00000000-0000-4000-8000-000000000002",
+            "field_id": "00000000-0000-4000-8000-000000000022",
+            "value": "z",
+            "version": 1
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -18,7 +18,9 @@ use explorer_core::query::Entity;
 use explorer_core::reconcile::{
     conflict_views, resolve_conflict, ConflictAction, ConflictView, Resolution,
 };
-use explorer_core::teams::{team_views, teams_of, Team, TeamView};
+use explorer_core::teams::{
+    known_names, team_state, team_views, teams_of, Team, TeamState, TeamView,
+};
 use explorer_core::Error;
 use rusqlite::Connection;
 use serde::Serialize;
@@ -131,7 +133,9 @@ pub async fn dismiss_held_outcomes(app: AppHandle) -> CmdResult<usize> {
 /// Forget unsent changes (not sent ones: those are with the operator).
 #[tauri::command]
 pub async fn discard_pending(app: AppHandle, ids: Vec<String>) -> CmdResult<usize> {
-    with_queue(app, true, move |_, _, _, queue| {
+    with_queue(app, true, move |conn, _, _, queue| {
+        // a queued team change stays while edits behind it need it (contract v1.6)
+        explorer_core::edit::check_discard(conn, queue, &ids).map_err(err)?;
         for id in &ids {
             match queue.get(id) {
                 Some(entry) if entry.state.is_unsent() => {}
@@ -449,6 +453,51 @@ pub async fn my_teams(app: AppHandle) -> CmdResult<Vec<Team>> {
         teams_of(conn, &state.user()).map_err(err)
     })
     .await
+}
+
+/// Names Settings offers for "Your name": team members and authors of ingested changesets
+/// (contract v1.6). Empty without a snapshot.
+#[tauri::command]
+pub async fn list_known_names(app: AppHandle) -> CmdResult<Vec<String>> {
+    let state = app.state::<AppState>();
+    if state.current.lock().expect("current lock").is_none() {
+        return Ok(Vec::new());
+    }
+    with_snapshot(app, |conn, _, _| known_names(conn).map_err(err)).await
+}
+
+/// The team of the current user: the snapshot's and a queued `set_team` (Settings > Team).
+#[tauri::command]
+pub async fn team_status(app: AppHandle) -> CmdResult<TeamState> {
+    let state = app.state::<AppState>();
+    if state.current.lock().expect("current lock").is_none() {
+        return Ok(TeamState {
+            current: None,
+            pending: false,
+            pending_team: None,
+            effective: None,
+        });
+    }
+    with_queue(app, false, |conn, _, _, queue| {
+        team_state(conn, queue).map_err(err)
+    })
+    .await
+}
+
+/// Join a team (`team_key`) or leave every team (`null`); queued like any change and sent with
+/// the other changes (contract v1.6).
+#[tauri::command]
+pub async fn set_team(app: AppHandle, team_key: Option<String>) -> CmdResult<EditOutcome> {
+    let emitter = app.clone();
+    let outcome = with_queue(app, true, move |conn, snap, _, queue| {
+        Editor::new(conn, queue, snap.seq)
+            .set_team(team_key.as_deref())
+            .map_err(err)
+    })
+    .await?;
+    // the Settings window changed it: the main window re-reads teams, guards and the open record
+    let _ = emitter.emit("team-changed", ());
+    Ok(outcome)
 }
 
 // ----------------------------------------------------------------------------- matches

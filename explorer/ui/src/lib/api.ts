@@ -31,6 +31,7 @@ import type {
   SettingsView,
   SnapshotInfo,
   Team,
+  TeamState,
   TeamView,
   UpdateCheck,
   UpdateOffer,
@@ -91,6 +92,12 @@ export const api = {
   ) => invoke<string[]>("define_field", { entities, key, label, fieldType, choices, team, personal }),
   listTeams: () => invoke<TeamView[]>("list_teams"),
   myTeams: () => invoke<Team[]>("my_teams"),
+  /** B11: names for "Your name" (team members and authors of ingested changesets). */
+  listKnownNames: () => invoke<string[]>("list_known_names"),
+  /** B11: the user's team in the snapshot and a queued join/leave. */
+  teamStatus: () => invoke<TeamState>("team_status"),
+  /** B11: join a team (`null` = leave every team); queued, sent with the other changes. */
+  setTeam: (teamKey: string | null) => invoke<{ outcome: string; entry_id?: string }>("set_team", { teamKey }),
   addChoices: (fieldId: string, values: string[]) => invoke<string[]>("add_choices", { fieldId, values }),
   listCandidates: () => invoke<CandidateGroupEntry[]>("list_candidates"),
   decideCandidate: (candidateId: string, decision: "accept" | "reject") =>

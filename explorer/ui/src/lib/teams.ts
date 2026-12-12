@@ -174,8 +174,12 @@ export function nameKey(name: string): string {
   return (cleaned || "user").toLowerCase();
 }
 
-/** Every distinct member name over all teams, with the teams it belongs to (names that reduce to one key are one member). */
-export function memberChoices(teams: TeamView[]): { name: string; teams: TeamView[] }[] {
+/**
+ * Every known name with the teams it belongs to (names that reduce to one key are one name): the team members
+ * as the operator wrote them, then the other `known` names (authors of published changes, B11). The operator's
+ * spelling wins.
+ */
+export function memberChoices(teams: TeamView[], known: string[] = []): { name: string; teams: TeamView[] }[] {
   const seen = new Map<string, { name: string; teams: TeamView[] }>();
   for (const team of teams) {
     for (const member of team.members) {
@@ -185,5 +189,6 @@ export function memberChoices(teams: TeamView[]): { name: string; teams: TeamVie
       seen.set(key, entry);
     }
   }
+  for (const name of known) if (!seen.has(nameKey(name))) seen.set(nameKey(name), { name, teams: [] });
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
 }

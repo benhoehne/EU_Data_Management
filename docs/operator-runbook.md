@@ -138,6 +138,12 @@ installed 0.0.6 treats a held edit as cleared and shows the current value, which
 lost edit (the author is not told that you decide). Nothing is lost on the data side. The snapshot stays
 readable by every app (`schema_version` 1), so the bump is a policy choice, not a technical need.
 
+**Contract v1.6 (self-service team).** No raise of `min_app_version` is needed. An installed app that
+predates it never sends `set_team` (nothing happens) and shows a snapshot with self-joined members as the
+plain member list; it only cannot offer the team choice, so its users keep being added by you with
+`teams apply`. The operator side must be upgraded **before** a new app sends `set_team`: an older ingest
+rejects such a changeset (schema), and the author sees it as rejected.
+
 ## What the guards stop (phase 6) and what to do
 
 | Guard | Message starts with | Typical cause / action |
@@ -274,7 +280,15 @@ portal-sync fields apply runtime/fields.toml             # apply to the master
   to verify the manifest, not a signature. If `[shared]` or the key is not configured, or the folder
   is unreachable, the check is skipped (a note on stderr) and `cycle` still refuses later.
 
-## Teams: `portal-sync teams apply` (contract v1.3)
+## Teams: `portal-sync teams apply` (contract v1.3, self-service membership v1.6)
+
+**Who does what (since v1.6, plan D18/B11).** The operator **creates teams** and assigns fields to them
+(`teams apply`; a file with teams and no `members` is fine). **Users join and leave themselves** in the
+app (Settings > Team): a `set_team` operation in their changeset, applied by `cycle` in file order before
+the later operations of the same changeset. One team at a time: joining removes the person from any other
+team. Every change is written to `edit_log` as `set_member_team` (author, time, from -> to). An unknown
+team is a conflict for the author. `teams apply` stays for creating teams, assigning fields and
+corrections.
 
 Teams organise fields (plan D18/B9): a field can belong to a team, and only the members of that
 team can change it. Fields without a team (for example `pi`) stay open to everybody. **This is a
@@ -301,7 +315,16 @@ portal-sync teams apply runtime/teams.toml --move-fields      # allow moving a f
 - Idempotent. A team is created (or its label updated), members of the file are added, listed fields
   get `team_key`. One output line per change; `unchanged` lines for what was already as in the file.
 - **Nothing is removed silently.** Members that the database has but the file lacks are only
-  *reported*; `--remove-missing` removes them. A field of another team is refused unless you pass
+  *reported*; `--remove-missing` removes them. **This is what keeps `teams apply` from undoing
+  self-service choices:** a person who joined, switched or left a team in the app (an `edit_log` row
+  `set_member_team` by that name) is **not added again** by the file; a line says
+  `member '...' not added: they chose their team in the app` . A person who joined a team in the app is
+  not in your file, so without `--remove-missing` they stay; with `--remove-missing` **the file wins**: it
+  removes members the file lacks *and* adds people who chose themselves (use it only for a deliberate
+  clean-up or correction). Everyone else is added as before. The file only adds: a person listed under
+  team B who is in team A by the operator's own earlier file is added to B as well (a note line says so);
+  their next `set_team` makes it one team again. Names are compared as the app writes them
+  (`Person 1` = `Person_1`), so a self-joined member is not added a second time. A field of another team is refused unless you pass
   `--move-fields`. A field that is in the team but missing from the file is reported and stays. No
   team, field or value is ever deleted.
 - Refused: portal fields, archived fields, match keys (`pi` stays global). Any error stops the whole

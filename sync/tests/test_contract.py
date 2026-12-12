@@ -140,7 +140,7 @@ def test_sample_changeset_covers_every_operation():
     used = {o["op"] for o in _load(CONTRACTS / "examples/changeset.sample.json")["operations"]}
     assert declared == used == {
         "set_value", "define_field", "archive_field", "decide_match", "create_match", "undo_merge",
-        "add_choices",
+        "add_choices", "set_team",
     }
 
 

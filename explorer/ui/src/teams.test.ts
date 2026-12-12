@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import App from "./App.svelte";
 import { runCommand } from "./lib/commands";
+import { edits } from "./lib/edit.svelte";
+import { teams as teamStore } from "./lib/teams.svelte";
 import { defaultFieldTeam, groupColumns, groupFields, listedColumns, memberChoices, nameKey, teamsOfName } from "./lib/teams";
 import type { Column, EditField, TeamView } from "./lib/types";
 import { resetState, useMock } from "./test/util";
@@ -243,22 +245,23 @@ describe("Settings identity picker", () => {
     await waitFor(() => expect([...pick.options].length).toBeGreaterThan(1));
     expect([...pick.options].map((o) => o.textContent)).toEqual([
       "Alice Example (Team Alpha)",
+      "anna", // B11: an author of published changes is a known name without a team
       "Bob Sample (Team Alpha, Team Beta)",
       "Carol Demo (Team Beta)",
-      "Other…",
+      "New name…",
     ]);
-    // tester is in no team: "Other…" with the free text filled in
+    // tester is unknown: "New name…" with the free text filled in
     await waitFor(() => expect(pick.value).toBe("__other__"));
-    expect(screen.getByLabelText("Other name")).toHaveValue("tester");
-    expect(screen.getByText(/This name is not in any team/)).toBeInTheDocument();
+    expect(screen.getByLabelText("New name")).toHaveValue("tester");
+    expect(screen.getByText("You are not in a team.")).toBeInTheDocument();
     await user.selectOptions(pick, "Bob Sample");
     await waitFor(() => expect(backend.calls.filter((c) => c.cmd === "save_settings").at(-1)?.args.userName).toBe("Bob Sample"));
     expect(await screen.findByText("Your teams: Team Alpha, Team Beta")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Other name")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("New name")).not.toBeInTheDocument();
     expect(screen.getByText(/This is how others see your edits/)).toBeInTheDocument();
     // back to a free-text name
-    await user.selectOptions(pick, "Other…");
-    const other = await screen.findByLabelText("Other name");
+    await user.selectOptions(pick, "New name…");
+    const other = await screen.findByLabelText("New name");
     await user.clear(other);
     await user.type(other, "Someone Else{Tab}");
     await waitFor(() => expect(backend.calls.filter((c) => c.cmd === "save_settings").at(-1)?.args.userName).toBe("Someone Else"));
@@ -274,5 +277,94 @@ describe("Settings identity picker", () => {
     const name = await screen.findByRole("textbox", { name: "Your name" });
     await waitFor(() => expect(name).toHaveValue("tester"));
     expect(screen.queryByRole("combobox", { name: "Your name" })).not.toBeInTheDocument();
+  });
+});
+
+// ---- B11: self-service team (contract v1.6) ----
+describe("self-service team (B11)", () => {
+  function openSettings() {
+    history.replaceState(null, "", "/?window=settings");
+  }
+
+  it("known names list members and other authors once; the operator's spelling wins", () => {
+    const teams = [view("ta", "A", ["Person 1"])];
+    expect(memberChoices(teams, ["Person_1", "anna", "Zed"]).map((c) => [c.name, c.teams.length])).toEqual([["anna", 0], ["Person 1", 1], ["Zed", 0]]);
+  });
+
+  it("Settings offers the published teams and 'No team'; choosing one queues set_team and says it is pending", async () => {
+    openSettings();
+    const backend = useMock({ proposals: 30, projects: 5, settings: { user: "tester" } });
+    const user = userEvent.setup();
+    render(App);
+    const group = await screen.findByRole("group", { name: "Your team" });
+    const radios = within(group).getAllByRole("radio");
+    expect(radios.map((r) => (r.closest("label") as HTMLElement).textContent?.trim())).toEqual(["Team Alpha", "Team Beta", "No team"]);
+    expect(within(group).getByRole("radio", { name: "No team" })).toBeChecked();
+    expect(screen.getByText("You are not in a team.")).toBeInTheDocument();
+    await user.click(within(group).getByRole("radio", { name: "Team Alpha" }));
+    await waitFor(() => expect(backend.calls.filter((c) => c.cmd === "set_team").at(-1)?.args.teamKey).toBe("team_alpha"));
+    expect(await screen.findByText("Pending – applies after sending: join Team Alpha.")).toBeInTheDocument();
+    expect(within(group).getByRole("radio", { name: "Team Alpha" })).toBeChecked();
+    // a second choice replaces the queued one (one team at a time); going back drops it
+    await user.click(within(group).getByRole("radio", { name: "Team Beta" }));
+    expect(await screen.findByText("Pending – applies after sending: join Team Beta.")).toBeInTheDocument();
+    expect(backend.editing.entries.filter((e) => e.op === "set_team")).toHaveLength(1);
+    await user.click(within(group).getByRole("radio", { name: "No team" }));
+    await waitFor(() => expect(screen.getByText("You are not in a team.")).toBeInTheDocument());
+    expect(backend.editing.entries.filter((e) => e.op === "set_team")).toHaveLength(0);
+    // the shell tells the main window after every change
+    expect(backend.calls.filter((c) => c.cmd === "set_team")).toHaveLength(3);
+  });
+
+  it("a user in a team sees it selected and can leave; leaving is pending too", async () => {
+    openSettings();
+    const backend = useMock({ proposals: 30, projects: 5, settings: { user: "Alice Example" } });
+    const user = userEvent.setup();
+    render(App);
+    const group = await screen.findByRole("group", { name: "Your team" });
+    await waitFor(() => expect(within(group).getByRole("radio", { name: "Team Alpha" })).toBeChecked());
+    expect(screen.getByText("Your team: Team Alpha")).toBeInTheDocument();
+    await user.click(within(group).getByRole("radio", { name: "No team" }));
+    expect(await screen.findByText("Pending – applies after sending: leave your team.")).toBeInTheDocument();
+    expect(backend.editing.entries.find((e) => e.op === "set_team")?.team).toBeNull();
+  });
+
+  it("an unknown team is refused with the core's wording", async () => {
+    const backend = useMock({ proposals: 30, projects: 5, settings: { user: "tester" } });
+    await expect(Promise.resolve().then(() => backend.handler("set_team", { teamKey: "team_nope" }))).rejects.toBe("unknown team 'team_nope'");
+  });
+
+  it("the inspector makes the joined team's fields editable at once, marked pending, and the ingest then confirms it", async () => {
+    const backend = useMock({ proposals: 30, projects: 5, settings: { user: "tester" } });
+    const user = userEvent.setup();
+    render(App);
+    await openFirstRow(user);
+    let ins = within(inspector());
+    expect(ins.queryByRole("combobox", { name: "Review state" })).not.toBeInTheDocument(); // read-only before
+    backend.handler("set_team", { teamKey: "team_alpha" }); // chosen in the Settings window
+    await ins.findByRole("heading", { name: /My team: Team Alpha/ });
+    ins = within(inspector());
+    expect(ins.getByText(/pending – applies after sending/)).toBeInTheDocument();
+    const review = await ins.findByRole("combobox", { name: "Review state" });
+    await user.selectOptions(review, "Approved");
+    await waitFor(() => expect(backend.calls.filter((c) => c.cmd === "set_field_value").at(-1)?.args.input).toBe("Approved"));
+    // sent and ingested: the team is the user's in the snapshot, no pending mark any more
+    backend.handler("send_changes", {});
+    backend.editing.ingest();
+    expect(backend.handler("team_status", {})).toMatchObject({ current: "team_alpha", pending: false, effective: "team_alpha" });
+  });
+
+  it("discarding the queued join takes the pending mark and the editing rights away again", async () => {
+    const backend = useMock({ proposals: 30, projects: 5, settings: { user: "tester" } });
+    const user = userEvent.setup();
+    render(App);
+    await openFirstRow(user);
+    backend.handler("set_team", { teamKey: "team_alpha" });
+    await within(inspector()).findByRole("combobox", { name: "Review state" });
+    expect(teamStore.pendingJoin).toBe("team_alpha");
+    await edits.discard([backend.editing.entries.find((e) => e.op === "set_team")!.id]);
+    await waitFor(() => expect(teamStore.pendingJoin).toBeNull());
+    await waitFor(() => expect(within(inspector()).queryByRole("combobox", { name: "Review state" })).not.toBeInTheDocument());
+    expect(within(inspector()).queryByText(/pending – applies after sending/)).not.toBeInTheDocument();
   });
 });

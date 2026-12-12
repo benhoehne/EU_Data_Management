@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://eu-data-management.invalid/contracts/changeset.schema.json",
-  "title": "Changeset (contract format_version 1, frozen G3 2026-12-11; add_choices added in contract v1.2, team on define_field in v1.3, personal on define_field in v1.4; result status held for set_value in v1.5)",
+  "title": "Changeset (contract format_version 1, frozen G3 2026-12-11; add_choices added in contract v1.2, team on define_field in v1.3, personal on define_field in v1.4; result status held for set_value in v1.5, set_team in v1.6)",
   "description": "One file written by the Explorer app to inbox/<user>/ and applied idempotently by the operator ingest (portal-sync). Operations are applied in order. A changeset never contains portal data.",
   "type": "object",
   "additionalProperties": false,
@@ -57,7 +57,8 @@
         { "$ref": "#/$defs/add_choices" },
         { "$ref": "#/$defs/decide_match" },
         { "$ref": "#/$defs/create_match" },
-        { "$ref": "#/$defs/undo_merge" }
+        { "$ref": "#/$defs/undo_merge" },
+        { "$ref": "#/$defs/set_team" }
       ]
     },
     "set_value": {
@@ -169,6 +170,19 @@
         "left_id": { "$ref": "#/$defs/uuid" },
         "right_id": { "$ref": "#/$defs/uuid" },
         "note": { "type": "string", "maxLength": 1000 }
+      }
+    },
+    "set_team": {
+      "description": "Contract v1.6, additive: the author joins one team or leaves every team (self-service membership, plan D18/B11). team_key is the key of an existing team (created by the operator with teams apply) or null = leave. One team at a time: joining removes the author from every other team. Applied in operation order, so later operations of the same author (also in the same changeset) see the new membership. Conflict (for the author) if the team does not exist; noop if the author is already in exactly that team (or in none and leaving). Names are compared like team members (sanitised, case-insensitive). Self-declared: a guard against mistakes, not security.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "team_key"],
+      "properties": {
+        "op": { "const": "set_team" },
+        "team_key": {
+          "type": ["string", "null"],
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        }
       }
     },
     "undo_merge": {

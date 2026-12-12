@@ -417,6 +417,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-fill); 
 /* ---- B9a UI + G-D2 polish (independent review N1-N8, K4) ---- */
 /* B9a: the hint under "My fields" and the personal-field checkbox in the Add-field sheet */
 .team-hint { margin: 0 0 var(--space-2); }
+.team-choice { border: 0; padding: 0; margin: 0 0 var(--space-2); display: flex; flex-direction: column; gap: var(--space-2); }
 .team-group .team-hint + .uf { margin-top: var(--space-2); }
 /* N3: the version is in About; hide it when the content area is narrow (long status lines in German wrap at 920 px) */
 @container content (max-width: 60rem) { .statusline .version { display: none; } }

@@ -31,7 +31,7 @@ use crate::pending::{
     now, ConflictInfo, ConflictOrigin, EntryState, HeldNote, HeldOutcome, PendingEntry,
     PendingQueue,
 };
-use crate::teams::edit_refusal;
+use crate::teams::{edit_refusal_with, pending_team};
 
 fn edit<T>(message: impl Into<String>) -> Result<T> {
     Err(Error::Edit(message.into()))
@@ -444,6 +444,7 @@ pub enum ConflictKind {
     DecideMatch,
     CreateMatch,
     UndoMerge,
+    SetTeam,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -541,7 +542,9 @@ pub fn conflict_views(conn: &Connection, queue: &PendingQueue) -> Result<Vec<Con
                 // not offered for a field of a team the user is not in (contract v1.3): the
                 // re-applied edit would only conflict again
                 let may_edit = match view.field.as_ref() {
-                    Some(f) if f.is_editable() => edit_refusal(conn, f, queue.user())?.is_none(),
+                    Some(f) if f.is_editable() => {
+                        edit_refusal_with(conn, f, queue.user(), pending_team(queue))?.is_none()
+                    }
                     _ => false,
                 };
                 if may_edit {
@@ -559,6 +562,7 @@ pub fn conflict_views(conn: &Connection, queue: &PendingQueue) -> Result<Vec<Con
             }
             Operation::CreateMatch { .. } => view.kind = ConflictKind::CreateMatch,
             Operation::UndoMerge { .. } => view.kind = ConflictKind::UndoMerge,
+            Operation::SetTeam { .. } => view.kind = ConflictKind::SetTeam,
             Operation::DefineField { field_id, .. } => {
                 view.kind = ConflictKind::DefineField;
                 view.field = lookup_field(conn, queue, field_id)?;
@@ -618,7 +622,7 @@ pub fn resolve_conflict(
     if !def.is_editable() {
         return edit("the field is archived; discard this change");
     }
-    if let Some(reason) = edit_refusal(conn, &def, queue.user())? {
+    if let Some(reason) = edit_refusal_with(conn, &def, queue.user(), pending_team(queue))? {
         return edit(reason);
     }
     let Some(resolved) = resolve_record(conn, *entity_type, entity_id)? else {
