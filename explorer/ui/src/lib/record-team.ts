@@ -96,8 +96,6 @@ export function teamLabelOf(key: string, teams: readonly Team[]): string {
 /** Why a team cannot be chosen; the text is `teamReasonText` (the core's English `reason` is only the fallback). */
 export type TeamReason =
   | { code: "join" }
-  | { code: "members"; team: string }
-  | { code: "claimOwn" }
   | { code: "noRelease" };
 
 export type ChoiceStatus = "current" | "allowed" | "refused";
@@ -112,19 +110,16 @@ export function hasOwnTeam(info: RecordTeamInfo): boolean {
   return info.entity_type === "project" ? info.own_team_key !== null : info.team_key !== null;
 }
 
-/** Why the user may not change a record at all (`may_change` false), from the data, not from the English text. */
-function whyNot(info: RecordTeamInfo): TeamReason {
-  return info.team_key ? { code: "members", team: info.team_label ?? info.team_key } : { code: "join" };
-}
-
 /**
  * What choosing `target` (a team key, `null` = release) does for one record: it already is so (`current`),
- * is allowed, or is refused with the reason. Mirrors the core's rule (claim an unassigned record for your own
- * team; a member may reassign or release); the core decides in the end and the bulk result says what it refused.
+ * is allowed, or is refused with the reason. Mirrors the core's rule (B14a, 2026-12-12: a user who is in a team
+ * may assign, reassign or release any record to or from any team; a user in no team may do nothing); the core
+ * decides in the end and the bulk result says what it refused.
  */
 export function choiceFor(info: RecordTeamInfo, target: string | null): Choice {
+  const join: Choice = { status: "refused", reason: { code: "join" } };
   if (target === null) {
-    if (!info.may_change) return { status: "refused", reason: whyNot(info) };
+    if (!info.may_change) return join;
     if (!hasOwnTeam(info)) return { status: "current", reason: null };
     return info.can_release ? { status: "allowed", reason: null } : { status: "refused", reason: { code: "noRelease" } };
   }
@@ -133,7 +128,7 @@ export function choiceFor(info: RecordTeamInfo, target: string | null): Choice {
   }
   if (info.allowed_teams.includes(target)) return { status: "allowed", reason: null };
   if (info.team_key === target) return { status: "current", reason: null }; // inherited: already what the user sees
-  return { status: "refused", reason: info.may_change ? { code: "claimOwn" } : whyNot(info) };
+  return info.may_change ? { status: "refused", reason: null } : join;
 }
 
 export interface BulkPreview {
@@ -141,7 +136,7 @@ export interface BulkPreview {
   assign: string[];
   /** Records that already are so. */
   same: string[];
-  refused: { id: string; reason: TeamReason }[];
+  refused: { id: string; reason: TeamReason | null }[];
 }
 
 /** The preview of a bulk assignment from the records' `record_team_info`. */
@@ -151,7 +146,7 @@ export function bulkPreview(infos: readonly RecordTeamInfo[], target: string | n
     const choice = choiceFor(info, target);
     if (choice.status === "allowed") out.assign.push(info.id);
     else if (choice.status === "current") out.same.push(info.id);
-    else out.refused.push({ id: info.id, reason: choice.reason ?? { code: "claimOwn" } });
+    else out.refused.push({ id: info.id, reason: choice.reason });
   }
   return out;
 }

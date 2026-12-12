@@ -135,13 +135,17 @@ def test_claim_is_logged_and_recorded_with_the_changeset(env):
                     cs_id(500))]
 
 
-def test_non_member_refusal_stays_with_the_author(env):
+def test_a_member_of_another_team_may_reassign_but_a_user_in_no_team_is_refused(env):
+    # B14a (2026-12-12): carol (team_b) moves team_a's p1 to team_b; dave (no team) is refused
     env.write_changeset(501, [assign_op(env, "p", "p1", "team_b", 1)], author="carol")
+    env.write_changeset(504, [assign_op(env, "p", "p4", "team_a", 0)], author="dave")
     run_ingest(env)
-    status, results = status_of(env, 501)
+    assert status_of(env, 501)[0] == "applied"
+    assert team_row(env, "p1")[:2] == ("team_b", 2)
+    status, results = status_of(env, 504)
     assert status == "conflict"
-    assert results[0]["reason"] == "only members of Team A can reassign or release this record"
-    assert team_row(env, "p1")[:2] == ("team_a", 1)
+    assert results[0]["reason"] == record_teams.NO_TEAM_REASON
+    assert team_row(env, "p4") is None
     assert env.db().execute("SELECT COUNT(*) FROM held_operations").fetchone() == (0,)
 
 
@@ -158,7 +162,7 @@ def hold_team(env):
 def test_stale_reassignment_by_a_member_is_held_with_the_marker(env):
     hold_team(env)
     assert status_of(env, 502)[0] == "applied" and team_row(env, "p1")[:2] == ("team_b", 2)
-    # bob is no member of team_b, but the stale base (rule 5) is tested before the permission (6)
+    # bob's release was made from the stale version 1 and differs: held for the operator
     status, results = status_of(env, 503)
     assert status == "partial" and results[0]["status"] == "held"
     row = env.db().execute(

@@ -19,10 +19,13 @@ use serde::Serialize;
 use crate::changeset::EntityType;
 use crate::error::Result;
 use crate::fields::{column_exists, table_exists};
-use crate::teams::{is_member_with, load_teams, PendingTeam};
+use crate::teams::{load_teams, teams_of, PendingTeam};
 
 /// `held_operations.field_id` of a held assignment (the column is NOT NULL and published).
 pub const HELD_TEAM_MARKER: &str = "__team__";
+
+/// The one permission refusal of an assignment (rule 4): the author is in no team.
+pub const NO_TEAM_REASON: &str = "join a team first: only members of a team can assign records";
 
 /// The own row of a record: `version` 0 = no row.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
@@ -191,7 +194,15 @@ impl<'a> TeamWorld<'a> {
             .insert((entity, id.to_string()), (team_key, version));
     }
 
-    /// Rules 2-7 of the prediction rule for an existing record (rule 1, unknown record and the
+    /// Is the author in at least one existing team (a pending `set_team` of the author counts)?
+    pub fn in_a_team(&self, author: &str, pending: PendingTeam<'_>) -> Result<bool> {
+        Ok(match pending {
+            Some(team) => team.is_some_and(|key| self.known.contains(key)),
+            None => !teams_of(self.conn, author)?.is_empty(),
+        })
+    }
+
+    /// Rules 2-6 of the prediction rule for an existing record (rule 1, unknown record and the
     /// merge redirect, is the caller's). `pending` is the author's own queued/peer `set_team`.
     pub fn decide(
         &self,
@@ -211,17 +222,10 @@ impl<'a> TeamWorld<'a> {
         if team_key == own.team_key.as_deref() {
             return Ok(Decision::new("noop", "team already set".to_string()));
         }
-        let current = self.effective(entity, target)?.team_key;
-        if let Some(key) = team_key {
-            if current.is_none() && !is_member_with(self.conn, key, author, pending)? {
-                return Ok(Decision::new(
-                    "conflict",
-                    format!(
-                        "only members of {} can assign a record to that team",
-                        self.label(key)
-                    ),
-                ));
-            }
+        // B14a (2026-12-12): any member of any team may assign, reassign or release any record to or
+        // from any team; the only permission refusal is "in no team at all"
+        if !self.in_a_team(author, pending)? {
+            return Ok(Decision::new("conflict", NO_TEAM_REASON.to_string()));
         }
         if base_version != own.version {
             return Ok(Decision::new(
@@ -231,17 +235,6 @@ impl<'a> TeamWorld<'a> {
                     own.version
                 ),
             ));
-        }
-        if let Some(current) = current {
-            if !is_member_with(self.conn, &current, author, pending)? {
-                return Ok(Decision::new(
-                    "conflict",
-                    format!(
-                        "only members of {} can reassign or release this record",
-                        self.label(&current)
-                    ),
-                ));
-            }
         }
         Ok(Decision::new("applied", None))
     }

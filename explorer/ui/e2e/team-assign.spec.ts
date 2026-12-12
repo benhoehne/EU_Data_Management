@@ -2,7 +2,8 @@
 // Teams: Team Alpha (Alice Example, Bob Sample) and Team Beta (Bob Sample, Carol Demo); "tester" is in none.
 // Proposals: index % 5 = 1 -> Alpha, 2 -> Beta, else no team. Projects inherit the team of the proposal with
 // the same number unless they have one of their own (index % 7 = 0 -> Beta).
-// Claim, inherited team, override and release, refusal, bulk assign with a partial refusal, the sidebar views,
+// Assign to any team (B14a, 2026-12-12: any team member may assign any record to any team), inherited team,
+// override and release, the no-team refusal, bulk assign, the sidebar views,
 // keyboard only, axe (A + AA) in light and dark at 1280 and 700 px. Screenshots go to explorer/design/reviews/B14.
 import { expect, test, type Page } from "@playwright/test";
 import { entries, expectNoSeriousViolationsEverywhere, modifier } from "./helpers";
@@ -43,26 +44,25 @@ async function openPicker(page: Page, row: ReturnType<Page["locator"]>) {
   return { pane, menu };
 }
 
-test("claim: an unassigned record goes to the user's own team; the badge, the picker and the queue follow", async ({ page }) => {
-  await readyAs(page, "Alice Example");
+test("assign: an unassigned record may go to any team, also one the user is not in; the badge, the picker and the queue follow", async ({ page }) => {
+  await readyAs(page, "Alice Example"); // member of Team Alpha only
   const row = await find(page, "proposals", 3);
   await expect(row.locator(".team-badge")).toHaveCount(0);
   const { pane, menu } = await openPicker(page, row);
-  // only the own team can be chosen; the other team and the release say why not
+  // every team can be chosen, the release is not offered for a record without a team
   await expect(menu.getByRole("menuitemradio", { name: /Team Alpha/ })).not.toHaveAttribute("aria-disabled", "true");
   const beta = menu.getByRole("menuitemradio", { name: /Team Beta/ });
-  await expect(beta).toHaveAttribute("aria-disabled", "true");
-  await expect(beta).toContainText("A record without a team can only be assigned to your own team.");
+  await expect(beta).not.toHaveAttribute("aria-disabled", "true");
   await page.screenshot({ path: `${SHOTS}/picker-claim-light.png` });
   await expectNoSeriousViolationsEverywhere(page, "picker menu open");
-  await menu.getByRole("menuitemradio", { name: /Team Alpha/ }).click();
-  await expect(pane.getByRole("button", { name: "Team: Team Alpha, Unsent change" })).toBeVisible();
-  await expect(row.locator(".team-badge")).toHaveText("Team Alpha");
+  await beta.click();
+  await expect(pane.getByRole("button", { name: "Team: Team Beta, Unsent change" })).toBeVisible();
+  await expect(row.locator(".team-badge")).toHaveText("Team Beta");
   await expect(row.locator(".cell-pending")).toHaveCount(1); // the existing "unsent" marker
-  await expect(page.locator(".statusline")).toContainText("team Team Alpha queued");
+  await expect(page.locator(".statusline")).toContainText("team Team Beta queued");
   const queued = await entries(page);
   expect(queued).toHaveLength(1);
-  expect(queued[0]).toMatchObject({ op: "assign_team", record: "p-00003", team: "team_alpha" });
+  expect(queued[0]).toMatchObject({ op: "assign_team", record: "p-00003", team: "team_beta" });
   await page.screenshot({ path: `${SHOTS}/claimed-light.png` });
   await expectNoSeriousViolationsEverywhere(page, "team claimed");
 });
@@ -89,21 +89,22 @@ test("a project inherits its proposal's team (outlined badge); override, then re
   expect(await entries(page)).toHaveLength(0); // the release took the unsent override back
 });
 
-test("another team's record: every choice is refused with the team's name, nothing is queued", async ({ page }) => {
+test("another team's record: it may be reassigned to the user's team or released, and is queued", async ({ page }) => {
   await readyAs(page, "Alice Example");
   const row = await find(page, "proposals", 2); // Team Beta
   await expect(row.locator(".team-badge")).toHaveText("Team Beta");
-  const { menu } = await openPicker(page, row);
-  // the current team is only marked; every other choice is refused
+  const { pane, menu } = await openPicker(page, row);
   const item = (key: string) => menu.getByRole("menuitemradio").filter({ has: page.locator(`[data-team="${key}"]`) });
   await expect(item("team_beta")).toHaveAttribute("aria-checked", "true");
-  await expect(item("team_alpha")).toHaveAttribute("aria-disabled", "true");
-  await expect(menu.getByRole("menuitem", { name: /No team/ })).toHaveAttribute("aria-disabled", "true");
-  await expect(menu.getByText("Only members of Team Beta can reassign or release this record.").first()).toBeVisible();
-  await item("team_alpha").click({ force: true }); // aria-disabled: Playwright would wait for it to be enabled
-  expect(await entries(page)).toHaveLength(0);
+  await expect(item("team_alpha")).not.toHaveAttribute("aria-disabled", "true");
+  await expect(menu.getByRole("menuitem", { name: /No team/ })).not.toHaveAttribute("aria-disabled", "true");
   await page.screenshot({ path: `${SHOTS}/picker-refused-light.png` });
-  await expectNoSeriousViolationsEverywhere(page, "picker with refused choices");
+  await expectNoSeriousViolationsEverywhere(page, "picker with every choice open");
+  await item("team_alpha").click();
+  await expect(pane.getByRole("button", { name: "Team: Team Alpha, Unsent change" })).toBeVisible();
+  const queued = await entries(page);
+  expect(queued).toHaveLength(1);
+  expect(queued[0]).toMatchObject({ op: "assign_team", record: "p-00002", team: "team_alpha" });
 });
 
 test("a user without a team is told to join one", async ({ page }) => {
@@ -114,7 +115,7 @@ test("a user without a team is told to join one", async ({ page }) => {
   for (const item of await menu.locator('[role^="menuitem"]').all()) await expect(item).toHaveAttribute("aria-disabled", "true");
 });
 
-test("bulk assign: the refused rows are listed with reasons, the others are queued", async ({ page }) => {
+test("bulk assign: records of any team are queued, the ones that already are so are skipped", async ({ page }) => {
   await readyAs(page, "Alice Example");
   const search = page.getByRole("searchbox");
   await search.fill("10110000"); // the proposals 0 .. 9
@@ -130,21 +131,19 @@ test("bulk assign: the refused rows are listed with reasons, the others are queu
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Assign" })).toBeDisabled();
   await dialog.getByRole("radio", { name: "Team Alpha" }).check();
-  await expect(dialog.getByText("6 records will be assigned to Team Alpha.")).toBeVisible();
+  await expect(dialog.getByText("8 records will be assigned to Team Alpha.")).toBeVisible();
   await expect(dialog.getByText("2 already are so.")).toBeVisible();
-  await expect(dialog.getByText("2 records cannot be changed:")).toBeVisible();
-  await expect(dialog.getByText("Only members of Team Beta can reassign or release this record.")).toHaveCount(2);
+  await expect(dialog.getByText(/cannot be changed/)).toHaveCount(0);
   await page.screenshot({ path: `${SHOTS}/bulk-preview-light.png` });
   await expectNoSeriousViolationsEverywhere(page, "bulk assign sheet");
   await dialog.getByRole("button", { name: "Assign" }).click();
-  await expect(dialog.getByText("6 changes queued.")).toBeVisible();
-  await expect(dialog.getByText("2 records were not changed:")).toBeVisible();
+  await expect(dialog.getByText("8 changes queued.")).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/bulk-result-light.png` });
   await dialog.getByRole("button", { name: "Done" }).click();
   await expect(dialog).toBeHidden();
   const queued = (await entries(page)).filter((e) => e.op === "assign_team");
-  expect(queued.map((e) => e.record).sort()).toEqual(["p-00000", "p-00003", "p-00004", "p-00005", "p-00008", "p-00009"]);
-  await expect(page.locator(".statusline")).toContainText("6 team assignments queued, 2 refused.");
+  expect(queued.map((e) => e.record).sort()).toEqual(["p-00000", "p-00002", "p-00003", "p-00004", "p-00005", "p-00007", "p-00008", "p-00009"]);
+  await expect(page.locator(".statusline")).toContainText("8 team assignments queued.");
   // one changeset file when sent
   await page.getByRole("button", { name: /^Send changes/ }).click();
   await expect(page.locator(".statusline")).toContainText(/sent|Sent/);
@@ -242,7 +241,7 @@ test("narrow window: the picker works in the inspector sheet and passes axe in G
   await pane.getByRole("button", { name: /^Team:/ }).click();
   const menu = pane.getByRole("menu");
   await expect(menu).toBeVisible();
-  await expect(menu.getByText("Ein Eintrag ohne Team kann nur Ihrem eigenen Team zugewiesen werden.")).toBeVisible();
+  await expect(menu.getByRole("menuitemradio", { name: /Team Beta/ })).not.toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expect(pane).toBeVisible();

@@ -350,9 +350,11 @@ portal-sync teams apply runtime/teams.toml --move-fields      # allow moving a f
 
 ## Team of a proposal or project: `portal-sync teams assign` (contract v1.8)
 
-Users assign records to a team in the app (a record has at most one team; anyone may claim an unassigned
-record for their own team, afterwards only members of that team may reassign or release it). You may
-always do it from the operator machine:
+Users assign records to a team in the app (a record has at most one team). Since 2026-12-12 (step B14a) **any user who is in a team may assign,
+reassign or release any record to or from any team**; the target team need not be their own. The only
+refusal left is a user in no team ("join a team first"), besides an unknown record or team. When two users
+change the same record from the same snapshot to different teams, the second change is held for you (below).
+You may always do it from the operator machine:
 
 ```
 portal-sync teams assign proposal SYN-100001 team_a      # reference: id, portal number or source key
@@ -378,7 +380,7 @@ assignments" in the publish run stops a snapshot whose `record_teams` is broken.
 teams differ, the second assignment is held like a value clash (same `held_operations` table, field
 marker `__team__`). `conflicts list` shows the held team key as value; resolve it with the same command:
 `conflicts resolve <id> --keep held` (apply the held team), `--keep current`, `--value <team key>` (any
-existing team) or `--clear` (release). Refusals (a user not in the record's team, unknown team) are
+existing team) or `--clear` (release). Refusals (a user in no team, unknown team or record) are
 not held: they come back to the author as a conflict in the app.
 
 ## Moving the operator role to the other machine
