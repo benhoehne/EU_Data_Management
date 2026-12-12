@@ -14,7 +14,9 @@ Design rules:
   Derived read-only columns: ``own_role``, ``own_total_cost``, ``own_requested_ec``,
   ``granted_ec`` (project: own row; proposal: own row of the single linked project), ``call_year``,
   ``contact_email``/``contact_name``/``contact_role`` (contact person of the own proposal partner
-  row; a project takes it from its linked proposal, see ``_contact_value`` and ``contracts/schema.md``).
+  row; a project takes it from its linked proposal, see ``_contact_value`` and ``contracts/schema.md``),
+  ``assigned_team``/``assigned_team_label``/``assigned_team_inherited`` (team of the record, contract
+  v1.8: own team, else for a project the team of its linked proposal; see ``_assigned_team``).
 - Carry-over: a project's *effective* user-field value is its own value, else the value of the
   single linked, non-merged proposal's field with the same key and type (see ``contracts/schema.md``).
 - User fields of type ``number``/``date`` sort and filter by value (registered SQL functions
@@ -41,6 +43,7 @@ from sqlalchemy import (
     event,
     exists,
     func,
+    literal,
     or_,
     select,
 )
@@ -58,6 +61,8 @@ from ..persistence.models import (
     ProposalPartner,
     ProposalProjectLink,
     RecordPresence,
+    RecordTeam,
+    Team,
 )
 
 BLANK = "(blank)"
@@ -172,6 +177,7 @@ def _c(key, label, kind, attr="same", filter=None, default=True):
 
 
 CONTACT_COLUMNS = ("contact_email", "contact_name", "contact_role")
+TEAM_COLUMNS = ("assigned_team", "assigned_team_label", "assigned_team_inherited")
 
 
 def _common_tail(contact_default: bool) -> tuple[Column, ...]:
@@ -179,6 +185,9 @@ def _common_tail(contact_default: bool) -> tuple[Column, ...]:
         _c("contact_email", "Contact e-mail", "text", None, "contains", contact_default),
         _c("contact_name", "Contact name", "text", None, "contains", contact_default),
         _c("contact_role", "Contact role", "enum", None, "multi", contact_default),
+        _c("assigned_team", "Team", "enum", None, "multi"),
+        _c("assigned_team_label", "Team name", "text", None, None, False),
+        _c("assigned_team_inherited", "Team inherited", "flag", None, "multi", False),
     ) + COMMON_TAIL_REST
 
 
@@ -372,6 +381,45 @@ def _contact_value(ctx: Context, column: str):
     )
 
 
+def _own_known_team(entity_type: str, entity_id, outer):
+    """The own team of a record if the row names an existing team (an unknown key = unassigned)."""
+    return (
+        select(RecordTeam.team_key)
+        .where(
+            RecordTeam.entity_type == entity_type,
+            RecordTeam.entity_id == entity_id,
+            RecordTeam.team_key.in_(select(Team.key)),
+        )
+        .limit(1)
+        .correlate(outer)
+        .scalar_subquery()
+    )
+
+
+def _assigned_team(ctx: Context):
+    """(effective team key, inherited 'yes'/'no') of the record, contract v1.8.
+
+    Own team if it names an existing team; a project without one takes the own team of ONE linked
+    proposal (not merged, latest ``submission_date``, lowest id: the rule of ``_contact_value``)."""
+    own = _own_known_team(SINGULAR[ctx.entity], ctx.model.id, ctx.model)
+    if ctx.entity is EntityType.PROPOSALS:
+        return own, literal("no")
+    chosen = (
+        select(ProposalProjectLink.proposal_id)
+        .join(Proposal, Proposal.id == ProposalProjectLink.proposal_id)
+        .where(ProposalProjectLink.project_id == Project.id, Proposal.merged_into.is_(None))
+        .order_by(cast(Proposal.submission_date, Integer).desc(), Proposal.id)
+        .limit(1)
+        .correlate(Project)
+        .scalar_subquery()
+    )
+    inherited = _own_known_team("proposal", chosen, Project)
+    return (
+        func.coalesce(own, inherited),
+        case((own.is_(None) & inherited.is_not(None), "yes"), else_="no"),
+    )
+
+
 def _granted_ec(ctx: Context):
     """Requested EC contribution of the own partner row of the project (project: itself,
     proposal: the single linked project, otherwise NULL)."""
@@ -465,6 +513,19 @@ def raw_expr(column: Column, ctx: Context):
         return _granted_ec(ctx)
     if key in CONTACT_COLUMNS:
         return func.nullif(func.trim(_contact_value(ctx, key)), "")
+    if key == "assigned_team":
+        return _assigned_team(ctx)[0]
+    if key == "assigned_team_inherited":
+        return _assigned_team(ctx)[1]
+    if key == "assigned_team_label":
+        label_of = aliased(Team)
+        return (
+            select(label_of.label)
+            .where(label_of.key == _assigned_team(ctx)[0])
+            .limit(1)
+            .correlate(ctx.model)
+            .scalar_subquery()
+        )
     if key == "call_year":
         return func.callyear(classification_expr(model.call_identifier, "abbreviation"))
     if key == "partner_rows":

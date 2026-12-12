@@ -73,6 +73,8 @@ pub fn run() {
             edits::list_known_names,
             edits::team_status,
             edits::set_team,
+            edits::assign_team,
+            edits::record_team_info,
             edits::list_candidates,
             edits::decide_candidate,
             edits::pair_overlaps,

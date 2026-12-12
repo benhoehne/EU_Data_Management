@@ -27,6 +27,7 @@ WRITE_COMMANDS = {
     "export-excel": ["export", "excel", "OUT.xlsx"],
     "handover-export": ["handover", "export", "OUT.sqlite3"],
     "conflicts-resolve": ["conflicts", "resolve", "1", "--keep", "current"],
+    "teams-assign": ["teams", "assign", "proposal", "x", "team_a"],
 }
 READ_COMMANDS = {
     "matches-list": ["matches", "list"],

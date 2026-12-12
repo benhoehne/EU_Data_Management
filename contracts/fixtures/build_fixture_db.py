@@ -354,6 +354,22 @@ def populate(con: sqlite3.Connection) -> None:
         insert(con, "teams", {"key": tkey, "label": tlabel})
         for member in members:
             insert(con, "team_members", {"team_key": tkey, "user": member})
+    # team of a record (contract v1.8): p1/p2 team_a, p5 team_b, p4 unassigned, p3 (merged) team_a
+    # (ignored), p6 an unknown team key (counts as unassigned); projects: j1 released (NULL, falls
+    # back to p1 = team_a, inherited), j2 own team_b (overrides p2 = team_a), j3 and j5 inherit
+    # p5 (j3 has two links: the latest submission, p5, is chosen), j4 only a merged proposal
+    # (unassigned), j6 an unknown own key (unassigned).
+    for etype, eid, tkey, version in (
+        ("proposal", "p1", "team_a", 1), ("proposal", "p2", "team_a", 1),
+        ("proposal", "p3", "team_a", 1), ("proposal", "p5", "team_b", 1),
+        ("proposal", "p6", "team_old", 1), ("proposal", "p7", "team_b", 1),
+        ("project", "j1", None, 2), ("project", "j2", "team_b", 1),
+        ("project", "j6", "team_old", 1),
+    ):
+        insert(con, "record_teams", {
+            "entity_type": etype, "entity_id": uid(eid), "team_key": tkey, "version": version,
+            "updated_by": "alice", "updated_at": T1, "changeset_id": None,
+        })
     f_review = uid("f:review_state")
     insert(con, "field_definitions", {
         "id": f_review, "entity_type": "proposal", "key": "review_state",

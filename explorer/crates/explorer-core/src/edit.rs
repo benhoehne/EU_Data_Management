@@ -19,6 +19,7 @@ use crate::fields::{
 };
 use crate::matches::resolve_record;
 use crate::pending::{EntryState, PendingEntry, PendingQueue};
+use crate::record_team::TeamWorld;
 use crate::teams::{edit_refusal_with, is_member_with, pending_team, team_label, teams_of};
 
 fn edit<T>(message: impl Into<String>) -> Result<T> {
@@ -48,6 +49,24 @@ pub struct BulkOutcome {
     pub replaced: usize,
     pub reverted: usize,
     pub unchanged: usize,
+}
+
+/// A row an `assign_team` was refused for (bulk assignment skips it and reports it).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TeamRefusal {
+    pub entity_id: String,
+    pub reason: String,
+}
+
+/// What a (bulk) team assignment did to the queue (contract v1.8). Rows the user may not change
+/// are skipped and listed in `refused`; the others are queued with ONE save.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct AssignOutcome {
+    pub queued: usize,
+    pub replaced: usize,
+    pub reverted: usize,
+    pub unchanged: usize,
+    pub refused: Vec<TeamRefusal>,
 }
 
 /// Parameters of a new user field (plan D13).
@@ -576,6 +595,100 @@ impl<'a> Editor<'a> {
         })
     }
 
+    /// Assign records to a team (`Some(key)`) or release them (`None`), contract v1.8: ONE queue
+    /// save and (later) ONE changeset file with one `assign_team` per row. The rules are the
+    /// prediction rule of `contracts/schema.md` ([`TeamWorld::decide`]), judged on the state the
+    /// operator will see: the snapshot plus the user's earlier queued assignments, with the
+    /// user's own pending `set_team` counted as membership. A row the user may not change is
+    /// skipped and reported in `refused` (nothing is queued for it); an unknown record or team
+    /// fails the whole call. Asking for the state a record has already queues nothing (and drops
+    /// a queued, unsent change back to it); a second choice before sending replaces the first.
+    pub fn assign_teams(
+        &mut self,
+        entity: EntityType,
+        entity_ids: &[String],
+        team_key: Option<&str>,
+    ) -> Result<AssignOutcome> {
+        let probe = TeamWorld::load(self.conn)?;
+        if let Some(key) = team_key {
+            if !probe.is_known(key) {
+                return edit(format!("unknown team '{key}'"));
+            }
+        }
+        let pending = pending_team(self.queue);
+        let user = self.queue.user().to_string();
+        let mut seen = HashSet::new();
+        let (mut remove, mut replace, mut add) = (Vec::new(), Vec::new(), Vec::new());
+        let mut outcome = AssignOutcome::default();
+        for given in entity_ids {
+            let Some(resolved) = resolve_record(self.conn, entity, given)? else {
+                return edit(format!("unknown {} {given}", table_of(entity)));
+            };
+            if !seen.insert(resolved.id.clone()) {
+                continue;
+            }
+            let is_here = |e: &PendingEntry| {
+                matches!(&e.operation, Operation::AssignTeam { entity_id, .. }
+                    if *entity_id == resolved.id)
+            };
+            // a user who assigns a record again supersedes an earlier conflict of it
+            for entry in self.queue.entries().iter().filter(|e| is_here(e)) {
+                if matches!(entry.state, EntryState::Conflict(_)) {
+                    remove.push(entry.id.clone());
+                }
+            }
+            let unsent = self
+                .queue
+                .entries()
+                .iter()
+                .enumerate()
+                .rfind(|(_, e)| is_here(e) && e.state.is_unsent());
+            // the state the operator sees when this operation arrives: everything queued before it
+            let limit = unsent.map_or(self.queue.len(), |(index, _)| index);
+            let world = queue_world(self.conn, self.queue, limit)?;
+            let own = world.own(entity, &resolved.id)?;
+            let decision =
+                world.decide(entity, &resolved.id, team_key, own.version, &user, pending)?;
+            match decision.status {
+                "conflict" => outcome.refused.push(TeamRefusal {
+                    entity_id: resolved.id.clone(),
+                    reason: decision.reason.unwrap_or_default(),
+                }),
+                "applied" => {
+                    let operation = Operation::AssignTeam {
+                        entity_type: entity,
+                        entity_id: resolved.id.clone(),
+                        team_key: team_key.map(str::to_string),
+                        base_version: own.version,
+                    };
+                    match unsent {
+                        Some((_, entry)) => {
+                            outcome.replaced += 1;
+                            replace.push((entry.id.clone(), operation));
+                        }
+                        None => {
+                            outcome.queued += 1;
+                            add.push((operation, own.team_key.clone()));
+                        }
+                    }
+                }
+                // noop (and a stale base, which cannot happen here): the record already is so
+                _ => match unsent {
+                    Some((_, entry)) => {
+                        outcome.reverted += 1;
+                        remove.push(entry.id.clone());
+                    }
+                    None => outcome.unchanged += 1,
+                },
+            }
+        }
+        if !(remove.is_empty() && replace.is_empty() && add.is_empty()) {
+            self.queue
+                .apply_batch(&remove, replace, add, self.snapshot_seq)?;
+        }
+        Ok(outcome)
+    }
+
     /// Archive a user field (hidden, values kept). The predefined `pi` cannot be archived.
     pub fn archive_field(&mut self, field_id: &str) -> Result<()> {
         let Some(def) = find_field(self.conn, field_id)? else {
@@ -618,6 +731,37 @@ impl<'a> Editor<'a> {
     }
 }
 
+/// The team state the operator will see after the first `limit` entries of the queue: the
+/// snapshot plus every live (not conflict, not held for the operator) queued `assign_team`.
+pub(crate) fn queue_world<'c>(
+    conn: &'c Connection,
+    queue: &PendingQueue,
+    limit: usize,
+) -> Result<TeamWorld<'c>> {
+    let mut world = TeamWorld::load(conn)?;
+    for entry in queue.entries().iter().take(limit) {
+        let live = match &entry.state {
+            EntryState::Conflict(_) => false,
+            EntryState::Sent { held, .. } => held.is_none(),
+            _ => true,
+        };
+        if let (
+            true,
+            Operation::AssignTeam {
+                entity_type,
+                entity_id,
+                team_key,
+                ..
+            },
+        ) = (live, &entry.operation)
+        {
+            let version = world.own(*entity_type, entity_id)?.version + 1;
+            world.set(*entity_type, entity_id, team_key.clone(), version);
+        }
+    }
+    Ok(world)
+}
+
 /// Whether the entries `ids` may leave the queue (contract v1.6): a queued `set_team` cannot be dropped
 /// while unsent edits behind it depend on the membership it gives (the ingest would answer them with a
 /// conflict). The remaining entries are walked in queue order with the membership they will have, as
@@ -632,6 +776,7 @@ pub fn check_discard(conn: &Connection, queue: &PendingQueue, ids: &[String]) ->
     }
     let user = queue.user();
     let mut pending: crate::teams::PendingTeam<'_> = None;
+    let mut world = TeamWorld::load(conn)?;
     for entry in queue
         .entries()
         .iter()
@@ -656,6 +801,30 @@ pub fn check_discard(conn: &Connection, queue: &PendingQueue, ids: &[String]) ->
                 team: Some(team), ..
             } if entry.state.is_unsent() && !is_member_with(conn, team, user, pending)? => {
                 Some(format!("only members of {team} can define fields for it"))
+            }
+            Operation::AssignTeam {
+                entity_type,
+                entity_id,
+                team_key,
+                ..
+            } => {
+                // walk the assignments with the membership they will have (contract v1.8)
+                let version = world.own(*entity_type, entity_id)?.version;
+                let decision = world.decide(
+                    *entity_type,
+                    entity_id,
+                    team_key.as_deref(),
+                    version,
+                    user,
+                    pending,
+                )?;
+                if decision.status == "applied" {
+                    world.set(*entity_type, entity_id, team_key.clone(), version + 1);
+                }
+                match decision.status {
+                    "conflict" if entry.state.is_unsent() => decision.reason,
+                    _ => None,
+                }
             }
             _ => None,
         };

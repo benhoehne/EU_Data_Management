@@ -45,6 +45,7 @@ def run_guards(
         results.append(_guard_whitelist(new))
         if prev is not None:
             results.append(_guard_user_values(prev, new))
+            results.append(_guard_record_teams(prev, new))
             results.append(_guard_field_definitions(prev, new))
             results.append(_guard_counts(prev, new, shrink_ratio))
             results.append(_guard_version(prev, new))
@@ -148,6 +149,32 @@ def _guard_user_values(prev, new) -> GuardResult:
             f"{len(bad)} user value(s) differ without a changeset: " + "; ".join(bad[:5]),
         )
     return GuardResult("1 user values", True, "all previous values present or changed by changeset")
+
+
+def _guard_record_teams(prev, new) -> GuardResult:
+    """Contract v1.8: no team assignment may vanish or change without an ``edit_log`` row for the
+    record since the previous snapshot (or a merge/undo touching it)."""
+    if "record_teams" not in _tables(prev):
+        return GuardResult("1b team assignments", True, "previous snapshot has none")
+    if "record_teams" not in _tables(new):
+        return GuardResult("1b team assignments", False, "record_teams disappeared")
+    allowed = _changed_keys(prev, new)
+    new_rows = {(r[0], r[1]): (r[2], r[3]) for r in new.execute(
+        "SELECT entity_type, entity_id, team_key, version FROM record_teams")}
+    bad = []
+    for etype, eid, team, version in prev.execute(
+        "SELECT entity_type, entity_id, team_key, version FROM record_teams"
+    ):
+        if (etype, eid, None) in allowed or (etype, eid, "*") in allowed:
+            continue
+        if new_rows.get((etype, eid)) != (team, version):
+            bad.append(f"{etype}/{eid}: " + ("lost" if (etype, eid) not in new_rows else "changed"))
+    if bad:
+        return GuardResult("1b team assignments", False,
+                           f"{len(bad)} team assignment(s) differ without a change record: "
+                           + "; ".join(bad[:5]))
+    return GuardResult("1b team assignments", True, "all previous assignments present or changed "
+                       "by a recorded change")
 
 
 def _guard_field_definitions(prev, new) -> GuardResult:

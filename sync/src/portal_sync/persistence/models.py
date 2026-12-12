@@ -173,6 +173,21 @@ class TeamMember(Base):
     user: Mapped[str] = mapped_column(String(40), primary_key=True)
 
 
+class RecordTeam(Base):
+    """Team of a proposal or project (contract v1.8, migration 0013). ``team_key`` NULL = released;
+    the row stays so that ``version`` never restarts."""
+
+    __tablename__ = "record_teams"
+
+    entity_type: Mapped[str] = mapped_column(String(40), primary_key=True)
+    entity_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    team_key: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    updated_by: Mapped[str] = mapped_column(String(100), nullable=False)
+    updated_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    changeset_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+
+
 class EntityFieldValue(Base):
     __tablename__ = "entity_field_values"
 

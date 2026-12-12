@@ -33,7 +33,15 @@ fn same(shapes: &Value, name: &str, value: &Value) {
         .map(|v| v.as_str().unwrap().to_string())
         .collect();
     want.sort();
-    assert_eq!(keys(value), want, "shape {name}");
+    // keys that exist only for some answers (B14: `team` of a record in a snapshot) and that the
+    // UI mock may leave out
+    let optional: Vec<&str> = shapes["_optional"][name]
+        .as_array()
+        .map(|a| a.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    let mut got = keys(value);
+    got.retain(|k| !optional.contains(&k.as_str()) || want.contains(k));
+    assert_eq!(got, want, "shape {name}");
 }
 
 #[test]
