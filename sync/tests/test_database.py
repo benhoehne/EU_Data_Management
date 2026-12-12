@@ -7,7 +7,7 @@ from portal_sync.persistence.models import Proposal
 NEWER_TABLES = {
     "export_runs", "excel_export_states", "field_definitions", "entity_field_values",
     "edit_log", "applied_changesets", "match_candidates", "merge_log", "publish_log",
-    "entity_aliases", "acronym_history", "handover_log", "teams", "team_members", "held_operations",
+    "entity_aliases", "acronym_history", "handover_log", "teams", "team_members", "held_operations", "record_teams",
 }
 
 

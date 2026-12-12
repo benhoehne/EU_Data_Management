@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from ..errors import PortalSyncError
 from ..publishing.files import now_iso
+from ..services import record_teams
 from .changesets import encode_value
 
 OPERATOR = "operator"
@@ -58,12 +59,18 @@ class Held:
     now_version: int
 
 
+_TEAM = f"h.field_id = '{record_teams.HELD_TEAM_MARKER}'"
 _SELECT = (
-    "SELECT h.*, f.key AS field_key, f.label AS field_label, v.value AS now_value, "
-    "COALESCE(v.value_version, 0) AS now_version FROM held_operations h "
+    f"SELECT h.*, CASE WHEN {_TEAM} THEN 'team' ELSE f.key END AS field_key, "
+    f"CASE WHEN {_TEAM} THEN 'Team' ELSE f.label END AS field_label, "
+    f"CASE WHEN {_TEAM} THEN rt.team_key ELSE v.value END AS now_value, "
+    f"CASE WHEN {_TEAM} THEN COALESCE(rt.version, 0) ELSE COALESCE(v.value_version, 0) END "
+    "AS now_version FROM held_operations h "
     "LEFT JOIN field_definitions f ON f.id = h.field_id "
     "LEFT JOIN entity_field_values v ON v.entity_type = h.entity_type "
     "AND v.entity_id = h.entity_id AND v.field_id = h.field_id "
+    "LEFT JOIN record_teams rt ON rt.entity_type = h.entity_type "
+    "AND rt.entity_id = h.entity_id "
 )
 
 
@@ -133,6 +140,8 @@ def resolve_held(
     if held.status != "open":
         raise HeldError(
             f"held operation {held_id} is already resolved ({held.decision} by {held.decided_by})")
+    if held.field_id == record_teams.HELD_TEAM_MARKER:
+        return _resolve_team(session, held, keep=keep, value=value, clear=clear, by=by)
     definition = session.execute(
         text("SELECT * FROM field_definitions WHERE id = :i"), {"i": held.field_id}
     ).mappings().first()
@@ -194,3 +203,46 @@ def resolve_held(
     return (f"held #{held_id} resolved ({decision}): "
             f"{definition['key']} = {shown!r} (was {old!r}); publish with `portal-sync cycle`")
 
+
+
+def _resolve_team(session: Session, held: Held, *, keep: str | None, value: str | None,
+                  clear: bool, by: str) -> str:
+    """A held ``assign_team`` (contract v1.8): ``--keep held`` assigns the held team, ``--value
+    <team key>`` / ``--clear`` (release) write the operator's choice, ``--keep current`` writes
+    nothing.  The operator may always decide (no membership check).  ``record_teams.updated_by`` is
+    the held author for ``--keep held`` and ``operator`` otherwise."""
+    at = now_iso()
+    old = held.now_value
+    write, writer = True, by
+    if keep == "current":
+        decision, new, write = "keep_current", old, False
+    elif keep == "held":
+        decision, new, writer = "keep_held", held.held_value, held.author
+    else:
+        decision = "value"
+        new = None if clear else (value or "").strip()
+        if not clear and not new:
+            raise HeldError("give a team key, or --clear to release the record")
+    if write and new is not None and not record_teams.team_exists(session, new):
+        raise HeldError(f"unknown team '{new}'")
+    if write and new != old:
+        record_teams.write_team(session, held.entity_type, held.entity_id, new, by=writer, at=at,
+                                changeset_id=None)
+    session.execute(
+        text(
+            "UPDATE held_operations SET status='resolved', decision=:d, resolved_value=:rv, "
+            "decided_by=:by, decided_at=:at WHERE id=:i"),
+        {"d": decision, "rv": new if write else old, "by": by, "at": at, "i": held.id})
+    session.execute(
+        text(
+            "INSERT INTO edit_log (changeset_id, op_index, op, author, at, entity_type, "
+            "entity_id, field_id, old_value, new_value, detail_json) VALUES "
+            "(NULL, 0, 'resolve_held', :a, :at, :et, :ei, NULL, :ov, :nv, :d)"),
+        {"a": by, "at": at, "et": held.entity_type, "ei": held.entity_id, "ov": old,
+         "nv": new if write else old,
+         "d": json.dumps({"held_id": held.id, "decision": decision, "kind": "assign_team",
+                          "held_author": held.author, "held_changeset": held.changeset_id,
+                          "held_op_index": held.op_index}, sort_keys=True)})
+    shown = new if write else old
+    return (f"held #{held.id} resolved ({decision}): team = {shown!r} (was {old!r}); "
+            "publish with `portal-sync cycle`")
