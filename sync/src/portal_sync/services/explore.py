@@ -12,7 +12,9 @@ Design rules:
 - Own organisation: the "own" partner row of a record is the partner row whose ``source_key``
   (PIC) equals the record's own ``organisation_key`` - per row, no global setting, no hardcoded PIC.
   Derived read-only columns: ``own_role``, ``own_total_cost``, ``own_requested_ec``,
-  ``granted_ec`` (project: own row; proposal: own row of the single linked project), ``call_year``.
+  ``granted_ec`` (project: own row; proposal: own row of the single linked project), ``call_year``,
+  ``contact_email``/``contact_name``/``contact_role`` (contact person of the own proposal partner
+  row; a project takes it from its linked proposal, see ``_contact_value`` and ``contracts/schema.md``).
 - Carry-over: a project's *effective* user-field value is its own value, else the value of the
   single linked, non-merged proposal's field with the same key and type (see ``contracts/schema.md``).
 - User fields of type ``number``/``date`` sort and filter by value (registered SQL functions
@@ -169,13 +171,26 @@ def _c(key, label, kind, attr="same", filter=None, default=True):
     return Column(key, label, kind, key if attr == "same" else attr, filter, default)
 
 
-COMMON_TAIL = (
+CONTACT_COLUMNS = ("contact_email", "contact_name", "contact_role")
+
+
+def _common_tail(contact_default: bool) -> tuple[Column, ...]:
+    return COMMON_TAIL_HEAD + (
+        _c("contact_email", "Contact e-mail", "text", None, "contains", contact_default),
+        _c("contact_name", "Contact name", "text", None, "contains", contact_default),
+        _c("contact_role", "Contact role", "enum", None, "multi", contact_default),
+    ) + COMMON_TAIL_REST
+
+
+COMMON_TAIL_HEAD = (
     _c("own_total_cost", "Our total cost", "money", None, "range", default=False),
     _c("own_requested_ec", "Requested EU contribution (own)", "money", None, "range",
        default=False),
     _c("granted_ec", "Granted EU contribution (own)", "money", None, "range"),
     _c("call_year", "Call year", "int", None, "range"),
     _c("own_role", "Role", "enum", None, "multi"),
+)
+COMMON_TAIL_REST = (
     _c("in_latest_import", "In latest import", "flag", None, "multi"),
     _c("first_imported_at", "First imported", "date_iso", filter="range", default=False),
     _c("source_changed_at", "Changed (imported)", "date_iso", filter="range", default=False),
@@ -204,7 +219,7 @@ COLUMNS: dict[EntityType, tuple[Column, ...]] = {
         _c("total_cost", "Total cost", "money", filter="range"),
         _c("duration", "Duration", "int", filter="range", default=False),
         _c("number_of_partners", "Partners", "int", filter="range", default=False),
-    ) + COMMON_TAIL,
+    ) + _common_tail(True),
     EntityType.PROJECTS: (
         _c("source_number", "Number", "text"),
         _c("acronym", "Acronym", "text"),
@@ -228,7 +243,7 @@ COLUMNS: dict[EntityType, tuple[Column, ...]] = {
         _c("total_cost", "Total cost", "money", filter="range"),
         _c("duration", "Duration", "int", filter="range", default=False),
         _c("partner_rows", "Partners (listed)", "int", None, "range"),
-    ) + COMMON_TAIL,
+    ) + _common_tail(False),
 }
 
 
@@ -324,6 +339,39 @@ def _own_partner_value(ctx: Context, column: str):
     )
 
 
+def _contact_value(ctx: Context, column: str):
+    """Contact person column (``contact_email``/``contact_name``/``contact_role``).
+
+    Proposal: the own partner row (smallest partner id, as for ``own_role``).  Project: the same
+    value of the own partner row of ONE linked proposal, chosen deterministically: only proposals
+    that are not merged (``merged_into IS NULL``; a merge re-points the links to the survivor, so a
+    link to an absorbed proposal is ignored), the latest ``submission_date`` first (NULL last), then
+    the lowest proposal id.  The proposal is chosen first: if it has no own row or no contact, the
+    result is NULL (no fallback to another proposal).  A project without such a proposal has none."""
+    if ctx.entity is EntityType.PROPOSALS:
+        return _own_partner_value(ctx, column)
+    chosen = (
+        select(ProposalProjectLink.proposal_id)
+        .join(Proposal, Proposal.id == ProposalProjectLink.proposal_id)
+        .where(ProposalProjectLink.project_id == Project.id, Proposal.merged_into.is_(None))
+        .order_by(cast(Proposal.submission_date, Integer).desc(), Proposal.id)
+        .limit(1)
+        .correlate(Project)
+        .scalar_subquery()
+    )
+    return (
+        select(getattr(ProposalPartner, column))
+        .where(
+            ProposalPartner.proposal_id == chosen,
+            ProposalPartner.source_key == ctx.organisation_key,
+        )
+        .order_by(ProposalPartner.id)
+        .limit(1)
+        .correlate(Project)
+        .scalar_subquery()
+    )
+
+
 def _granted_ec(ctx: Context):
     """Requested EC contribution of the own partner row of the project (project: itself,
     proposal: the single linked project, otherwise NULL)."""
@@ -415,6 +463,8 @@ def raw_expr(column: Column, ctx: Context):
         return _own_partner_value(ctx, "requested_ec_contribution")
     if key == "granted_ec":
         return _granted_ec(ctx)
+    if key in CONTACT_COLUMNS:
+        return func.nullif(func.trim(_contact_value(ctx, key)), "")
     if key == "call_year":
         return func.callyear(classification_expr(model.call_identifier, "abbreviation"))
     if key == "partner_rows":
@@ -702,7 +752,7 @@ def _search_clause(ctx: Context, term: str):
     )
     parts.extend(
         func.ufold(raw_expr(by_key[key], ctx)).contains(needle, autoescape=True)
-        for key in CLASSIFICATION_PARTS
+        for key in (*CLASSIFICATION_PARTS, *CONTACT_COLUMNS)
     )
     partner, fk = PARTNERS[ctx.entity]
     parts.append(

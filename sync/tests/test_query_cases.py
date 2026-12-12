@@ -155,7 +155,7 @@ def test_cases_are_not_vacuous():
     """A parity case that always returns nothing (or everything) proves nothing."""
     spec = _load()
     named = {case["name"]: case for case in spec["cases"]}
-    visible = {"proposals": 5, "projects": 5}  # merged + other-organisation rows excluded
+    visible = {"proposals": 5, "projects": 6}  # merged + other-organisation rows excluded
     interesting = [
         c for c in spec["cases"]
         if not c["expect"].get("error")
@@ -170,6 +170,7 @@ def test_cases_are_not_vacuous():
         "submission_local_day_max_before", "changed_at_max_before",
         "search_ss_does_not_match_sharp_s", "search_acronym_history_hidden_merged_record",
         "search_acronym_history_other_organisation", "search_acronym_history_other_entity_type",
+        "contact_merged_proposal_contact_not_on_project", "contact_earlier_linked_proposal_not_used",
     }
     for case in interesting:
         total = case["expect"]["total"]
@@ -305,4 +306,27 @@ def test_carry_over_rules():
     assert [r[1] for r in _expect("carry_over_sort_uses_effective_value")["rows"]][:2] == [
         "Erika Mustermann", "Prof. Dr. Max Beispiel"]
     facet = {i["value"]: i["count"] for i in _expect("carry_over_choice_filter_facets")["facets"]["field:priority"]}
-    assert facet == {"high": 1, "medium": 1, "(blank)": 3}
+    assert facet == {"high": 1, "medium": 1, "(blank)": 4}
+
+
+def test_contact_person_rules():
+    """Contract v1.7: proposals show the own partner row's contact; projects the contact of ONE
+    linked, non-merged proposal (latest submission, then lowest id), unlinked projects none."""
+    proposals = {r[0]: r[1:] for r in _expect("contact_columns_proposals")["rows"]}
+    assert proposals["ALPHA"] == [
+        "anna.example@example.org", "Anna Example", "Participant Representative"]
+    assert proposals["BETA"][1] == "Bruno"  # first name only: no trailing blank
+    assert proposals["ZETA"] == [None, None, None]  # own row without contactInfo
+    projects = {r[0]: r[1:] for r in _expect("contact_columns_projects")["rows"]}
+    assert projects["ALPHA"] == proposals["ALPHA"]  # one link
+    assert projects["DELTA"] == proposals["BETA"]
+    # two links (GAMMA submitted 2024-12-31, EPSILON 2025-01-01): the later submission wins
+    assert projects["DELTA-DUP"] == proposals["EPSILON"]
+    assert projects["ETA"] == [None, None, None]  # only link is a merged (absorbed) proposal
+    assert projects["IOTA"] == [None, None, None]  # unlinked
+    assert _expect("contact_search_email_projects_via_link")["total"] == 1
+    for name in ("contact_merged_proposal_contact_not_on_project",
+                 "contact_earlier_linked_proposal_not_used"):
+        assert _expect(name)["total"] == 0
+    for name in ("error_contact_email_multi", "error_contact_role_contains"):
+        assert _expect(name)["error"] is True

@@ -109,6 +109,33 @@ PARTNER_LIST_FIELDS = {
 PARTNER_ID_FIELDS = ("internalId", "organisationId", "partnerId", "pic", "id")
 
 
+def _contact_text(value: Any) -> str | None:
+    """Whitespace-stripped scalar text; empty or non-scalar -> NULL."""
+    if value is None or isinstance(value, (dict, list, bool)):
+        return None
+    text = str(value).strip()
+    return text or None
+
+
+def build_contact_values(partner: Mapping) -> dict[str, str | None]:
+    """Contact person of a proposal partner entry (``contactInfo``, contract v1.7).
+
+    ``contactInfo`` may be null or lack fields; every missing/blank part becomes NULL.  The name is
+    ``"First Last"`` (either part may be missing; NULL when both are blank)."""
+    info = partner.get("contactInfo")
+    if not isinstance(info, Mapping):
+        info = {}
+    name = " ".join(
+        part for part in (_contact_text(info.get("firstName")), _contact_text(info.get("lastName")))
+        if part
+    )
+    return {
+        "contact_email": _contact_text(info.get("email")),
+        "contact_name": name or None,
+        "contact_role": _contact_text(info.get("contactRole")),
+    }
+
+
 def build_partner_values(
     record: Mapping, entity_type: str, *, retain_raw_exports: bool = False
 ) -> list[dict[str, Any]]:
@@ -143,22 +170,23 @@ def build_partner_values(
             or organisation.get("businessName")
             or partner.get("name")
         )
-        values.append(
-            {
-                "source_key": source_key,
-                "name": _scalar(name),
-                "role": _scalar(partner.get("partnerRole") or partner.get("role")),
-                "partner_status": _scalar(partner.get("partnerProjectStatus")),
-                "country": _scalar(address.get("country")),
-                "total_cost": _scalar(partner.get("totalCost")),
-                "requested_ec_contribution": _scalar(partner.get("requestedEcContribution")),
-                "data_json": (
-                    json.dumps(partner, sort_keys=True, ensure_ascii=False)
-                    if retain_raw_exports
-                    else None
-                ),
-            }
-        )
+        entry = {
+            "source_key": source_key,
+            "name": _scalar(name),
+            "role": _scalar(partner.get("partnerRole") or partner.get("role")),
+            "partner_status": _scalar(partner.get("partnerProjectStatus")),
+            "country": _scalar(address.get("country")),
+            "total_cost": _scalar(partner.get("totalCost")),
+            "requested_ec_contribution": _scalar(partner.get("requestedEcContribution")),
+            "data_json": (
+                json.dumps(partner, sort_keys=True, ensure_ascii=False)
+                if retain_raw_exports
+                else None
+            ),
+        }
+        if entity_type == "proposals":  # contact columns exist on proposal_partners only (0012)
+            entry.update(build_contact_values(partner))
+        values.append(entry)
     return values
 
 

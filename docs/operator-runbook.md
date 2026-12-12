@@ -425,6 +425,29 @@ check the master's Alembic revision first and stop with exit 2 and one line, wit
 `db backup` first), then repeat the command. A master that is *newer* than the code stops with
 "update portal-sync on this machine".
 
+## Contact person of a proposal (contract v1.7, migration 0012): one-time backfill
+
+After pulling the version with migration 0012 the contact columns exist but are empty, and a normal
+fetch/import does **not** fill them: the portal records are unchanged, so the importer skips them (and
+does not touch their partner rows). Do this once, in this order:
+
+1. `portal-sync db backup <file>`, then `portal-sync db upgrade` (adds `contact_email`, `contact_name`,
+   `contact_role` to `proposal_partners`).
+2. `portal-sync db rebuild-partners` re-derives all partner rows from the retained raw payloads
+   (`proposals.source_payload_json`), which now includes the contact. It changes no business value, version
+   or change event.
+3. `portal-sync cycle` (or `publish`) to publish the snapshot with the new columns.
+
+A proposal **without a retained payload** is skipped by `rebuild-partners` (the command reports the count as
+"skipped (no retained payload)"): its contact columns stay empty until the record changes in the portal
+(the next import that sees a changed record rewrites its partner rows). `normalizer_version` is not bumped
+on purpose: the record hash does not include it, so a bump would not make the importer refresh anything,
+and changing the hash instead would mark every record as changed (new versions, change events).
+Projects need no backfill: their contact is read from the linked proposal.
+
+Apps keep working at every point: an installed app older than v1.7 (0.0.7 checked) ignores the new columns,
+a newer app shows empty contact cells for a snapshot published before this step.
+
 ## Release routine
 
 Releases are built, signed and published by `.github/workflows/release.yml` on a `v<x.y.z>` tag

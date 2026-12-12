@@ -66,7 +66,7 @@ def test_migration_0010_on_a_copy_keeps_fields_and_values_and_downgrades(tmp_pat
 
     assert live.read_bytes() == original
     con = sqlite3.connect(copy_path)
-    assert con.execute("SELECT version_num FROM alembic_version").fetchone() == ("0011",)
+    assert con.execute("SELECT version_num FROM alembic_version").fetchone() == ("0012",)
     assert con.execute("PRAGMA user_version").fetchone()[0] == 1
     after = con.execute("SELECT * FROM field_definitions").fetchall()
     assert [r[:-1] for r in after] == before_fields and {r[-1] for r in after} == {None}
@@ -137,7 +137,7 @@ def test_migration_0010_round_trip_on_a_copy_of_the_fixture_database(env, tmp_pa
     engine = database.make_engine(copy_path)
     database.upgrade_db(engine)
     engine.dispose()
-    assert healthy(copy_path) == (("ok",), [], ("0011",))
+    assert healthy(copy_path) == (("ok",), [], ("0012",))
     assert snapshot(copy_path) == before
     # owner_user comes back NULL: a downgrade turns personal fields into shared ones
     assert set(owners(copy_path).values()) == {None}

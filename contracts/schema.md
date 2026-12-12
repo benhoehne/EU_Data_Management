@@ -1,4 +1,4 @@
-# Contract schema (version 1, minor 1.6) - FROZEN v1 (G3, 2026-12-11)
+# Contract schema (version 1, minor 1.7) - FROZEN v1 (G3, 2026-12-11)
 
 **Status: frozen v1 (G3, 2026-12-11).** This file, `changeset.schema.json`, `manifest.schema.json`
 and `field_ownership.md` form contract v1. Change policy:
@@ -24,7 +24,7 @@ Source of truth for the DDL: the Alembic migrations (`sync/src/portal_sync/persi
 migrations/versions/`): `0005` (user fields, edit log, applied changesets, match candidates,
 merge log), `0006` (`applied_changesets.app_version`/`base_snapshot_seq`; `publish_log` is master
 only), `0007` (link provenance, `proposal_links`), `0009` (teams, v1.3; `0008` is operator-only
-bookkeeping), `0010` (personal fields, v1.4), `0011` (held operations, v1.5; v1.6 needs no migration) on top of `0001`-`0004`. The deterministic
+bookkeeping), `0010` (personal fields, v1.4), `0011` (held operations, v1.5; v1.6 needs no migration), `0012` (contact person of a proposal, v1.7) on top of `0001`-`0004`. The deterministic
 test database is built by `contracts/fixtures/build_fixture_db.py`.
 
 Conventions: ids are TEXT UUIDs; timestamps are ISO-8601 UTC strings; money is decimal TEXT;
@@ -58,6 +58,8 @@ Common columns: `id` PK, `organisation_key`, `source_number` (portal number), `b
 ### `proposal_partners`, `project_partners`
 `id` PK, `proposal_id` / `project_id` FK, `name`, `role`, `partner_status`, `country`,
 `total_cost`, `requested_ec_contribution`, `source_key` (the partner PIC; kept in the snapshot).
+**v1.7:** `proposal_partners` also has the nullable text columns `contact_email`, `contact_name`,
+`contact_role` (contact person of the partner entry, see "Contract v1.7"); `project_partners` has none.
 (`data_json` is stripped.)
 
 ### `proposal_project_links`
@@ -374,6 +376,38 @@ de-duplicated with `user_key` (the operator's spelling wins). Both tables are al
 with self-joined members as before (`team_members` rows, its member guard simply sees them). A snapshot
 reader that does not know `set_member_team` ignores those `edit_log` rows. `min_app_version` does not
 need to change.
+
+## Contract v1.7 (additive, 2026-12-12): contact person of a proposal (step B13-backend)
+`user_version` and `format_version` stay 1. Migration `0012` adds three nullable text columns to
+`proposal_partners`, next to `role`: `contact_email`, `contact_name`, `contact_role`. They come from the
+portal's `contactInfo` of the partner entry (`email`, `firstName` + `lastName`, `contactRole`); every value
+is whitespace-stripped, empty or missing becomes NULL, `contact_name` is `"First Last"` (either part may be
+missing, NULL if both are blank), `contact_role` is the portal text as is (e.g. `Participant Representative`).
+`contactInfo` may be null. The columns are portal data like the others: published in the snapshot (the
+whitelist, guard 5, works per table and strips only `data_json`, so nothing changed there), visible to every
+app user, **display/search/filter only**; they never feed match candidates, PI autofill or identity logic.
+Existing rows stay NULL until `portal-sync db upgrade` + `db rebuild-partners` (runbook) or until the record
+changes in the portal.
+
+**Derived columns** (read side, `services/explore.py` = `explorer-core/src/query.rs`, golden cases
+`contracts/fixtures/query_cases.json`): `contact_email` ("Contact e-mail", contains filter), `contact_name`
+("Contact name", contains filter), `contact_role` ("Contact role", multi-select). Free-text search looks
+into all three. Visible by default in the proposal list, hidden by default in projects.
+- **Proposal:** the three columns of its own partner row (same row rule as `own_role`: `source_key` equals
+  the record's `organisation_key`, smallest partner `id`).
+- **Project:** the same values of the own partner row of **one linked proposal**, chosen so that the result is
+  deterministic: among the proposals linked through `proposal_project_links`, only those with
+  `merged_into IS NULL` (a merge re-points links to the survivor; a link to an absorbed proposal is ignored,
+  its contact is never shown), then the **latest `submission_date`** (compared as an integer, missing last),
+  then the **lowest proposal `id`**. The proposal is chosen first; if it has no own row or no contact the
+  project's contact is empty (no fallback to another proposal). A project without such a proposal is empty.
+- Nothing is copied or stored: when links, merges or the proposal's contact change, the project's contact
+  changes with the next snapshot.
+
+**Compatibility.** An app older than v1.7 (0.0.7 verified) reads partner rows only with explicit column lists
+and ignores the new columns; it simply does not show the contact. An app that knows v1.7 and opens a snapshot
+without the columns (published before `0012`) feature-detects them (`PRAGMA table_info`) and shows empty
+values instead of failing. `min_app_version` does not need to change.
 
 ## Aliases (published when present, not relied on by the app)
 `entity_aliases` (migration `0004`: older portal keys of a record) is copied into the snapshot so

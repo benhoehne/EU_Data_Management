@@ -52,7 +52,7 @@ def test_migration_0009_on_a_copy_keeps_fields_and_values(tmp_path):
 
     assert live.read_bytes() == original
     con = sqlite3.connect(copy_path)
-    assert con.execute("SELECT version_num FROM alembic_version").fetchone() == ("0011",)
+    assert con.execute("SELECT version_num FROM alembic_version").fetchone() == ("0012",)
     assert con.execute("PRAGMA user_version").fetchone()[0] == 1
     after_fields = con.execute("SELECT * FROM field_definitions ORDER BY id").fetchall()
     assert [r[:-2] for r in after_fields] == before_fields  # nothing lost ...

@@ -26,6 +26,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -60,6 +63,9 @@
       42000.5,
       null,
       "Beneficiary",
+      "bruno.sample@example.org",
+      "Bruno",
+      "Scientific Representative",
       "yes"
      ],
      [
@@ -79,6 +85,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ],
      [
@@ -98,6 +107,9 @@
       null,
       2019,
       "Coordinator",
+      null,
+      null,
+      null,
       "no"
      ],
      [
@@ -117,6 +129,9 @@
       null,
       2026,
       null,
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative",
       "yes"
      ],
      [
@@ -136,6 +151,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ]
     ],
@@ -214,6 +232,24 @@
        "count": 2
       }
      ],
+     "contact_role": [
+      {
+       "value": "Scientific Representative",
+       "count": 2
+      },
+      {
+       "value": "Administrative and Legal Representative",
+       "count": 1
+      },
+      {
+       "value": "Participant Representative",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
      "in_latest_import": [
       {
        "value": "yes",
@@ -257,7 +293,7 @@
    "params": [],
    "facets": true,
    "expect": {
-    "total": 5,
+    "total": 6,
     "columns": [
      "source_number",
      "acronym",
@@ -282,14 +318,16 @@
      "ETA",
      "DELTA-DUP",
      "ALPHA",
-     "DELTA"
+     "DELTA",
+     "IOTA"
     ],
     "ids": [
      "4feac418-b78e-5f2b-acd3-fb0b7e351ed7",
      "100c5585-5082-5a69-a144-554e650629cc",
      "d83c57a9-32d4-5363-a602-462a61e04602",
      "98770c2c-c094-537c-b2e0-1b3e852ec2dd",
-     "05fd7662-8f77-54af-871b-86eefeb6c8d2"
+     "05fd7662-8f77-54af-871b-86eefeb6c8d2",
+     "8686e270-0e63-53b3-bf30-50e2ec5b12ba"
     ],
     "rows": [
      [
@@ -386,13 +424,32 @@
       null,
       "Beneficiary",
       "yes"
+     ],
+     [
+      "SYN-900006",
+      "IOTA",
+      "Synthetic Iota (unlinked)",
+      "Ongoing",
+      "Grant Management",
+      "FP7",
+      null,
+      "SYN-CALL-0",
+      "T-C",
+      "2022-05-01",
+      1.0,
+      2.0,
+      0,
+      null,
+      null,
+      null,
+      "no"
      ]
     ],
     "facets": {
      "status_code": [
       {
        "value": "Ongoing",
-       "count": 3
+       "count": 4
       },
       {
        "value": "Closed",
@@ -406,7 +463,7 @@
      "phase": [
       {
        "value": "Grant Management",
-       "count": 3
+       "count": 4
       },
       {
        "value": "Archive",
@@ -420,7 +477,7 @@
      "program_code": [
       {
        "value": "FP7",
-       "count": 2
+       "count": 3
       },
       {
        "value": "HORIZON",
@@ -438,7 +495,7 @@
       },
       {
        "value": "(blank)",
-       "count": 4
+       "count": 5
       }
      ],
      "own_role": [
@@ -456,13 +513,27 @@
       },
       {
        "value": "(blank)",
+       "count": 3
+      }
+     ],
+     "contact_role": [
+      {
+       "value": "Scientific Representative",
+       "count": 3
+      },
+      {
+       "value": "Participant Representative",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
        "count": 2
       }
      ],
      "in_latest_import": [
       {
        "value": "no",
-       "count": 3
+       "count": 4
       },
       {
        "value": "yes",
@@ -480,7 +551,7 @@
       },
       {
        "value": "(blank)",
-       "count": 3
+       "count": 4
       }
      ]
     }
@@ -717,7 +788,7 @@
    ],
    "facets": false,
    "expect": {
-    "total": 5,
+    "total": 6,
     "columns": [
      "source_number",
      "acronym",
@@ -753,6 +824,7 @@
      "DELTA",
      "DELTA-DUP",
      "ETA",
+     "IOTA",
      "THETA"
     ],
     "ids": [
@@ -760,6 +832,7 @@
      "05fd7662-8f77-54af-871b-86eefeb6c8d2",
      "d83c57a9-32d4-5363-a602-462a61e04602",
      "100c5585-5082-5a69-a144-554e650629cc",
+     "8686e270-0e63-53b3-bf30-50e2ec5b12ba",
      "4feac418-b78e-5f2b-acd3-fb0b7e351ed7"
     ],
     "rows": [
@@ -884,6 +957,36 @@
       "75647267"
      ],
      [
+      "SYN-900006",
+      "IOTA",
+      "Synthetic Iota (unlinked)",
+      "Ongoing",
+      "Grant Management",
+      "FP7",
+      "Seventh Framework",
+      null,
+      null,
+      "SYN-CALL-0",
+      "Synthetic call zero",
+      "T-C",
+      "Topic C synthetic",
+      "2022-05-01",
+      null,
+      null,
+      1.0,
+      2.0,
+      12,
+      0,
+      null,
+      null,
+      null,
+      "no",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "25489678"
+     ],
+     [
       "SYN-900005",
       "THETA",
       "Synthetic Theta (next day)",
@@ -945,6 +1048,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -973,6 +1079,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ],
      [
@@ -992,6 +1101,9 @@
       null,
       2026,
       null,
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative",
       "yes"
      ]
     ],
@@ -1050,6 +1162,16 @@
        "count": 1
       }
      ],
+     "contact_role": [
+      {
+       "value": "Administrative and Legal Representative",
+       "count": 1
+      },
+      {
+       "value": "Participant Representative",
+       "count": 1
+      }
+     ],
      "in_latest_import": [
       {
        "value": "yes",
@@ -1104,6 +1226,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -1130,6 +1255,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ]
     ],
@@ -1173,6 +1301,12 @@
      "own_role": [
       {
        "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "contact_role": [
+      {
+       "value": "Scientific Representative",
        "count": 1
       }
      ],
@@ -1230,6 +1364,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -1260,6 +1397,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ],
      [
@@ -1279,6 +1419,9 @@
       null,
       2026,
       null,
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative",
       "yes"
      ],
      [
@@ -1298,6 +1441,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ]
     ]
@@ -1365,7 +1511,7 @@
      "status_code": [
       {
        "value": "Ongoing",
-       "count": 3
+       "count": 4
       },
       {
        "value": "Closed",
@@ -1397,6 +1543,12 @@
      "own_role": [
       {
        "value": "Associated",
+       "count": 1
+      }
+     ],
+     "contact_role": [
+      {
+       "value": "Scientific Representative",
        "count": 1
       }
      ],
@@ -1444,6 +1596,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -1474,6 +1629,9 @@
       42000.5,
       null,
       "Beneficiary",
+      "bruno.sample@example.org",
+      "Bruno",
+      "Scientific Representative",
       "yes"
      ],
      [
@@ -1493,6 +1651,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ],
      [
@@ -1512,6 +1673,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ]
     ],
@@ -1575,6 +1739,16 @@
       },
       {
        "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "contact_role": [
+      {
+       "value": "Scientific Representative",
+       "count": 2
+      },
+      {
+       "value": "Participant Representative",
        "count": 1
       }
      ],
@@ -1644,6 +1818,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -1672,6 +1849,9 @@
       null,
       2019,
       "Coordinator",
+      null,
+      null,
+      null,
       "no"
      ],
      [
@@ -1691,6 +1871,9 @@
       null,
       2026,
       null,
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative",
       "yes"
      ]
     ]
@@ -1725,6 +1908,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -1751,6 +1937,9 @@
       null,
       2026,
       null,
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative",
       "yes"
      ]
     ]
@@ -1785,6 +1974,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -1817,6 +2009,9 @@
       42000.5,
       null,
       "Beneficiary",
+      "bruno.sample@example.org",
+      "Bruno",
+      "Scientific Representative",
       "yes"
      ],
      [
@@ -1836,6 +2031,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ],
      [
@@ -1855,6 +2053,9 @@
       null,
       2026,
       null,
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative",
       "yes"
      ],
      [
@@ -1874,6 +2075,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ]
     ]
@@ -1908,6 +2112,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -1936,6 +2143,9 @@
       42000.5,
       null,
       "Beneficiary",
+      "bruno.sample@example.org",
+      "Bruno",
+      "Scientific Representative",
       "yes"
      ],
      [
@@ -1955,6 +2165,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ]
     ]
@@ -1989,6 +2202,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -2017,6 +2233,9 @@
       null,
       2026,
       null,
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative",
       "yes"
      ],
      [
@@ -2036,6 +2255,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ]
     ]
@@ -2070,6 +2292,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -2096,6 +2321,9 @@
       null,
       2019,
       "Coordinator",
+      null,
+      null,
+      null,
       "no"
      ]
     ]
@@ -2130,6 +2358,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [],
@@ -2166,6 +2397,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [],
@@ -2238,6 +2472,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -2270,6 +2507,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ],
      [
@@ -2289,6 +2529,9 @@
       null,
       2019,
       "Coordinator",
+      null,
+      null,
+      null,
       "no"
      ],
      [
@@ -2308,6 +2551,9 @@
       null,
       2026,
       null,
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative",
       "yes"
      ],
      [
@@ -2327,6 +2573,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ]
     ]
@@ -2365,6 +2614,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -2393,6 +2645,9 @@
       null,
       2026,
       null,
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative",
       "yes"
      ],
      [
@@ -2412,6 +2667,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ]
     ]
@@ -2446,6 +2704,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [],
@@ -2486,6 +2747,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -2512,6 +2776,9 @@
       null,
       2019,
       "Coordinator",
+      null,
+      null,
+      null,
       "no"
      ]
     ]
@@ -2737,7 +3004,7 @@
    ],
    "facets": false,
    "expect": {
-    "total": 1,
+    "total": 2,
     "columns": [
      "source_number",
      "acronym",
@@ -2758,10 +3025,12 @@
      "in_latest_import"
     ],
     "labels": [
-     "DELTA"
+     "DELTA",
+     "IOTA"
     ],
     "ids": [
-     "05fd7662-8f77-54af-871b-86eefeb6c8d2"
+     "05fd7662-8f77-54af-871b-86eefeb6c8d2",
+     "8686e270-0e63-53b3-bf30-50e2ec5b12ba"
     ],
     "rows": [
      [
@@ -2782,6 +3051,25 @@
       null,
       "Beneficiary",
       "yes"
+     ],
+     [
+      "SYN-900006",
+      "IOTA",
+      "Synthetic Iota (unlinked)",
+      "Ongoing",
+      "Grant Management",
+      "FP7",
+      null,
+      "SYN-CALL-0",
+      "T-C",
+      "2022-05-01",
+      1.0,
+      2.0,
+      0,
+      null,
+      null,
+      null,
+      "no"
      ]
     ]
    }
@@ -2815,6 +3103,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -2841,6 +3132,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ]
     ]
@@ -2875,6 +3169,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -2901,6 +3198,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ]
     ]
@@ -2935,6 +3235,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [],
@@ -2971,6 +3274,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -2999,6 +3305,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ],
      [
@@ -3018,6 +3327,9 @@
       null,
       2026,
       null,
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative",
       "yes"
      ]
     ]
@@ -3052,6 +3364,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -3080,6 +3395,9 @@
       42000.5,
       null,
       "Beneficiary",
+      "bruno.sample@example.org",
+      "Bruno",
+      "Scientific Representative",
       "yes"
      ],
      [
@@ -3099,6 +3417,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ]
     ]
@@ -3205,6 +3526,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -3231,6 +3555,9 @@
       42000.5,
       null,
       "Beneficiary",
+      "bruno.sample@example.org",
+      "Bruno",
+      "Scientific Representative",
       "yes"
      ]
     ]
@@ -3265,6 +3592,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -3293,6 +3623,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ],
      [
@@ -3312,6 +3645,9 @@
       null,
       2026,
       null,
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative",
       "yes"
      ]
     ]
@@ -3346,6 +3682,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -3372,6 +3711,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ]
     ]
@@ -3448,7 +3790,7 @@
    ],
    "facets": false,
    "expect": {
-    "total": 1,
+    "total": 2,
     "columns": [
      "source_number",
      "acronym",
@@ -3469,10 +3811,12 @@
      "in_latest_import"
     ],
     "labels": [
-     "ETA"
+     "ETA",
+     "IOTA"
     ],
     "ids": [
-     "100c5585-5082-5a69-a144-554e650629cc"
+     "100c5585-5082-5a69-a144-554e650629cc",
+     "8686e270-0e63-53b3-bf30-50e2ec5b12ba"
     ],
     "rows": [
      [
@@ -3488,6 +3832,25 @@
       "2025-03-30",
       null,
       null,
+      0,
+      null,
+      null,
+      null,
+      "no"
+     ],
+     [
+      "SYN-900006",
+      "IOTA",
+      "Synthetic Iota (unlinked)",
+      "Ongoing",
+      "Grant Management",
+      "FP7",
+      null,
+      "SYN-CALL-0",
+      "T-C",
+      "2022-05-01",
+      1.0,
+      2.0,
       0,
       null,
       null,
@@ -3526,6 +3889,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -3552,6 +3918,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ]
     ]
@@ -3586,6 +3955,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -3612,6 +3984,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ]
     ]
@@ -3740,6 +4115,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -3766,6 +4144,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ]
     ]
@@ -3800,6 +4181,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -3826,6 +4210,9 @@
       null,
       2026,
       null,
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative",
       "yes"
      ]
     ]
@@ -3860,6 +4247,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [],
@@ -3896,6 +4286,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [],
@@ -3932,6 +4325,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [],
@@ -3968,6 +4364,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [],
@@ -4004,6 +4403,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -4030,6 +4432,9 @@
       null,
       2019,
       "Coordinator",
+      null,
+      null,
+      null,
       "no"
      ]
     ]
@@ -4064,6 +4469,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -4090,6 +4498,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ]
     ]
@@ -4124,6 +4535,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -4150,6 +4564,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ]
     ]
@@ -4184,6 +4601,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -4210,6 +4630,9 @@
       null,
       2026,
       null,
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative",
       "yes"
      ]
     ]
@@ -4244,6 +4667,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [],
@@ -4280,6 +4706,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -4306,6 +4735,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ]
     ]
@@ -4340,6 +4772,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [],
@@ -4376,6 +4811,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [],
@@ -4412,6 +4850,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -4440,6 +4881,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ],
      [
@@ -4459,6 +4903,9 @@
       null,
       2019,
       "Coordinator",
+      null,
+      null,
+      null,
       "no"
      ]
     ],
@@ -4511,6 +4958,16 @@
       {
        "value": "(blank)",
        "count": 2
+      }
+     ],
+     "contact_role": [
+      {
+       "value": "Participant Representative",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
       }
      ],
      "in_latest_import": [
@@ -4575,6 +5032,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -4603,6 +5063,9 @@
       null,
       2026,
       null,
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative",
       "yes"
      ],
      [
@@ -4622,6 +5085,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ]
     ]
@@ -4725,7 +5191,13 @@
       },
       {
        "value": "(blank)",
-       "count": 2
+       "count": 3
+      }
+     ],
+     "contact_role": [
+      {
+       "value": "Participant Representative",
+       "count": 1
       }
      ],
      "in_latest_import": [
@@ -4850,6 +5322,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -4880,6 +5355,9 @@
       42000.5,
       null,
       "Beneficiary",
+      "bruno.sample@example.org",
+      "Bruno",
+      "Scientific Representative",
       "yes"
      ],
      [
@@ -4899,6 +5377,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ],
      [
@@ -4918,6 +5399,9 @@
       null,
       2026,
       null,
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative",
       "yes"
      ]
     ],
@@ -4980,6 +5464,20 @@
        "count": 1
       }
      ],
+     "contact_role": [
+      {
+       "value": "Administrative and Legal Representative",
+       "count": 1
+      },
+      {
+       "value": "Participant Representative",
+       "count": 1
+      },
+      {
+       "value": "Scientific Representative",
+       "count": 1
+      }
+     ],
      "in_latest_import": [
       {
        "value": "yes",
@@ -5024,7 +5522,7 @@
    ],
    "facets": true,
    "expect": {
-    "total": 3,
+    "total": 4,
     "columns": [
      "source_number",
      "acronym",
@@ -5047,12 +5545,14 @@
     "labels": [
      "THETA",
      "ETA",
-     "DELTA-DUP"
+     "DELTA-DUP",
+     "IOTA"
     ],
     "ids": [
      "4feac418-b78e-5f2b-acd3-fb0b7e351ed7",
      "100c5585-5082-5a69-a144-554e650629cc",
-     "d83c57a9-32d4-5363-a602-462a61e04602"
+     "d83c57a9-32d4-5363-a602-462a61e04602",
+     "8686e270-0e63-53b3-bf30-50e2ec5b12ba"
     ],
     "rows": [
      [
@@ -5111,16 +5611,35 @@
       2024,
       null,
       "no"
+     ],
+     [
+      "SYN-900006",
+      "IOTA",
+      "Synthetic Iota (unlinked)",
+      "Ongoing",
+      "Grant Management",
+      "FP7",
+      null,
+      "SYN-CALL-0",
+      "T-C",
+      "2022-05-01",
+      1.0,
+      2.0,
+      0,
+      null,
+      null,
+      null,
+      "no"
      ]
     ],
     "facets": {
      "status_code": [
       {
-       "value": "Closed",
-       "count": 1
+       "value": "Ongoing",
+       "count": 2
       },
       {
-       "value": "Ongoing",
+       "value": "Closed",
        "count": 1
       },
       {
@@ -5130,11 +5649,11 @@
      ],
      "phase": [
       {
-       "value": "Archive",
-       "count": 1
+       "value": "Grant Management",
+       "count": 2
       },
       {
-       "value": "Grant Management",
+       "value": "Archive",
        "count": 1
       },
       {
@@ -5145,7 +5664,7 @@
      "program_code": [
       {
        "value": "FP7",
-       "count": 2
+       "count": 3
       },
       {
        "value": "(blank)",
@@ -5155,7 +5674,7 @@
      "funding_scheme": [
       {
        "value": "(blank)",
-       "count": 3
+       "count": 4
       }
      ],
      "own_role": [
@@ -5165,13 +5684,23 @@
       },
       {
        "value": "(blank)",
+       "count": 3
+      }
+     ],
+     "contact_role": [
+      {
+       "value": "Scientific Representative",
+       "count": 2
+      },
+      {
+       "value": "(blank)",
        "count": 2
       }
      ],
      "in_latest_import": [
       {
        "value": "no",
-       "count": 3
+       "count": 4
       },
       {
        "value": "yes",
@@ -5181,7 +5710,7 @@
      "field:priority": [
       {
        "value": "(blank)",
-       "count": 3
+       "count": 4
       }
      ]
     }
@@ -5220,6 +5749,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -5254,6 +5786,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ],
      [
@@ -5273,6 +5808,9 @@
       null,
       2019,
       "Coordinator",
+      null,
+      null,
+      null,
       "no"
      ],
      [
@@ -5292,6 +5830,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ],
      [
@@ -5311,6 +5852,9 @@
       null,
       2026,
       null,
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative",
       "yes"
      ],
      [
@@ -5330,6 +5874,9 @@
       42000.5,
       null,
       "Beneficiary",
+      "bruno.sample@example.org",
+      "Bruno",
+      "Scientific Representative",
       "yes"
      ]
     ]
@@ -5368,6 +5915,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -5402,6 +5952,9 @@
       null,
       2026,
       null,
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative",
       "yes"
      ],
      [
@@ -5421,6 +5974,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ],
      [
@@ -5440,6 +5996,9 @@
       null,
       2019,
       "Coordinator",
+      null,
+      null,
+      null,
       "no"
      ],
      [
@@ -5459,6 +6018,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ],
      [
@@ -5478,6 +6040,9 @@
       42000.5,
       null,
       "Beneficiary",
+      "bruno.sample@example.org",
+      "Bruno",
+      "Scientific Representative",
       "yes"
      ]
     ]
@@ -5516,6 +6081,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -5550,6 +6118,9 @@
       null,
       2019,
       "Coordinator",
+      null,
+      null,
+      null,
       "no"
      ],
      [
@@ -5569,6 +6140,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ],
      [
@@ -5588,6 +6162,9 @@
       42000.5,
       null,
       "Beneficiary",
+      "bruno.sample@example.org",
+      "Bruno",
+      "Scientific Representative",
       "yes"
      ],
      [
@@ -5607,6 +6184,9 @@
       null,
       2026,
       null,
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative",
       "yes"
      ],
      [
@@ -5626,6 +6206,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ]
     ]
@@ -5664,6 +6247,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -5698,6 +6284,9 @@
       null,
       2026,
       null,
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative",
       "yes"
      ],
      [
@@ -5717,6 +6306,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ],
      [
@@ -5736,6 +6328,9 @@
       42000.5,
       null,
       "Beneficiary",
+      "bruno.sample@example.org",
+      "Bruno",
+      "Scientific Representative",
       "yes"
      ],
      [
@@ -5755,6 +6350,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ],
      [
@@ -5774,6 +6372,9 @@
       null,
       2019,
       "Coordinator",
+      null,
+      null,
+      null,
       "no"
      ]
     ]
@@ -5812,6 +6413,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -5846,6 +6450,9 @@
       42000.5,
       null,
       "Beneficiary",
+      "bruno.sample@example.org",
+      "Bruno",
+      "Scientific Representative",
       "yes"
      ],
      [
@@ -5865,6 +6472,9 @@
       null,
       2019,
       "Coordinator",
+      null,
+      null,
+      null,
       "no"
      ],
      [
@@ -5884,6 +6494,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ],
      [
@@ -5903,6 +6516,9 @@
       null,
       2026,
       null,
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative",
       "yes"
      ],
      [
@@ -5922,6 +6538,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ]
     ]
@@ -5960,6 +6579,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -5994,6 +6616,9 @@
       42000.5,
       null,
       "Beneficiary",
+      "bruno.sample@example.org",
+      "Bruno",
+      "Scientific Representative",
       "yes"
      ],
      [
@@ -6013,6 +6638,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ],
      [
@@ -6032,6 +6660,9 @@
       null,
       2019,
       "Coordinator",
+      null,
+      null,
+      null,
       "no"
      ],
      [
@@ -6051,6 +6682,9 @@
       null,
       2026,
       null,
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative",
       "yes"
      ],
      [
@@ -6070,6 +6704,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ]
     ]
@@ -6090,7 +6727,7 @@
    ],
    "facets": false,
    "expect": {
-    "total": 5,
+    "total": 6,
     "columns": [
      "source_number",
      "acronym",
@@ -6115,14 +6752,16 @@
      "DELTA",
      "DELTA-DUP",
      "THETA",
-     "ETA"
+     "ETA",
+     "IOTA"
     ],
     "ids": [
      "98770c2c-c094-537c-b2e0-1b3e852ec2dd",
      "05fd7662-8f77-54af-871b-86eefeb6c8d2",
      "d83c57a9-32d4-5363-a602-462a61e04602",
      "4feac418-b78e-5f2b-acd3-fb0b7e351ed7",
-     "100c5585-5082-5a69-a144-554e650629cc"
+     "100c5585-5082-5a69-a144-554e650629cc",
+     "8686e270-0e63-53b3-bf30-50e2ec5b12ba"
     ],
     "rows": [
      [
@@ -6219,6 +6858,25 @@
       null,
       null,
       "no"
+     ],
+     [
+      "SYN-900006",
+      "IOTA",
+      "Synthetic Iota (unlinked)",
+      "Ongoing",
+      "Grant Management",
+      "FP7",
+      null,
+      "SYN-CALL-0",
+      "T-C",
+      "2022-05-01",
+      1.0,
+      2.0,
+      0,
+      null,
+      null,
+      null,
+      "no"
      ]
     ]
    }
@@ -6256,6 +6914,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -6284,6 +6945,9 @@
       42000.5,
       null,
       "Beneficiary",
+      "bruno.sample@example.org",
+      "Bruno",
+      "Scientific Representative",
       "yes"
      ],
      [
@@ -6303,6 +6967,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ]
     ]
@@ -6341,6 +7008,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -6369,6 +7039,9 @@
       null,
       2019,
       "Coordinator",
+      null,
+      null,
+      null,
       "no"
      ],
      [
@@ -6388,6 +7061,9 @@
       null,
       2026,
       null,
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative",
       "yes"
      ]
     ]
@@ -6426,6 +7102,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -6452,6 +7131,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ]
     ]
@@ -6490,6 +7172,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [],
@@ -6644,6 +7329,24 @@
        "count": 2
       }
      ],
+     "contact_role": [
+      {
+       "value": "Scientific Representative",
+       "count": 2
+      },
+      {
+       "value": "Administrative and Legal Representative",
+       "count": 1
+      },
+      {
+       "value": "Participant Representative",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
      "in_latest_import": [
       {
        "value": "yes",
@@ -6759,6 +7462,16 @@
       },
       {
        "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "contact_role": [
+      {
+       "value": "Administrative and Legal Representative",
+       "count": 1
+      },
+      {
+       "value": "Participant Representative",
        "count": 1
       }
      ],
@@ -6944,6 +7657,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -6970,6 +7686,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ]
     ],
@@ -7009,6 +7728,12 @@
      "own_role": [
       {
        "value": "Coordinator",
+       "count": 1
+      }
+     ],
+     "contact_role": [
+      {
+       "value": "Participant Representative",
        "count": 1
       }
      ],
@@ -7286,6 +8011,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -7312,6 +8040,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ]
     ]
@@ -7346,6 +8077,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -7372,6 +8106,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ]
     ]
@@ -7406,6 +8143,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -7432,6 +8172,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ]
     ]
@@ -7466,6 +8209,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -7492,6 +8238,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ]
     ]
@@ -7526,6 +8275,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [],
@@ -7596,6 +8348,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -7622,6 +8377,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ]
     ]
@@ -7656,6 +8414,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -7682,6 +8443,9 @@
       500000.0,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ]
     ]
@@ -7716,6 +8480,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [
@@ -7742,6 +8509,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ]
     ]
@@ -7836,6 +8606,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [],
@@ -7872,6 +8645,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [],
@@ -7908,6 +8684,9 @@
      "granted_ec",
      "call_year",
      "own_role",
+     "contact_email",
+     "contact_name",
+     "contact_role",
      "in_latest_import"
     ],
     "labels": [],
@@ -8911,6 +9690,24 @@
        "count": 2
       }
      ],
+     "contact_role": [
+      {
+       "value": "Scientific Representative",
+       "count": 2
+      },
+      {
+       "value": "Administrative and Legal Representative",
+       "count": 1
+      },
+      {
+       "value": "Participant Representative",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
      "in_latest_import": [
       {
        "value": "yes",
@@ -8967,7 +9764,7 @@
    ],
    "facets": true,
    "expect": {
-    "total": 5,
+    "total": 6,
     "columns": [
      "acronym",
      "own_role",
@@ -8980,6 +9777,7 @@
      "DELTA",
      "DELTA-DUP",
      "ETA",
+     "IOTA",
      "THETA"
     ],
     "ids": [
@@ -8987,6 +9785,7 @@
      "05fd7662-8f77-54af-871b-86eefeb6c8d2",
      "d83c57a9-32d4-5363-a602-462a61e04602",
      "100c5585-5082-5a69-a144-554e650629cc",
+     "8686e270-0e63-53b3-bf30-50e2ec5b12ba",
      "4feac418-b78e-5f2b-acd3-fb0b7e351ed7"
     ],
     "rows": [
@@ -9019,6 +9818,13 @@
       null
      ],
      [
+      "IOTA",
+      null,
+      null,
+      null,
+      null
+     ],
+     [
       "THETA",
       "Associated",
       7.25,
@@ -9030,7 +9836,7 @@
      "status_code": [
       {
        "value": "Ongoing",
-       "count": 3
+       "count": 4
       },
       {
        "value": "Closed",
@@ -9044,7 +9850,7 @@
      "phase": [
       {
        "value": "Grant Management",
-       "count": 3
+       "count": 4
       },
       {
        "value": "Archive",
@@ -9058,7 +9864,7 @@
      "program_code": [
       {
        "value": "FP7",
-       "count": 2
+       "count": 3
       },
       {
        "value": "HORIZON",
@@ -9076,7 +9882,7 @@
       },
       {
        "value": "(blank)",
-       "count": 4
+       "count": 5
       }
      ],
      "own_role": [
@@ -9094,13 +9900,27 @@
       },
       {
        "value": "(blank)",
+       "count": 3
+      }
+     ],
+     "contact_role": [
+      {
+       "value": "Scientific Representative",
+       "count": 3
+      },
+      {
+       "value": "Participant Representative",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
        "count": 2
       }
      ],
      "in_latest_import": [
       {
        "value": "no",
-       "count": 3
+       "count": 4
       },
       {
        "value": "yes",
@@ -9118,7 +9938,7 @@
       },
       {
        "value": "(blank)",
-       "count": 3
+       "count": 4
       }
      ]
     }
@@ -9235,6 +10055,20 @@
        "count": 2
       }
      ],
+     "contact_role": [
+      {
+       "value": "Participant Representative",
+       "count": 1
+      },
+      {
+       "value": "Scientific Representative",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
      "in_latest_import": [
       {
        "value": "yes",
@@ -9346,7 +10180,13 @@
       },
       {
        "value": "(blank)",
-       "count": 2
+       "count": 3
+      }
+     ],
+     "contact_role": [
+      {
+       "value": "Scientific Representative",
+       "count": 1
       }
      ],
      "in_latest_import": [
@@ -9852,7 +10692,7 @@
    ],
    "facets": false,
    "expect": {
-    "total": 5,
+    "total": 6,
     "columns": [
      "acronym",
      "field:pi",
@@ -9865,6 +10705,7 @@
      "DELTA",
      "DELTA-DUP",
      "ETA",
+     "IOTA",
      "THETA"
     ],
     "ids": [
@@ -9872,6 +10713,7 @@
      "05fd7662-8f77-54af-871b-86eefeb6c8d2",
      "d83c57a9-32d4-5363-a602-462a61e04602",
      "100c5585-5082-5a69-a144-554e650629cc",
+     "8686e270-0e63-53b3-bf30-50e2ec5b12ba",
      "4feac418-b78e-5f2b-acd3-fb0b7e351ed7"
     ],
     "rows": [
@@ -9898,6 +10740,13 @@
      ],
      [
       "ETA",
+      null,
+      null,
+      null,
+      null
+     ],
+     [
+      "IOTA",
       null,
       null,
       null,
@@ -10046,6 +10895,12 @@
        "count": 1
       }
      ],
+     "contact_role": [
+      {
+       "value": "Scientific Representative",
+       "count": 1
+      }
+     ],
      "in_latest_import": [
       {
        "value": "yes",
@@ -10063,7 +10918,7 @@
       },
       {
        "value": "(blank)",
-       "count": 3
+       "count": 4
       }
      ]
     }
@@ -10084,7 +10939,7 @@
    ],
    "facets": true,
    "expect": {
-    "total": 3,
+    "total": 4,
     "columns": [
      "acronym",
      "field:priority"
@@ -10092,12 +10947,14 @@
     "labels": [
      "THETA",
      "ETA",
-     "DELTA-DUP"
+     "DELTA-DUP",
+     "IOTA"
     ],
     "ids": [
      "4feac418-b78e-5f2b-acd3-fb0b7e351ed7",
      "100c5585-5082-5a69-a144-554e650629cc",
-     "d83c57a9-32d4-5363-a602-462a61e04602"
+     "d83c57a9-32d4-5363-a602-462a61e04602",
+     "8686e270-0e63-53b3-bf30-50e2ec5b12ba"
     ],
     "rows": [
      [
@@ -10111,16 +10968,20 @@
      [
       "DELTA-DUP",
       null
+     ],
+     [
+      "IOTA",
+      null
      ]
     ],
     "facets": {
      "status_code": [
       {
-       "value": "Closed",
-       "count": 1
+       "value": "Ongoing",
+       "count": 2
       },
       {
-       "value": "Ongoing",
+       "value": "Closed",
        "count": 1
       },
       {
@@ -10130,11 +10991,11 @@
      ],
      "phase": [
       {
-       "value": "Archive",
-       "count": 1
+       "value": "Grant Management",
+       "count": 2
       },
       {
-       "value": "Grant Management",
+       "value": "Archive",
        "count": 1
       },
       {
@@ -10145,7 +11006,7 @@
      "program_code": [
       {
        "value": "FP7",
-       "count": 2
+       "count": 3
       },
       {
        "value": "(blank)",
@@ -10155,7 +11016,7 @@
      "funding_scheme": [
       {
        "value": "(blank)",
-       "count": 3
+       "count": 4
       }
      ],
      "own_role": [
@@ -10165,13 +11026,23 @@
       },
       {
        "value": "(blank)",
+       "count": 3
+      }
+     ],
+     "contact_role": [
+      {
+       "value": "Scientific Representative",
+       "count": 2
+      },
+      {
+       "value": "(blank)",
        "count": 2
       }
      ],
      "in_latest_import": [
       {
        "value": "no",
-       "count": 3
+       "count": 4
       }
      ],
      "field:priority": [
@@ -10185,7 +11056,7 @@
       },
       {
        "value": "(blank)",
-       "count": 3
+       "count": 4
       }
      ]
     }
@@ -10319,7 +11190,7 @@
    ],
    "facets": false,
    "expect": {
-    "total": 5,
+    "total": 6,
     "columns": [
      "acronym",
      "field:pi"
@@ -10329,14 +11200,16 @@
      "DELTA",
      "DELTA-DUP",
      "ETA",
-     "THETA"
+     "THETA",
+     "IOTA"
     ],
     "ids": [
      "98770c2c-c094-537c-b2e0-1b3e852ec2dd",
      "05fd7662-8f77-54af-871b-86eefeb6c8d2",
      "d83c57a9-32d4-5363-a602-462a61e04602",
      "100c5585-5082-5a69-a144-554e650629cc",
-     "4feac418-b78e-5f2b-acd3-fb0b7e351ed7"
+     "4feac418-b78e-5f2b-acd3-fb0b7e351ed7",
+     "8686e270-0e63-53b3-bf30-50e2ec5b12ba"
     ],
     "rows": [
      [
@@ -10357,6 +11230,10 @@
      ],
      [
       "THETA",
+      null
+     ],
+     [
+      "IOTA",
       null
      ]
     ]
@@ -10429,6 +11306,983 @@
      ]
     ]
    }
+  },
+  {
+   "name": "contact_columns_proposals",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,contact_email,contact_name,contact_role"
+    ],
+    [
+     "sort",
+     "acronym"
+    ],
+    [
+     "dir",
+     "asc"
+    ]
+   ],
+   "expect": {
+    "total": 5,
+    "columns": [
+     "acronym",
+     "contact_email",
+     "contact_name",
+     "contact_role"
+    ],
+    "labels": [
+     "ALPHA",
+     "BETA",
+     "EPSILON",
+     "GAMMA",
+     "ZETA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "d06354c9-b078-5ce1-8167-52cc859373f4",
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "9dac9a75-9221-5ee6-bbd6-3502ee458924"
+    ],
+    "rows": [
+     [
+      "ALPHA",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative"
+     ],
+     [
+      "BETA",
+      "bruno.sample@example.org",
+      "Bruno",
+      "Scientific Representative"
+     ],
+     [
+      "EPSILON",
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative"
+     ],
+     [
+      "GAMMA",
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative"
+     ],
+     [
+      "ZETA",
+      null,
+      null,
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "name": "contact_columns_projects",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "acronym,contact_email,contact_name,contact_role"
+    ],
+    [
+     "sort",
+     "acronym"
+    ],
+    [
+     "dir",
+     "asc"
+    ]
+   ],
+   "expect": {
+    "total": 6,
+    "columns": [
+     "acronym",
+     "contact_email",
+     "contact_name",
+     "contact_role"
+    ],
+    "labels": [
+     "ALPHA",
+     "DELTA",
+     "DELTA-DUP",
+     "ETA",
+     "IOTA",
+     "THETA"
+    ],
+    "ids": [
+     "98770c2c-c094-537c-b2e0-1b3e852ec2dd",
+     "05fd7662-8f77-54af-871b-86eefeb6c8d2",
+     "d83c57a9-32d4-5363-a602-462a61e04602",
+     "100c5585-5082-5a69-a144-554e650629cc",
+     "8686e270-0e63-53b3-bf30-50e2ec5b12ba",
+     "4feac418-b78e-5f2b-acd3-fb0b7e351ed7"
+    ],
+    "rows": [
+     [
+      "ALPHA",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative"
+     ],
+     [
+      "DELTA",
+      "bruno.sample@example.org",
+      "Bruno",
+      "Scientific Representative"
+     ],
+     [
+      "DELTA-DUP",
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative"
+     ],
+     [
+      "ETA",
+      null,
+      null,
+      null
+     ],
+     [
+      "IOTA",
+      null,
+      null,
+      null
+     ],
+     [
+      "THETA",
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "contact_search_email_proposals",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,contact_email,contact_name,contact_role"
+    ],
+    [
+     "q",
+     "anna.example"
+    ]
+   ],
+   "expect": {
+    "total": 1,
+    "columns": [
+     "acronym",
+     "contact_email",
+     "contact_name",
+     "contact_role"
+    ],
+    "labels": [
+     "ALPHA"
+    ],
+    "ids": [
+     "86cf770c-9695-567f-8800-7fe06f9d4d42"
+    ],
+    "rows": [
+     [
+      "ALPHA",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "contact_search_email_projects_via_link",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "acronym,contact_email,contact_name,contact_role"
+    ],
+    [
+     "q",
+     "anna.example"
+    ]
+   ],
+   "expect": {
+    "total": 1,
+    "columns": [
+     "acronym",
+     "contact_email",
+     "contact_name",
+     "contact_role"
+    ],
+    "labels": [
+     "ALPHA"
+    ],
+    "ids": [
+     "98770c2c-c094-537c-b2e0-1b3e852ec2dd"
+    ],
+    "rows": [
+     [
+      "ALPHA",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "contact_search_name_folded_proposals",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,contact_email,contact_name,contact_role"
+    ],
+    [
+     "q",
+     "ÖKOLOGIE"
+    ]
+   ],
+   "expect": {
+    "total": 1,
+    "columns": [
+     "acronym",
+     "contact_email",
+     "contact_name",
+     "contact_role"
+    ],
+    "labels": [
+     "EPSILON"
+    ],
+    "ids": [
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      "EPSILON",
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "contact_search_role_projects_latest_of_several_links",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "acronym,contact_email,contact_name,contact_role"
+    ],
+    [
+     "q",
+     "scientific rep"
+    ]
+   ],
+   "expect": {
+    "total": 3,
+    "columns": [
+     "acronym",
+     "contact_email",
+     "contact_name",
+     "contact_role"
+    ],
+    "labels": [
+     "THETA",
+     "DELTA-DUP",
+     "DELTA"
+    ],
+    "ids": [
+     "4feac418-b78e-5f2b-acd3-fb0b7e351ed7",
+     "d83c57a9-32d4-5363-a602-462a61e04602",
+     "05fd7662-8f77-54af-871b-86eefeb6c8d2"
+    ],
+    "rows": [
+     [
+      "THETA",
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative"
+     ],
+     [
+      "DELTA-DUP",
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative"
+     ],
+     [
+      "DELTA",
+      "bruno.sample@example.org",
+      "Bruno",
+      "Scientific Representative"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "contact_merged_proposal_contact_not_on_project",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "acronym,contact_email,contact_name,contact_role"
+    ],
+    [
+     "q",
+     "merged.person"
+    ]
+   ],
+   "expect": {
+    "total": 0,
+    "columns": [
+     "acronym",
+     "contact_email",
+     "contact_name",
+     "contact_role"
+    ],
+    "labels": [],
+    "ids": [],
+    "rows": []
+   }
+  },
+  {
+   "name": "contact_email_contains_proposals",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,contact_email,contact_name,contact_role"
+    ],
+    [
+     "contact_email_contains",
+     "EXAMPLE.ORG"
+    ]
+   ],
+   "expect": {
+    "total": 4,
+    "columns": [
+     "acronym",
+     "contact_email",
+     "contact_name",
+     "contact_role"
+    ],
+    "labels": [
+     "BETA",
+     "ALPHA",
+     "GAMMA",
+     "EPSILON"
+    ],
+    "ids": [
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "86cf770c-9695-567f-8800-7fe06f9d4d42",
+     "74a98380-017b-5117-845f-f2822851aac3",
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      "BETA",
+      "bruno.sample@example.org",
+      "Bruno",
+      "Scientific Representative"
+     ],
+     [
+      "ALPHA",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative"
+     ],
+     [
+      "GAMMA",
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative"
+     ],
+     [
+      "EPSILON",
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "contact_name_contains_projects",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "acronym,contact_email,contact_name,contact_role"
+    ],
+    [
+     "contact_name_contains",
+     "ÖKOLOGIE"
+    ]
+   ],
+   "expect": {
+    "total": 2,
+    "columns": [
+     "acronym",
+     "contact_email",
+     "contact_name",
+     "contact_role"
+    ],
+    "labels": [
+     "THETA",
+     "DELTA-DUP"
+    ],
+    "ids": [
+     "4feac418-b78e-5f2b-acd3-fb0b7e351ed7",
+     "d83c57a9-32d4-5363-a602-462a61e04602"
+    ],
+    "rows": [
+     [
+      "THETA",
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative"
+     ],
+     [
+      "DELTA-DUP",
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "contact_role_filter_proposals",
+   "entity": "proposals",
+   "params": [
+    [
+     "columns",
+     "acronym,contact_email,contact_name,contact_role"
+    ],
+    [
+     "contact_role",
+     "Scientific Representative"
+    ]
+   ],
+   "facets": true,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "acronym",
+     "contact_email",
+     "contact_name",
+     "contact_role"
+    ],
+    "labels": [
+     "BETA",
+     "EPSILON"
+    ],
+    "ids": [
+     "70da863d-21bd-5ac7-9a81-053e533a16c1",
+     "d06354c9-b078-5ce1-8167-52cc859373f4"
+    ],
+    "rows": [
+     [
+      "BETA",
+      "bruno.sample@example.org",
+      "Bruno",
+      "Scientific Representative"
+     ],
+     [
+      "EPSILON",
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative"
+     ]
+    ],
+    "facets": {
+     "status_code": [
+      {
+       "value": "Draft",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "phase": [
+      {
+       "value": "Preparation",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "program_code": [
+      {
+       "value": "HORIZON",
+       "count": 2
+      }
+     ],
+     "funding_scheme": [
+      {
+       "value": "HORIZON-CSA",
+       "count": 1
+      },
+      {
+       "value": "HORIZON-RIA",
+       "count": 1
+      }
+     ],
+     "own_role": [
+      {
+       "value": "Beneficiary",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "contact_role": [
+      {
+       "value": "Scientific Representative",
+       "count": 2
+      },
+      {
+       "value": "Administrative and Legal Representative",
+       "count": 1
+      },
+      {
+       "value": "Participant Representative",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "in_latest_import": [
+      {
+       "value": "no",
+       "count": 1
+      },
+      {
+       "value": "yes",
+       "count": 1
+      }
+     ],
+     "field:priority": [
+      {
+       "value": "medium",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "field:review_state": [
+      {
+       "value": "(blank)",
+       "count": 2
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "contact_role_filter_projects",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "acronym,contact_email,contact_name,contact_role"
+    ],
+    [
+     "contact_role",
+     "Scientific Representative"
+    ]
+   ],
+   "facets": true,
+   "expect": {
+    "total": 3,
+    "columns": [
+     "acronym",
+     "contact_email",
+     "contact_name",
+     "contact_role"
+    ],
+    "labels": [
+     "THETA",
+     "DELTA-DUP",
+     "DELTA"
+    ],
+    "ids": [
+     "4feac418-b78e-5f2b-acd3-fb0b7e351ed7",
+     "d83c57a9-32d4-5363-a602-462a61e04602",
+     "05fd7662-8f77-54af-871b-86eefeb6c8d2"
+    ],
+    "rows": [
+     [
+      "THETA",
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative"
+     ],
+     [
+      "DELTA-DUP",
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative"
+     ],
+     [
+      "DELTA",
+      "bruno.sample@example.org",
+      "Bruno",
+      "Scientific Representative"
+     ]
+    ],
+    "facets": {
+     "status_code": [
+      {
+       "value": "Ongoing",
+       "count": 2
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "phase": [
+      {
+       "value": "Grant Management",
+       "count": 2
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "program_code": [
+      {
+       "value": "FP7",
+       "count": 1
+      },
+      {
+       "value": "HORIZON",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "funding_scheme": [
+      {
+       "value": "(blank)",
+       "count": 3
+      }
+     ],
+     "own_role": [
+      {
+       "value": "Associated",
+       "count": 1
+      },
+      {
+       "value": "Beneficiary",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 1
+      }
+     ],
+     "contact_role": [
+      {
+       "value": "Scientific Representative",
+       "count": 3
+      },
+      {
+       "value": "Participant Representative",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 2
+      }
+     ],
+     "in_latest_import": [
+      {
+       "value": "no",
+       "count": 2
+      },
+      {
+       "value": "yes",
+       "count": 1
+      }
+     ],
+     "field:priority": [
+      {
+       "value": "medium",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 2
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "contact_role_blank_projects",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "acronym,contact_email,contact_name,contact_role"
+    ],
+    [
+     "contact_role",
+     "(blank)"
+    ]
+   ],
+   "facets": true,
+   "expect": {
+    "total": 2,
+    "columns": [
+     "acronym",
+     "contact_email",
+     "contact_name",
+     "contact_role"
+    ],
+    "labels": [
+     "ETA",
+     "IOTA"
+    ],
+    "ids": [
+     "100c5585-5082-5a69-a144-554e650629cc",
+     "8686e270-0e63-53b3-bf30-50e2ec5b12ba"
+    ],
+    "rows": [
+     [
+      "ETA",
+      null,
+      null,
+      null
+     ],
+     [
+      "IOTA",
+      null,
+      null,
+      null
+     ]
+    ],
+    "facets": {
+     "status_code": [
+      {
+       "value": "Closed",
+       "count": 1
+      },
+      {
+       "value": "Ongoing",
+       "count": 1
+      }
+     ],
+     "phase": [
+      {
+       "value": "Archive",
+       "count": 1
+      },
+      {
+       "value": "Grant Management",
+       "count": 1
+      }
+     ],
+     "program_code": [
+      {
+       "value": "FP7",
+       "count": 2
+      }
+     ],
+     "funding_scheme": [
+      {
+       "value": "(blank)",
+       "count": 2
+      }
+     ],
+     "own_role": [
+      {
+       "value": "(blank)",
+       "count": 2
+      }
+     ],
+     "contact_role": [
+      {
+       "value": "Scientific Representative",
+       "count": 3
+      },
+      {
+       "value": "Participant Representative",
+       "count": 1
+      },
+      {
+       "value": "(blank)",
+       "count": 2
+      }
+     ],
+     "in_latest_import": [
+      {
+       "value": "no",
+       "count": 2
+      }
+     ],
+     "field:priority": [
+      {
+       "value": "(blank)",
+       "count": 2
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "contact_sort_email_desc_projects",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "acronym,contact_email,contact_name,contact_role"
+    ],
+    [
+     "sort",
+     "contact_email"
+    ],
+    [
+     "dir",
+     "desc"
+    ]
+   ],
+   "expect": {
+    "total": 6,
+    "columns": [
+     "acronym",
+     "contact_email",
+     "contact_name",
+     "contact_role"
+    ],
+    "labels": [
+     "DELTA-DUP",
+     "THETA",
+     "DELTA",
+     "ALPHA",
+     "ETA",
+     "IOTA"
+    ],
+    "ids": [
+     "d83c57a9-32d4-5363-a602-462a61e04602",
+     "4feac418-b78e-5f2b-acd3-fb0b7e351ed7",
+     "05fd7662-8f77-54af-871b-86eefeb6c8d2",
+     "98770c2c-c094-537c-b2e0-1b3e852ec2dd",
+     "100c5585-5082-5a69-a144-554e650629cc",
+     "8686e270-0e63-53b3-bf30-50e2ec5b12ba"
+    ],
+    "rows": [
+     [
+      "DELTA-DUP",
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative"
+     ],
+     [
+      "THETA",
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative"
+     ],
+     [
+      "DELTA",
+      "bruno.sample@example.org",
+      "Bruno",
+      "Scientific Representative"
+     ],
+     [
+      "ALPHA",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative"
+     ],
+     [
+      "ETA",
+      null,
+      null,
+      null
+     ],
+     [
+      "IOTA",
+      null,
+      null,
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "name": "error_contact_email_multi",
+   "entity": "proposals",
+   "params": [
+    [
+     "contact_email",
+     "x"
+    ]
+   ],
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "error_contact_role_contains",
+   "entity": "proposals",
+   "params": [
+    [
+     "contact_role_contains",
+     "x"
+    ]
+   ],
+   "expect": {
+    "error": true
+   }
+  },
+  {
+   "name": "contact_earlier_linked_proposal_not_used",
+   "entity": "projects",
+   "params": [
+    [
+     "columns",
+     "acronym,contact_email,contact_name,contact_role"
+    ],
+    [
+     "contact_name_contains",
+     "gamma contact"
+    ]
+   ],
+   "expect": {
+    "total": 0,
+    "columns": [
+     "acronym",
+     "contact_email",
+     "contact_name",
+     "contact_role"
+    ],
+    "labels": [],
+    "ids": [],
+    "rows": []
+   }
   }
  ],
  "exports": [
@@ -10458,6 +12312,9 @@
       "Granted EU contribution (own)",
       "Call year",
       "Role",
+      "Contact e-mail",
+      "Contact name",
+      "Contact role",
       "In latest import"
      ],
      [
@@ -10480,6 +12337,9 @@
       42000.5,
       null,
       "Beneficiary",
+      "bruno.sample@example.org",
+      "Bruno",
+      "Scientific Representative",
       "yes"
      ],
      [
@@ -10504,6 +12364,9 @@
       500000,
       null,
       "Coordinator",
+      "anna.example@example.org",
+      "Anna Example",
+      "Participant Representative",
       "yes"
      ],
      [
@@ -10528,6 +12391,9 @@
       null,
       2019,
       "Coordinator",
+      null,
+      null,
+      null,
       "no"
      ],
      [
@@ -10552,6 +12418,9 @@
       null,
       2026,
       null,
+      "gamma.contact@example.org",
+      "Gamma Contact",
+      "Administrative and Legal Representative",
       "yes"
      ],
      [
@@ -10576,6 +12445,9 @@
       null,
       2025,
       null,
+      "epsilon.contact@example.org",
+      "Epsilon Ökologie",
+      "Scientific Representative",
       "no"
      ]
     ],
@@ -10949,6 +12821,39 @@
       "25948286"
      ],
      [
+      "8686e270-0e63-53b3-bf30-50e2ec5b12ba",
+      "SYN-900006",
+      "IOTA",
+      "Synthetic Iota (unlinked)",
+      "Ongoing",
+      "Grant Management",
+      "FP7",
+      "Seventh Framework",
+      null,
+      null,
+      "SYN-CALL-0",
+      "Synthetic call zero",
+      "T-C",
+      "Topic C synthetic",
+      {
+       "date": "2022-05-01"
+      },
+      null,
+      null,
+      1,
+      2,
+      12,
+      0,
+      null,
+      null,
+      null,
+      "no",
+      "2026-03-01 09:00",
+      null,
+      1,
+      "25489678"
+     ],
+     [
       "100c5585-5082-5a69-a144-554e650629cc",
       "SYN-900004",
       "ETA",
@@ -11096,7 +13001,7 @@
      ],
      [
       "Rows",
-      "5"
+      "6"
      ],
      [
       "Latest import finished",
@@ -11935,6 +13840,16 @@
       null
      ],
      [
+      "8686e270-0e63-53b3-bf30-50e2ec5b12ba",
+      "IOTA",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+     ],
+     [
       "4feac418-b78e-5f2b-acd3-fb0b7e351ed7",
       "THETA",
       "Associated",
@@ -11956,7 +13871,7 @@
      ],
      [
       "Rows",
-      "5"
+      "6"
      ],
      [
       "Latest import finished",
