@@ -33,6 +33,7 @@ Run `portal-sync <command> --help` for every option. `--config/-c <file>` exists
 | `conflicts list [--all]` / `conflicts resolve <id> --keep current\|held \| --value <v> \| --clear [--dry-run]` | Value clashes held for you (section below). `list` runs guards 36, 2 and opens the master read-only; `resolve` runs 36, 2, 35, takes the cycle lock and writes in one transaction | master |
 | `fields apply <file> [--dry-run]` | Predefine fields and dropdown values (section below) | master |
 | `teams apply <file> [--dry-run] [--remove-missing] [--move-fields]` | Teams, members, field assignments (section below) | master |
+| `teams assign <proposal\|project> <record> <team> \| --none [--dry-run]` | Assign a record to a team or release it (section below). Runs guards 36, 2, 35, takes the cycle lock | master |
 | `matches list\|show\|accept\|reject\|undo\|merges\|generate` | `accept`/`reject`/`undo`/`generate` run guards 36, 2, 35; `list`/`show`/`merges` run 36, 2 and open the master read-only. Operator-side match decisions (`accept`/`reject`/`undo` take `--by`, default `operator`). `generate` creates automatic number links and refreshes suggestions; it merges nothing. Nothing merges without `accept` | master |
 | `handover export <file>` / `handover import <file> [--replace-local]` | `export` needs a current schema (2, no silent migration); `import` may bring an older file to head and prints `upgraded schema from X to Y`. Move the operator role to the other machine (section below) | master, the file |
 | `recover --from-snapshot <file> [--force]` | Rebuild (creates a new database at the current schema and says `upgraded schema from a new database to Y`) a lost master from a published snapshot (section below) | master |
@@ -44,7 +45,7 @@ Run `portal-sync <command> --help` for every option. `--config/-c <file>` exists
 | `sync lists` | Microsoft Lists sync: scaffold only, not implemented | nothing |
 
 Every command that **writes the master** (`cycle`, `publish`, `fields apply`, `teams apply`,
-`fetch`, `import-json`, `export excel`, `db rebuild-partners`, `matches accept|reject|undo|generate`, `conflicts resolve`,
+`fetch`, `import-json`, `export excel`, `db rebuild-partners`, `matches accept|reject|undo|generate`, `conflicts resolve`, `teams assign`,
 `handover export`) runs the same guards, in this order, before it touches anything:
 handed over (36), schema current (2: `portal-sync db upgrade`), shared folder not ahead of this master
 (35). Nothing migrates a database as a side effect. If `[shared]` or the signing key is not
@@ -346,6 +347,39 @@ portal-sync teams apply runtime/teams.toml --move-fields      # allow moving a f
 - Run `portal-sync cycle` afterwards to publish; users see teams and assignments with the next
   snapshot. The real file is machine-local (`docs/local-files.md`); it is not needed to recover
   (teams and members are published in the snapshot and restored by `recover`).
+
+## Team of a proposal or project: `portal-sync teams assign` (contract v1.8)
+
+Users assign records to a team in the app (a record has at most one team; anyone may claim an unassigned
+record for their own team, afterwards only members of that team may reassign or release it). You may
+always do it from the operator machine:
+
+```
+portal-sync teams assign proposal SYN-100001 team_a      # reference: id, portal number or source key
+portal-sync teams assign project  <id> --none            # release
+portal-sync teams assign project  <id> team_b --dry-run # validate and print, write nothing
+```
+
+No membership check and no base-version check apply to you. The change bumps `record_teams.version`,
+writes an `edit_log` row (`op` `assign_team`, author `operator`) and reaches the users with the next
+`cycle`/`publish`. A merged record resolves to its survivor (the command says so). Exit codes: 0 ok;
+3 unknown or ambiguous record, unknown team; 33 lock held; 35 / 36 / 2 guards. Guard "1b team
+assignments" in the publish run stops a snapshot whose `record_teams` is broken.
+
+- A **project without its own team inherits** the team of its linked proposal (non-merged, latest
+  submission date, then lowest id). Releasing a project (`--none`) means "no own assignment": it falls
+  back to the inherited team. To keep a project unassigned while its proposal has a team, there is no
+  option today; tell the owner if you need one.
+- A team key in the data that is not in `teams` counts as unassigned everywhere.
+- Merging two proposals: the survivor keeps its own team; without one it takes the absorbed record's
+  (recorded in `merge_log`). `matches undo` restores the earlier team if nobody changed it since.
+
+**Held assignments.** When two users change the team of the same record from the same snapshot and the
+teams differ, the second assignment is held like a value clash (same `held_operations` table, field
+marker `__team__`). `conflicts list` shows the held team key as value; resolve it with the same command:
+`conflicts resolve <id> --keep held` (apply the held team), `--keep current`, `--value <team key>` (any
+existing team) or `--clear` (release). Refusals (a user not in the record's team, unknown team) are
+not held: they come back to the author as a conflict in the app.
 
 ## Moving the operator role to the other machine
 

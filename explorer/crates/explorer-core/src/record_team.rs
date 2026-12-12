@@ -18,7 +18,7 @@ use serde::Serialize;
 
 use crate::changeset::EntityType;
 use crate::error::Result;
-use crate::fields::table_exists;
+use crate::fields::{column_exists, table_exists};
 use crate::teams::{is_member_with, load_teams, PendingTeam};
 
 /// `held_operations.field_id` of a held assignment (the column is NOT NULL and published).
@@ -143,13 +143,21 @@ impl<'a> TeamWorld<'a> {
         if !table_exists(self.conn, "proposal_project_links")? {
             return Ok(None);
         }
+        // a snapshot without the column (older or miniature) orders by id only
+        let order = if column_exists(self.conn, "proposals", "submission_date")? {
+            "CAST(pr.submission_date AS INTEGER) DESC, pr.id"
+        } else {
+            "pr.id"
+        };
         Ok(self
             .conn
             .query_row(
-                "SELECT pr.id FROM proposal_project_links l \
-                 JOIN proposals pr ON pr.id = l.proposal_id \
-                 WHERE l.project_id = ?1 AND pr.merged_into IS NULL \
-                 ORDER BY CAST(pr.submission_date AS INTEGER) DESC, pr.id LIMIT 1",
+                &format!(
+                    "SELECT pr.id FROM proposal_project_links l \
+                     JOIN proposals pr ON pr.id = l.proposal_id \
+                     WHERE l.project_id = ?1 AND pr.merged_into IS NULL \
+                     ORDER BY {order} LIMIT 1"
+                ),
                 [project_id],
                 |r| r.get::<_, String>(0),
             )

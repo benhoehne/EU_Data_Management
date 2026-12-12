@@ -20,7 +20,9 @@ describe("command registry", () => {
   const apiCommands = [...apiSource.matchAll(/invoke<[^>]*>\("(\w+)"/g)].map((m) => m[1]);
 
   it("every command the UI calls is served by the backend, and the other way round (minus the ones the UI never calls)", () => {
-    const neverCalledFromTheUi = ["write_test_changeset", "install_update"]; // Settings window only; listed in api.ts as well
+    // Settings window only; listed in api.ts as well. B14: the team commands are called through
+    // lib/record-team.ts until the UI step wires them into api.ts and the mock backend.
+    const neverCalledFromTheUi = ["write_test_changeset", "install_update", "assign_team", "record_team_info"];
     for (const name of apiCommands) expect(backendCommands, `api.ts calls ${name}`).toContain(name);
     for (const name of backendCommands) {
       if (neverCalledFromTheUi.includes(name)) continue;

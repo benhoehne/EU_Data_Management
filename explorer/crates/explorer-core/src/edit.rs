@@ -647,14 +647,8 @@ impl<'a> Editor<'a> {
             let limit = unsent.map_or(self.queue.len(), |(index, _)| index);
             let world = queue_world(self.conn, self.queue, limit)?;
             let own = world.own(entity, &resolved.id)?;
-            let decision = world.decide(
-                entity,
-                &resolved.id,
-                team_key,
-                own.version,
-                &user,
-                pending,
-            )?;
+            let decision =
+                world.decide(entity, &resolved.id, team_key, own.version, &user, pending)?;
             match decision.status {
                 "conflict" => outcome.refused.push(TeamRefusal {
                     entity_id: resolved.id.clone(),

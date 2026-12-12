@@ -502,10 +502,14 @@ operation and the rows afterwards. Python runs them through the real ingest
 default. A snapshot without `record_teams` or `teams` shows everybody as unassigned.
 
 **Compatibility (version skew, verified, see `docs/status/B14-backend.md`).** An ingest older than v1.8 rejects a
-changeset with `assign_team` (schema `oneOf`; shown to the author as rejected). Apps up to 0.0.8 never
-send it and ignore the table and the columns of a v1.8 snapshot. **Peer overlay:** an app that does not know
+changeset with `assign_team` (schema `oneOf`; shown to the author as rejected). Apps older than this
+version never send it and ignore the table and the columns of a v1.8 snapshot (verified with the release
+tag v0.0.7 core on the v1.8 fixture: queries, record views and `reconcile` work unchanged; no 0.0.8 tag
+existed when this was verified). **Peer overlay:** an app that does not know
 `assign_team` cannot parse a changeset file of another user that contains it (strict operation enum) and
-skips the *whole file* (counted as "skipped", no crash); the app therefore writes `assign_team` operations
+skips the *whole file* (counted as `skipped` in the peer summary, no crash; verified with v0.0.7 for a
+file with only `assign_team` and for a file mixing it with `set_value`: both skipped, a plain `set_value`
+file of the same user still counted); the app therefore writes `assign_team` operations
 into **their own changeset file**, separate from `set_value` operations, so no value edit is hidden from old
 apps. `min_app_version` does not need to change.
 

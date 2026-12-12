@@ -1083,11 +1083,11 @@ pub struct QueryAnswer {
     #[serde(default)]
     pub peer: Vec<PeerListMark>,
     /// Contract v1.8: rows whose team cell shows the user's own pending assignment.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub team_pending: Vec<TeamListMark>,
     /// Contract v1.8: rows whose team cell shows (or waits for the operator with) a peer's
     /// unpublished assignment.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub team_peer: Vec<TeamListPeerMark>,
 }
 
@@ -1105,7 +1105,11 @@ pub struct TeamListPeerMark {
     pub mark: PeerTeamMark,
 }
 
-const TEAM_COLUMNS: [&str; 3] = ["assigned_team", "assigned_team_label", "assigned_team_inherited"];
+const TEAM_COLUMNS: [&str; 3] = [
+    "assigned_team",
+    "assigned_team_label",
+    "assigned_team_inherited",
+];
 
 /// Show `effective` in the team cells of a row (those of the three team columns that are visible).
 fn set_team_cells(
@@ -1143,7 +1147,12 @@ fn overlay_team_own(
         .iter()
         .filter(|e| matches!(&e.operation, Operation::AssignTeam { entity_type: t, .. } if *t == entity_type))
         .collect();
-    if relevant.is_empty() || !view.columns.iter().any(|c| TEAM_COLUMNS.contains(&c.as_str())) {
+    if relevant.is_empty()
+        || !view
+            .columns
+            .iter()
+            .any(|c| TEAM_COLUMNS.contains(&c.as_str()))
+    {
         return Ok(Vec::new());
     }
     let world = queue_world(conn, queue, queue.len())?;

@@ -706,6 +706,8 @@ mod tests {
                 value: None,
             }],
             peer: Vec::new(),
+            team_pending: Vec::new(),
+            team_peer: Vec::new(),
         };
         let value = serde_json::to_value(&answer).unwrap();
         check("QueryAnswer", value.clone());

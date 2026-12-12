@@ -228,7 +228,14 @@ fn common_tail(entity: Entity) -> Vec<Column> {
         // Team of the record (contract v1.8): the key (visible), its label and whether a project
         // takes it from its linked proposal (hidden by default).
         col_attr("assigned_team", "Team", Enum, None, Multi, true),
-        col_attr("assigned_team_label", "Team name", Text, None, FilterKind::None, false),
+        col_attr(
+            "assigned_team_label",
+            "Team name",
+            Text,
+            None,
+            FilterKind::None,
+            false,
+        ),
         col_attr(
             "assigned_team_inherited",
             "Team inherited",

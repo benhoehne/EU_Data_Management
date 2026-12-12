@@ -60,6 +60,10 @@ pub struct PeerValue {
     pub at: String,
 }
 
+fn is_zero(n: &usize) -> bool {
+    *n == 0
+}
+
 /// One team assignment a peer sent (contract v1.8).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PeerTeam {
@@ -107,8 +111,10 @@ pub struct PeerSummary {
     /// Of these, cells waiting for the operator.
     pub conflicts: usize,
     /// Records with a peer team assignment that is not published yet (contract v1.8).
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub team_changes: usize,
     /// Of these, records waiting for the operator.
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub team_conflicts: usize,
     /// Distinct authors (sorted).
     pub authors: Vec<String>,
