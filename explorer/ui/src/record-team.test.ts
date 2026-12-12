@@ -4,7 +4,7 @@ import { render, screen, waitFor, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import App from "./App.svelte";
-import { browse } from "./lib/browse.svelte";
+import { browse, teamBesideAcronym } from "./lib/browse.svelte";
 import { runCommand } from "./lib/commands";
 import { edits } from "./lib/edit.svelte";
 import { savedFilters } from "./lib/saved-filters.svelte";
@@ -238,6 +238,16 @@ describe("team column", () => {
     expect(row().querySelector(".team-badge")).toHaveTextContent("Team Beta");
   });
 
+  it("sits right after the acronym by default (in view next to the inspector); a column order the user set wins", async () => {
+    expect(teamBesideAcronym(["source_number", "acronym", "title", "own_role", "assigned_team"])).toEqual(["source_number", "acronym", "assigned_team", "title", "own_role"]);
+    expect(teamBesideAcronym(["title", "assigned_team"])).toEqual(["title", "assigned_team"]); // no acronym: unchanged
+    useMock({ proposals: 30, projects: 5 });
+    await browse.open("proposals");
+    expect(browse.effective.slice(0, 4)).toEqual(["source_number", "acronym", "assigned_team", "title"]);
+    await browse.moveColumn("assigned_team", "own_role", "after"); // the user moves it: the order is theirs
+    expect(browse.effective.at(-1)).toBe("assigned_team");
+  });
+
   it("the team column is added once to a stored column choice; a later hide stays hidden", async () => {
     localStorage.setItem("columns:proposals", JSON.stringify(["acronym", "title"]));
     useMock({ proposals: 30, projects: 5 });
@@ -445,6 +455,7 @@ describe("saved filters with the team column", () => {
     expect(savedFilters.notice?.key).toBe("saved.applied"); // nothing skipped: the column exists in both views
     await waitFor(() => expect(browse.total).toBeGreaterThan(0));
     // the export of the filtered rows is the same request without the helper column
-    expect(browse.request(1).columns).not.toContain("assigned_team_inherited");
+    expect(browse.request(1).columns).toContain("assigned_team"); // the export carries the Team column (the key) ...
+    expect(browse.request(1).columns).not.toContain("assigned_team_inherited"); // ... but not the helper flag of the badge
   });
 });

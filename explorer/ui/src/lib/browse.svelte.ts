@@ -56,6 +56,18 @@ function withTeamColumn(entity: Entity, stored: string[] | null, known: Set<stri
   }
 }
 
+/**
+ * B14: where the Team column sits by default: right after the acronym, so it is in view next to the inspector
+ * (the core lists it after the contact columns, off screen). A column order the user set is not touched.
+ */
+export function teamBesideAcronym(keys: string[]): string[] {
+  const at = keys.indexOf("acronym");
+  if (at < 0 || !keys.includes(TEAM_COLUMN)) return keys;
+  const rest = keys.filter((k) => k !== TEAM_COLUMN);
+  rest.splice(rest.indexOf("acronym") + 1, 0, TEAM_COLUMN);
+  return rest;
+}
+
 /** Narrowest and widest a column can be made (rem): readable, and not wider than a screen. */
 export const MIN_WIDTH = 4;
 export const MAX_WIDTH = 60;
@@ -159,7 +171,7 @@ class Browse {
 
   /** Every column of the view in display order: the user's order first, the rest in the order of the view. */
   fullOrder = $derived.by<string[]>(() => {
-    const all = (this.meta?.columns ?? []).map((c) => c.key);
+    const all = teamBesideAcronym((this.meta?.columns ?? []).map((c) => c.key));
     const known = new Set(all);
     const mine = this.order.filter((k) => known.has(k));
     const have = new Set(mine);

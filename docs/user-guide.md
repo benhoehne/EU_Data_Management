@@ -398,6 +398,55 @@ If your name or team is wrong in the list, pick the right one in Settings; the o
 
 ![Settings with the name picker (known names and their teams) and the Team choice.](images/user-guide/teams-settings.png)
 
+### Assigning records to a team
+A proposal or a project can be assigned to **one team** (or to none). You see it at a glance: the **Team**
+column shows the team as a coloured badge, in Proposals and in Projects. It is on by default; if you
+chose your columns before, the column is added once (hide it in **Columns** if you do not want it, it stays
+hidden). The badge always shows the team's name; the colour only helps you scan the list.
+
+The rules, which the app checks for you:
+
+- **Anyone can claim a record that has no team, for their own team.** You need to be in a team (Settings, see
+  above); without one the menus say "Join a team in Settings to assign records to it."
+- **Once a record has a team, only members of that team can change or release it.** For everybody else the
+  choices are listed but greyed out, with the reason ("Only members of <team> can reassign or release this
+  record.").
+- **A project takes the team of its linked proposal until it has a team of its own.** This inherited team is
+  shown as an **outlined, dashed badge** and the tooltip and the screen reader say "inherited from the linked
+  proposal". Choosing a team for the project overrides it; **Release own team** gives it up again and the
+  project falls back to the proposal's team.
+
+**One record.** In the inspector, next to the title, the button **Team: …** opens a menu with the teams and
+**No team (release)** (for a project **Release own team**). Open it with the mouse, or with Enter / Space / ↓
+when the button has focus; ↑ ↓ move, Enter chooses, Esc closes the menu only. Choices you may not make stay in
+the list, greyed out, with the reason below them.
+
+**Several records.** Tick the rows (Space, Shift+arrows, Ctrl/⌘+click, or Ctrl/⌘+A for the whole filter), then
+right-click and choose **Assign … rows to a team…** (or **Edit > Assign to Team…** in the menu bar). The
+sheet shows how many records will be assigned, how many already are, and **which records cannot be changed
+and why**. The assignment is partial: records you may not change are skipped and listed, the others are
+queued. After it, the sheet shows what the app queued and what it refused.
+
+**Send, as everything else.** An assignment is a change like any other: the cell is marked as an unsent
+change (clock icon) until you press **Send changes** (⌘S / Ctrl+S), and it is published with the operator's
+next snapshot. Until then a record you just claimed still counts as "no team" in the filters and in the
+sidebar views (they use the published team); the table cell and the inspector already show your choice.
+Assignments by others that are not published yet show the "sent by …, not yet published" marker, as for
+other values. If someone else assigned the same record at the same time, the operator decides; this is
+not a conflict you have to resolve, and a refused assignment appears under **Conflicts**.
+
+**Sidebar views.** Under the collections, **My team** and **Unassigned** filter the list on screen
+(Proposals or Projects; from Matches or Conflicts they open the list you had open last). Click again to
+switch the view off. **My team** needs a team: until you have joined one it is greyed out and says so. A
+team you have only just joined (not yet sent) counts. The views are ordinary filters on the **Team**
+column: they appear in the filter summary, can be combined with other filters and saved under **Saved
+filters**, and the export contains the **Team** column (the team key; the team name is in the hidden column
+**Team name**).
+
+![The Team column with coloured badges, and the "Team: …" menu in the inspector: a team can be chosen, the other choices say why they cannot.](images/user-guide/team-picker.png)
+
+![The sheet "Assign 10 records to a team": how many records change, which cannot, and why.](images/user-guide/team-bulk.png)
+
 ### Personal fields
 Every user can create **personal fields**, also users who are in no team. Only the creator can change the
 values and the definition of a personal field; for everybody else it is read-only. Create one in **Add
@@ -615,6 +664,7 @@ If an error message appears that is not covered here, note the exact text and se
 | Add field | ⌘⇧N | Ctrl+Shift+N |
 | Set PI | ⌘⇧P | Ctrl+Shift+P |
 | Match with… | ⌘⇧M | Ctrl+Shift+M |
+| Assign to team… (rows ticked) | menu **Edit** or right-click | menu **Edit** or right-click |
 | Edit selected row | Enter or F2 | Enter or F2 |
 | Tick row | Space | Space |
 | Select all rows (table has focus) | ⌘A | Ctrl+A |
@@ -630,5 +680,5 @@ If an error message appears that is not covered here, note the exact text and se
 
 The commands without a shortcut (**Unsent changes…**, **Edit Value**, **PI missing**) are in the menus:
 **File** (Send Changes, Unsent Changes…, Add Field…, Export…), **Edit** (Select All, Find, Edit Value, Set PI…,
-Match with…) and **View** (collections, Filters, PI Missing, Columns, Inspector, Reload Snapshot). On macOS
+Assign to Team…, Match with…) and **View** (collections, Filters, PI Missing, Columns, Inspector, Reload Snapshot). On macOS
 **Settings…** is in the **EU Data Explorer** menu, on Windows in **File**.

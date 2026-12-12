@@ -24,7 +24,7 @@ describe("request building and paging", () => {
     expect(request.sort).toBe("acronym");
     expect(request.direction).toBe("desc");
     // the list also asks for the hidden "inherited" flag the team badge needs, last (B14)
-    expect(request.columns).toEqual([...browse.visible, "assigned_team_inherited"]);
+    expect(request.columns).toEqual([...browse.effective, "assigned_team_inherited"]);
     expect(request.page_size).toBe(PAGE);
 
     await browse.clearFilters();

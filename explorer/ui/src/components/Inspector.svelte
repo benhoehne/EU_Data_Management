@@ -13,6 +13,7 @@
   import TeamPicker from "./TeamPicker.svelte";
   import { brussels, cellText } from "../lib/format";
   import { columnLabel, t, tOptional } from "../lib/i18n/index.svelte";
+  import { TEAM_COLUMN, TEAM_INHERITED_COLUMN } from "../lib/record-team";
   import { groupFields } from "../lib/teams";
   import { teams } from "../lib/teams.svelte";
   import { INSPECTOR_MIN, ui } from "../lib/ui.svelte";
@@ -32,7 +33,8 @@
       : null,
   );
   const fields = $derived(
-    (detail?.fields ?? []).filter((f) => !["acronym", "title"].includes(f.key)),
+    // the team has its own picker in the header; its published key, label and flag are not shown as plain facts
+    (detail?.fields ?? []).filter((f) => !["acronym", "title", TEAM_COLUMN, "assigned_team_label", TEAM_INHERITED_COLUMN].includes(f.key)),
   );
 
   // B9 / B9a: my team(s), my personal fields, the shared fields, then one collapsed read-only section per

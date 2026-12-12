@@ -506,13 +506,12 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-fill); 
 .team-c6 { --team-fg: var(--team-6-fg); --team-bg: var(--team-6-bg); }
 /* inherited from the proposal: outlined and dashed, no fill */
 .team-badge.team-inherited { background: transparent; border-style: dashed; font-weight: 500; }
-.inspector-titlerow { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
-.team-picker { position: relative; }
+.inspector-titlerow { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
 .team-trigger { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 24px; padding: 2px var(--space-2); border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--bg-cell); color: var(--label); font-size: var(--text-footnote); }
 .team-trigger-label { color: var(--label-2); }
 .team-trigger svg { flex: none; }
 .team-none { color: var(--label); }
-.team-menu { position: absolute; inset-inline-start: 0; top: calc(100% + 4px); z-index: 30; min-width: 14rem; max-width: 20rem; margin: 0; padding: var(--space-1); list-style: none; background: var(--bg-cell); border: 1px solid var(--separator); border-radius: var(--radius-md); box-shadow: var(--shadow-pop); }
+.team-menu { position: absolute; inset-inline-start: 0; top: calc(100% + 4px); z-index: 30; min-width: min(14rem, 100%); max-width: 100%; box-sizing: border-box; margin: 0; padding: var(--space-1); list-style: none; background: var(--bg-cell); border: 1px solid var(--separator); border-radius: var(--radius-md); box-shadow: var(--shadow-pop); }
 .team-menu li[role="separator"] { height: 1px; margin: var(--space-1) 0; background: var(--separator); }
 .team-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 28px; padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--label); text-align: start; font-size: var(--text-footnote); }
 .team-item:hover, .team-item:focus-visible { background: var(--fill-2); }
@@ -522,7 +521,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-fill); 
 .team-item.refused { cursor: default; }
 .team-choices { border: 0; margin: 0 0 var(--space-3); padding: 0; display: grid; gap: var(--space-1); }
 .team-choices legend { padding: 0; font-weight: 600; margin-bottom: var(--space-1); }
-.team-choice { display: flex; align-items: center; gap: var(--space-2); min-height: 24px; }
+.team-choice { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: var(--space-2); min-height: 24px; text-align: start; font-weight: 400; }
+.team-choice input { width: auto; flex: none; }
 .team-preview { min-height: 3rem; }
 .team-refused { margin: 0 0 var(--space-2); }
 .team-refused li { margin-bottom: var(--space-1); }
