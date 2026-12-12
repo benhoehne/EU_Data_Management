@@ -220,6 +220,7 @@ export const fr: Messages = {
   "resolve.requeued": "Remise en file sur la valeur actuelle. Envoyez les modifications pour l’appliquer.",
   "resolve.alreadyCurrent": "La valeur actuelle est déjà celle que vous vouliez ; il n’y a plus rien à faire.",
   "resolve.discarded": "Modification abandonnée.",
+  "resolve.undoAria": "Annuler l'abandon de la modification",
   "pending.title": "Modifications non envoyées",
   "pending.intro": "Les modifications restent sur cet ordinateur jusqu’à leur envoi. L’envoi écrit un fichier dans votre dossier du dossier partagé ; l’opérateur l’applique avec le prochain snapshot.",
   "pending.notSent": "Pas encore envoyées ({n})",

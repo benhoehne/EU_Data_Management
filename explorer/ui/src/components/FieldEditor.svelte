@@ -131,6 +131,12 @@
           ? t("field.conflict")
           : null,
   );
+
+  // K4: the hint line exists only while it has something to say (no reserved empty line under every field)
+  const hasHint = $derived(
+    !!(problem || stateLabel || peerApplied || peerHeld.length || inherited || def.pending || field.updated_by),
+  );
+  const describedBy = $derived(hasHint ? hintId : undefined);
 </script>
 
 {#snippet peerNote()}
@@ -161,7 +167,7 @@
       <select
         id={inputId}
         value={source ?? ""}
-        aria-describedby={hintId}
+        aria-describedby={describedBy}
         aria-invalid={problem ? "true" : undefined}
         onchange={(e) => commit(e.currentTarget.value)}
         {onkeydown}
@@ -182,7 +188,7 @@
           type="checkbox"
           checked={source === "true"}
           indeterminate={source === null}
-          aria-describedby={hintId}
+          aria-describedby={describedBy}
           onchange={(e) => commit(e.currentTarget.checked ? "true" : "false")}
           {onkeydown}
         />
@@ -195,7 +201,7 @@
       id={inputId}
       type="date"
       value={source ?? ""}
-      aria-describedby={hintId}
+      aria-describedby={describedBy}
       aria-invalid={problem ? "true" : undefined}
       onchange={(e) => commit(e.currentTarget.value)}
       {onkeydown}
@@ -208,7 +214,7 @@
       autocomplete="off"
       list={type === "user" || isPi ? `${inputId}-list` : undefined}
       value={text}
-      aria-describedby={hintId}
+      aria-describedby={describedBy}
       aria-invalid={problem ? "true" : undefined}
       class:num={type === "number"}
       oninput={(e) => {
@@ -227,6 +233,7 @@
     {/if}
   {/if}
 
+  {#if hasHint}
   <div id={hintId} class="uf-hint small">
     {#if problem}
       <span class="uf-problem" role="alert"><TriangleAlert size={14} aria-hidden="true" /> {problem}</span>
@@ -245,5 +252,6 @@
       <span class="muted">{t("field.updatedBy", { by: field.updated_by, when: brussels(field.updated_at) })}</span>
     {/if}
   </div>
+  {/if}
 </div>
 {/if}

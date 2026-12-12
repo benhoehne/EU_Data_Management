@@ -37,6 +37,9 @@ class Edits {
    */
   discarding = $state<Record<string, boolean>>({});
   private discardTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** C6: a conflict was just discarded and the core still holds it for `undoConflictDiscard` (UNDO_MS). */
+  conflictUndo = $state(false);
+  private conflictUndoTimer: ReturnType<typeof setTimeout> | undefined;
   /** Candidates the user skipped in this session (not a decision; nothing is sent). */
   skipped = $state<string[]>([]);
   private stateToken = 0;
@@ -84,6 +87,7 @@ class Edits {
     for (const timer of this.discardTimers.values()) clearTimeout(timer);
     this.discardTimers.clear();
     this.discarding = {};
+    this.endConflictUndo();
   }
 
   async refreshSummary() {
@@ -228,13 +232,35 @@ class Edits {
     }
   }
 
+  private endConflictUndo() {
+    clearTimeout(this.conflictUndoTimer);
+    this.conflictUndo = false;
+  }
+
+  /** C6: bring back the conflict that was just discarded (same entry; the core restores it). */
+  async undoConflictDiscard(): Promise<string | null> {
+    this.endConflictUndo();
+    try {
+      await api.undoConflictDiscard();
+      await this.afterChange();
+      return null;
+    } catch (e) {
+      return errorText(e);
+    }
+  }
+
   async resolve(entryId: string, action: ConflictAction): Promise<string | null> {
     try {
       const outcome = await api.resolveConflict(entryId, action);
-      this.notice = msg(
-        "info",
-        outcome === "requeued" ? "resolve.requeued" : outcome === "already_current" ? "resolve.alreadyCurrent" : "resolve.discarded",
-      );
+      this.endConflictUndo();
+      if (outcome === "discarded") {
+        // not the dismissable notice: a short "Change discarded - Undo" with its own live region (StatusLine)
+        this.notice = null;
+        this.conflictUndo = true;
+        this.conflictUndoTimer = setTimeout(() => (this.conflictUndo = false), Edits.UNDO_MS);
+      } else {
+        this.notice = msg("info", outcome === "requeued" ? "resolve.requeued" : "resolve.alreadyCurrent");
+      }
       await this.afterChange();
       return null;
     } catch (e) {

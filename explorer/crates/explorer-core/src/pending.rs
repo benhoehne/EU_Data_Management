@@ -157,6 +157,9 @@ pub struct PendingQueue {
     user: String,
     entries: Vec<PendingEntry>,
     outcomes: Vec<HeldOutcome>,
+    /// The entries of the last `remove_undoable` with their queue positions: a short-lived undo
+    /// buffer in memory only (never written to the queue file, never to the shared folder).
+    last_removed: Option<Vec<(usize, PendingEntry)>>,
 }
 
 impl PendingQueue {
@@ -211,6 +214,7 @@ impl PendingQueue {
             user: user.to_string(),
             entries,
             outcomes,
+            last_removed: None,
         })
     }
 
@@ -344,6 +348,50 @@ impl PendingQueue {
             }
         }
         Ok(removed)
+    }
+
+    /// Like `remove`, and remembers the removed entries (exact copies and their positions) so that
+    /// `undo_remove` can bring them back. Only the latest removal is kept. Local queue only.
+    pub fn remove_undoable(&mut self, ids: &[String]) -> Result<usize> {
+        let taken: Vec<(usize, PendingEntry)> = self
+            .entries
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| ids.contains(&e.id))
+            .map(|(i, e)| (i, e.clone()))
+            .collect();
+        let removed = self.remove(ids)?;
+        if removed > 0 {
+            self.last_removed = Some(taken);
+        }
+        Ok(removed)
+    }
+
+    /// Put the entries of the last `remove_undoable` back, with the same ids, states and base
+    /// values, at their old positions (clamped to the queue length). Returns their ids.
+    /// Refuses (and keeps the buffer) if an id is back in the queue meanwhile.
+    pub fn undo_remove(&mut self) -> Result<Vec<String>> {
+        let Some(taken) = self.last_removed.take() else {
+            return Err(Error::Edit("there is nothing to undo".into()));
+        };
+        if taken
+            .iter()
+            .any(|(_, e)| self.entries.iter().any(|x| x.id == e.id))
+        {
+            self.last_removed = Some(taken);
+            return Err(Error::Edit("this change is already in the queue".into()));
+        }
+        let before = self.entries.clone();
+        for (index, entry) in &taken {
+            let at = (*index).min(self.entries.len());
+            self.entries.insert(at, entry.clone());
+        }
+        if let Err(error) = self.save() {
+            self.entries = before;
+            self.last_removed = Some(taken);
+            return Err(error);
+        }
+        Ok(taken.into_iter().map(|(_, e)| e.id).collect())
     }
 
     /// Apply a planned change set with ONE save, all or nothing: remove entries, replace the
@@ -529,5 +577,74 @@ impl PendingQueue {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
             Err(e) => Err(e).ctx(|| format!("delete {}", self.path.display())),
         }
+    }
+}
+
+#[cfg(test)]
+mod undo_tests {
+    use super::*;
+
+    fn set(value: &str) -> Operation {
+        Operation::SetValue {
+            entity_type: crate::changeset::EntityType::Proposal,
+            entity_id: "0198a000-0000-7000-8000-000000000001".into(),
+            field_id: "0198a000-0000-7000-8000-000000000002".into(),
+            base_value_version: 3,
+            value: serde_json::json!(value),
+        }
+    }
+
+    fn conflict() -> EntryState {
+        EntryState::Conflict(ConflictInfo {
+            origin: ConflictOrigin::Ingest,
+            reason: "the value changed".into(),
+            changeset_id: Some("cs-1".into()),
+            detected_at: "2026-01-01T00:00:00Z".into(),
+        })
+    }
+
+    #[test]
+    fn undo_restores_the_exact_entry_at_its_position() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut queue = PendingQueue::open(dir.path(), "alice").unwrap();
+        let a = queue.add(set("a"), 7, Some("old-a".into())).unwrap();
+        let b = queue.add(set("b"), 7, Some("old-b".into())).unwrap();
+        let c = queue.add(set("c"), 7, None).unwrap();
+        queue.entries_mut()[1].state = conflict();
+        let original = queue.get(&b).unwrap().clone();
+
+        assert_eq!(queue.remove_undoable(std::slice::from_ref(&b)).unwrap(), 1);
+        assert!(queue.get(&b).is_none());
+        assert_eq!(queue.undo_remove().unwrap(), vec![b.clone()]);
+
+        let ids: Vec<&str> = queue.entries().iter().map(|e| e.id.as_str()).collect();
+        assert_eq!(ids, [a.as_str(), b.as_str(), c.as_str()]);
+        assert_eq!(
+            queue.get(&b).unwrap(),
+            &original,
+            "same id, state, base value"
+        );
+        // persisted: a fresh open sees the restored entry too
+        let again = PendingQueue::open(dir.path(), "alice").unwrap();
+        assert_eq!(again.get(&b).unwrap(), &original);
+        assert!(queue.undo_remove().is_err(), "the buffer is used up");
+    }
+
+    #[test]
+    fn undo_refuses_a_duplicate_and_a_plain_remove_is_not_undoable() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut queue = PendingQueue::open(dir.path(), "alice").unwrap();
+        let a = queue.add(set("a"), 1, None).unwrap();
+        queue.remove(std::slice::from_ref(&a)).unwrap();
+        assert!(queue.undo_remove().is_err(), "plain remove keeps nothing");
+        assert!(queue.entries().is_empty());
+
+        let b = queue.add(set("b"), 1, None).unwrap();
+        queue.remove_undoable(std::slice::from_ref(&b)).unwrap();
+        // the same id cannot come back twice
+        let kept = queue.last_removed.clone().unwrap();
+        queue.entries_mut().push(kept[0].1.clone());
+        assert!(queue.undo_remove().is_err());
+        assert_eq!(queue.entries().len(), 1);
     }
 }

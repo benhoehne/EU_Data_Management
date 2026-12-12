@@ -79,6 +79,7 @@ export const api = {
   listConflicts: () => invoke<ConflictView[]>("list_conflicts"),
   resolveConflict: (entryId: string, action: ConflictAction) =>
     invoke<Resolution>("resolve_pending_conflict", { entryId, action }),
+  undoConflictDiscard: () => invoke<string[]>("undo_conflict_discard"),
   listFields: () => invoke<FieldDef[]>("list_fields"),
   defineField: (
     entities: Entity[],

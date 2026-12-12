@@ -603,7 +603,8 @@ pub fn resolve_conflict(
         return edit("this entry is not a conflict");
     }
     if action == ConflictAction::Discard {
-        queue.remove(&[entry.id])?;
+        // undoable for a moment (`undo_discard`): the entry is kept in memory, not in any file
+        queue.remove_undoable(&[entry.id])?;
         return Ok(Resolution::Discarded);
     }
     let Operation::SetValue {

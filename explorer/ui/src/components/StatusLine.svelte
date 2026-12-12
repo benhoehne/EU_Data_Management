@@ -69,6 +69,13 @@
       <button type="button" class="link" onclick={() => (edits.notice = null)}>{t("common.dismiss")}</button>
     </span>
   {/if}
+  <!-- C6: the live region is always there, so a screen reader announces the text when it appears -->
+  <span class="item undo-notice" role="status" aria-live="polite">
+    {#if edits.conflictUndo}
+      <CircleCheck size={14} aria-hidden="true" /> {t("resolve.discarded")}
+      <button type="button" class="link" data-testid="undo-conflict-discard" aria-label={t("resolve.undoAria")} onclick={() => void edits.undoConflictDiscard()}>{t("pending.undo")}</button>
+    {/if}
+  </span>
   <span class="spacer"></span>
   {#if app.settings}<span class="version">{t("common.version", { version: app.settings.app_version })}</span>{/if}
 </footer>

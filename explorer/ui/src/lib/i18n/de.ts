@@ -219,6 +219,7 @@ export const de: Messages = {
   "resolve.requeued": "Mit dem aktuellen Wert erneut vorgemerkt. Senden Sie die Änderungen, um sie anzuwenden.",
   "resolve.alreadyCurrent": "Der aktuelle Wert ist bereits der gewünschte; es ist nichts mehr zu tun.",
   "resolve.discarded": "Änderung verworfen.",
+  "resolve.undoAria": "Das Verwerfen der Änderung rückgängig machen",
   "pending.title": "Nicht gesendete Änderungen",
   "pending.intro": "Änderungen bleiben auf diesem Computer, bis Sie sie senden. Beim Senden wird eine Datei in Ihren Ordner im gemeinsamen Ordner geschrieben; der Operator übernimmt sie mit dem nächsten Snapshot.",
   "pending.notSent": "Noch nicht gesendet ({n})",
