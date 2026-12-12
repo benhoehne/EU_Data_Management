@@ -198,6 +198,27 @@ fn describe(conn: &Connection, queue: &PendingQueue, entry: &PendingEntry) -> Pe
             ),
             None => "Leave your team".to_string(),
         },
+        Operation::AssignTeam {
+            entity_type,
+            entity_id,
+            team_key,
+            ..
+        } => {
+            record = record_brief(conn, *entity_type, entity_id).ok().flatten();
+            let label = |key: &Option<String>| match key {
+                Some(key) => crate::teams::team_label(conn, key)
+                    .ok()
+                    .flatten()
+                    .unwrap_or_else(|| key.clone()),
+                None => "no team".to_string(),
+            };
+            format!(
+                "Team of {}: {} \u{2192} {}",
+                brief_name(&record, entity_id),
+                label(&entry.base_value),
+                label(team_key),
+            )
+        }
         Operation::UndoMerge { merge_id } => {
             let merge = crate::matches::list_merges(conn, true)
                 .ok()
@@ -251,6 +272,7 @@ fn op_name(op: &Operation) -> &'static str {
         Operation::CreateMatch { .. } => "create_match",
         Operation::UndoMerge { .. } => "undo_merge",
         Operation::SetTeam { .. } => "set_team",
+        Operation::AssignTeam { .. } => "assign_team",
     }
 }
 

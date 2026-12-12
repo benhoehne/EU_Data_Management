@@ -20,6 +20,9 @@
 //!   * otherwise `held` (contract v1.5, value clash): the cell does not change; it is shown as
 //!     "waiting for the operator".
 //!
+//! `assign_team` operations (contract v1.8) are predicted by `record_team::TeamWorld::decide`
+//! (rule in `contracts/schema.md`, cases in `assign_team_cases.json`) and shown as team marks.
+//!
 //! This is exactly the rule of `contracts/schema.md` ("Prediction rule"); the shared cases in
 //! `contracts/fixtures/set_value_cases.json` run against [`predict_traced`] in `tests/peer_parity.rs`.
 //!
@@ -39,6 +42,7 @@ use crate::error::Result;
 use crate::fields::{encode_value, find_field, stored_value, table_exists, FieldDef};
 use crate::fsutil::sanitize_user;
 use crate::matches::resolve_record;
+use crate::record_team::TeamWorld;
 use crate::snapshot::data_root;
 use crate::teams::{edit_refusal_with, load_teams, user_key};
 
@@ -54,6 +58,26 @@ pub struct PeerValue {
     pub value: Option<String>,
     pub author: String,
     pub at: String,
+}
+
+/// One team assignment a peer sent (contract v1.8).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PeerTeam {
+    /// The team key, `None` = the peer released the record.
+    pub team_key: Option<String>,
+    pub author: String,
+    pub at: String,
+}
+
+/// What peers did to the team of one record.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PeerTeamCell {
+    pub entity_type: EntityType,
+    pub entity_id: String,
+    /// The newest assignment the next `cycle` would apply.
+    pub applied: Option<PeerTeam>,
+    /// Assignments that would be held for the operator (stale base, different team).
+    pub held: Vec<PeerTeam>,
 }
 
 /// What peers did to one cell, in the words of the prediction.
@@ -80,6 +104,10 @@ pub struct PeerSummary {
     pub changes: usize,
     /// Of these, cells waiting for the operator.
     pub conflicts: usize,
+    /// Records with a peer team assignment that is not published yet (contract v1.8).
+    pub team_changes: usize,
+    /// Of these, records waiting for the operator.
+    pub team_conflicts: usize,
     /// Distinct authors (sorted).
     pub authors: Vec<String>,
     /// Changeset files taken into account.
@@ -94,6 +122,7 @@ pub struct PeerOverlay {
     /// File name of the snapshot it was computed against; a different snapshot invalidates it.
     pub snapshot: String,
     cells: HashMap<(&'static str, String, String), PeerCell>,
+    team_cells: HashMap<(&'static str, String), PeerTeamCell>,
     pub summary: PeerSummary,
 }
 
@@ -110,8 +139,18 @@ impl PeerOverlay {
         self.cells.values()
     }
 
+    /// What peers did to the team of a record (contract v1.8).
+    pub fn get_team(&self, entity: EntityType, entity_id: &str) -> Option<&PeerTeamCell> {
+        self.team_cells
+            .get(&(crate::fields::table_of(entity), entity_id.to_string()))
+    }
+
+    pub fn team_cells(&self) -> impl Iterator<Item = &PeerTeamCell> {
+        self.team_cells.values()
+    }
+
     pub fn is_empty(&self) -> bool {
-        self.cells.is_empty()
+        self.cells.is_empty() && self.team_cells.is_empty()
     }
 
     /// The overlay if it was computed for `snapshot`, else `None` (never show stale values on a
@@ -351,6 +390,9 @@ pub fn predict_traced(
     // peer's later operations; an unknown team changes nothing (a conflict at ingest)
     let known_teams: HashSet<String> = load_teams(conn)?.into_iter().map(|t| t.key).collect();
     let mut joined: HashMap<String, Option<String>> = HashMap::new();
+    // contract v1.8: the team of records, with the peers' earlier assignments applied
+    let mut world = TeamWorld::load(conn)?;
+    let mut team_cells: HashMap<(&'static str, String), PeerTeamCell> = HashMap::new();
     let mut files = 0usize;
     // sort by id as well so the "own" skip below never depends on the file system order
     for cs in changesets {
@@ -373,6 +415,61 @@ pub fn predict_traced(
             if let Operation::SetTeam { team_key } = operation {
                 if team_key.as_ref().is_none_or(|k| known_teams.contains(k)) {
                     joined.insert(user_key(&cs.author), team_key.clone());
+                }
+                continue;
+            }
+            if let Operation::AssignTeam {
+                entity_type,
+                entity_id,
+                team_key,
+                base_version,
+            } = operation
+            {
+                let target = match records.get(&(*entity_type, entity_id.clone())) {
+                    Some(t) => t.clone(),
+                    None => {
+                        let t = resolve_record(conn, *entity_type, entity_id)?.map(|r| r.id);
+                        records.insert((*entity_type, entity_id.clone()), t.clone());
+                        t
+                    }
+                };
+                let Some(target) = target else {
+                    note("conflict");
+                    continue;
+                };
+                let decision = world.decide(
+                    *entity_type,
+                    &target,
+                    team_key.as_deref(),
+                    *base_version,
+                    &cs.author,
+                    joined.get(&user_key(&cs.author)).map(Option::as_deref),
+                )?;
+                note(decision.status);
+                let sent = PeerTeam {
+                    team_key: team_key.clone(),
+                    author: cs.author.clone(),
+                    at: cs.created_at.clone(),
+                };
+                let cell = || PeerTeamCell {
+                    entity_type: *entity_type,
+                    entity_id: target.clone(),
+                    applied: None,
+                    held: Vec::new(),
+                };
+                let key = (crate::fields::table_of(*entity_type), target.clone());
+                match decision.status {
+                    "applied" => {
+                        let version = world.own(*entity_type, &target)?.version + 1;
+                        world.set(*entity_type, &target, team_key.clone(), version);
+                        authors.insert(cs.author.clone());
+                        team_cells.entry(key).or_insert_with(cell).applied = Some(sent);
+                    }
+                    "held" => {
+                        authors.insert(cs.author.clone());
+                        team_cells.entry(key).or_insert_with(cell).held.push(sent);
+                    }
+                    _ => {}
                 }
                 continue;
             }
@@ -480,9 +577,15 @@ pub fn predict_traced(
         .collect();
     let mut authors: Vec<String> = authors.into_iter().collect();
     authors.sort();
+    let team_cells: HashMap<_, _> = team_cells
+        .into_iter()
+        .filter(|(_, c)| c.applied.is_some() || !c.held.is_empty())
+        .collect();
     let summary = PeerSummary {
         changes: cells.len(),
         conflicts: cells.values().filter(|c| c.conflict()).count(),
+        team_changes: team_cells.len(),
+        team_conflicts: team_cells.values().filter(|c| !c.held.is_empty()).count(),
         authors,
         files,
         skipped: 0,
@@ -490,6 +593,7 @@ pub fn predict_traced(
     Ok(PeerOverlay {
         snapshot: String::new(),
         cells,
+        team_cells,
         summary,
     })
 }

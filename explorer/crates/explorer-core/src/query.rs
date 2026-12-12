@@ -225,6 +225,18 @@ fn common_tail(entity: Entity) -> Vec<Column> {
             Multi,
             contact_default,
         ),
+        // Team of the record (contract v1.8): the key (visible), its label and whether a project
+        // takes it from its linked proposal (hidden by default).
+        col_attr("assigned_team", "Team", Enum, None, Multi, true),
+        col_attr("assigned_team_label", "Team name", Text, None, FilterKind::None, false),
+        col_attr(
+            "assigned_team_inherited",
+            "Team inherited",
+            Flag,
+            None,
+            Multi,
+            false,
+        ),
         col_attr(
             "in_latest_import",
             "In latest import",
@@ -460,6 +472,9 @@ pub struct Context {
     /// Snapshots before contract v1.7 have no `proposal_partners.contact_*`: the contact columns
     /// are then NULL (never "no such column").
     pub has_contact_columns: bool,
+    /// Snapshots before contract v1.8 have no `record_teams` (or no `teams`): every record is
+    /// unassigned then.
+    pub has_record_teams: bool,
 }
 
 impl Context {
@@ -503,6 +518,7 @@ impl Context {
                 "proposal_partners",
                 "contact_email",
             )?,
+            has_record_teams: table_exists(conn, "record_teams")? && table_exists(conn, "teams")?,
         })
     }
 
@@ -587,6 +603,36 @@ fn contact_value(ctx: &Context, b: &mut Binder, column: &str) -> String {
     )
 }
 
+/// Own team of a record if the row names an existing team (an unknown key = not assigned).
+fn own_known_team(entity_type: &str, id_expr: &str) -> String {
+    format!(
+        "(SELECT rt.team_key FROM record_teams rt WHERE rt.entity_type = '{entity_type}' \
+         AND rt.entity_id = {id_expr} AND rt.team_key IN (SELECT t.key FROM teams t) LIMIT 1)"
+    )
+}
+
+/// `(effective team key, inherited 'yes'/'no')` of the record (contract v1.8): the own team, else
+/// for a project the own team of ONE linked proposal (not merged, latest `submission_date`, lowest
+/// id: the rule of `contact_value`). Identical to `_assigned_team` in `services/explore.py`.
+fn assigned_team(ctx: &Context) -> (String, String) {
+    if !ctx.has_record_teams {
+        return ("NULL".into(), "'no'".into());
+    }
+    if ctx.entity == Entity::Proposals {
+        return (own_known_team("proposal", "m.id"), "'no'".into());
+    }
+    let own = own_known_team("project", "m.id");
+    let chosen = "(SELECT l.proposal_id FROM proposal_project_links l \
+         JOIN proposals pr ON pr.id = l.proposal_id \
+         WHERE l.project_id = m.id AND pr.merged_into IS NULL \
+         ORDER BY CAST(pr.submission_date AS INTEGER) DESC, pr.id LIMIT 1)";
+    let inherited = own_known_team("proposal", chosen);
+    (
+        format!("coalesce({own}, {inherited})"),
+        format!("CASE WHEN {own} IS NULL AND {inherited} IS NOT NULL THEN 'yes' ELSE 'no' END"),
+    )
+}
+
 /// Requested EC contribution of the own partner row of the project: the project itself, or for a
 /// proposal the single linked project (several or no links: NULL).
 fn granted_ec(ctx: &Context, b: &mut Binder) -> String {
@@ -650,6 +696,17 @@ fn raw_expr(column: &Column, ctx: &Context, b: &mut Binder) -> String {
         "granted_ec" => return granted_ec(ctx, b),
         "contact_email" | "contact_name" | "contact_role" => {
             return format!("nullif(trim({}), '')", contact_value(ctx, b, key));
+        }
+        "assigned_team" => return assigned_team(ctx).0,
+        "assigned_team_inherited" => return assigned_team(ctx).1,
+        "assigned_team_label" => {
+            if !ctx.has_record_teams {
+                return "NULL".into();
+            }
+            return format!(
+                "(SELECT t.label FROM teams t WHERE t.key = {} LIMIT 1)",
+                assigned_team(ctx).0
+            );
         }
         "call_year" => {
             return format!(

@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::changeset::{CandidateStatus, Decision, Operation};
-use crate::edit::{cell_entries, lookup_field};
+use crate::edit::{cell_entries, lookup_field, queue_world};
 use crate::error::{Error, Result};
 use crate::fields::{encode_value, stored_text, stored_value, table_exists, FieldDef, StoredValue};
 use crate::matches::{candidate, record_brief, resolve_record, CandidateView, RecordBrief};
@@ -31,6 +31,7 @@ use crate::pending::{
     now, ConflictInfo, ConflictOrigin, EntryState, HeldNote, HeldOutcome, PendingEntry,
     PendingQueue,
 };
+use crate::record_team::{TeamWorld, HELD_TEAM_MARKER};
 use crate::teams::{edit_refusal_with, pending_team};
 
 fn edit<T>(message: impl Into<String>) -> Result<T> {
@@ -135,7 +136,16 @@ pub fn held_status(
     let Some((mut status, [entity_type, entity_id, field_id])) = found else {
         return Ok(None);
     };
-    if table_exists(conn, "entity_field_values")? {
+    if field_id == HELD_TEAM_MARKER {
+        // contract v1.8: a held team assignment; who set the team now is in `record_teams`
+        status.current_by = TeamWorld::load(conn)?
+            .stored(
+                crate::fields::entity_type_from_db(&entity_type)
+                    .unwrap_or(crate::changeset::EntityType::Proposal),
+                &entity_id,
+            )?
+            .updated_by;
+    } else if table_exists(conn, "entity_field_values")? {
         status.current_by = conn
             .query_row(
                 "SELECT updated_by FROM entity_field_values \
@@ -400,6 +410,42 @@ fn stale_check(conn: &Connection, queue: &PendingQueue, entry: &PendingEntry) ->
                 current.version
             )))
         }
+        Operation::AssignTeam {
+            entity_type,
+            entity_id,
+            team_key,
+            base_version,
+        } => {
+            // behind a sent assignment of the same record the base is a prediction
+            let sent_here = queue.entries().iter().any(|e| {
+                matches!(e.state, EntryState::Sent { .. })
+                    && matches!(&e.operation, Operation::AssignTeam { entity_id: i, .. }
+                        if i == entity_id)
+            });
+            if sent_here {
+                return Ok(Stale::Fine);
+            }
+            let Some(resolved) = resolve_record(conn, *entity_type, entity_id)? else {
+                return Ok(Stale::Conflict("the record does not exist any more".into()));
+            };
+            let world = TeamWorld::load(conn)?;
+            let own = world.stored(*entity_type, &resolved.id)?;
+            if own.version == *base_version {
+                return Ok(Stale::Fine);
+            }
+            if own.team_key == *team_key {
+                return Ok(Stale::AlreadyDone);
+            }
+            if team_key.as_deref().is_some_and(|k| !world.is_known(k)) {
+                return Ok(Stale::Conflict("the team does not exist any more".into()));
+            }
+            Ok(Stale::Conflict(format!(
+                "the team of this record was changed{} since you assigned it (version {} -> {})",
+                by_whom(&own.updated_by),
+                base_version,
+                own.version
+            )))
+        }
         Operation::DecideMatch { candidate_id, .. } => match candidate(conn, None, candidate_id)? {
             None => Ok(Stale::Conflict(
                 "the candidate does not exist any more".into(),
@@ -445,6 +491,8 @@ pub enum ConflictKind {
     CreateMatch,
     UndoMerge,
     SetTeam,
+    /// Contract v1.8: the team of a record (`record` and `yours` as the team key, `current`).
+    AssignTeam,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -563,6 +611,41 @@ pub fn conflict_views(conn: &Connection, queue: &PendingQueue) -> Result<Vec<Con
             Operation::CreateMatch { .. } => view.kind = ConflictKind::CreateMatch,
             Operation::UndoMerge { .. } => view.kind = ConflictKind::UndoMerge,
             Operation::SetTeam { .. } => view.kind = ConflictKind::SetTeam,
+            Operation::AssignTeam {
+                entity_type,
+                entity_id,
+                team_key,
+                ..
+            } => {
+                view.kind = ConflictKind::AssignTeam;
+                let resolved = resolve_record(conn, *entity_type, entity_id)?
+                    .map(|r| r.id)
+                    .unwrap_or_else(|| entity_id.clone());
+                view.record = record_brief(conn, *entity_type, &resolved)?;
+                view.base = entry.base_value.clone();
+                view.yours = team_key.clone();
+                let world = TeamWorld::load(conn)?;
+                let own = world.stored(*entity_type, &resolved)?;
+                view.current = Some(CurrentValue {
+                    value: own.team_key.clone(),
+                    version: own.version,
+                    updated_by: own.updated_by.clone(),
+                    updated_at: own.updated_at.clone(),
+                });
+                // offered only when it would apply now (the user may change the team today)
+                let world = queue_world(conn, queue, queue.len())?;
+                let decision = world.decide(
+                    *entity_type,
+                    &resolved,
+                    team_key.as_deref(),
+                    own.version,
+                    queue.user(),
+                    pending_team(queue),
+                )?;
+                if decision.status == "applied" {
+                    view.actions.insert(0, ConflictAction::ReapplyOnCurrent);
+                }
+            }
             Operation::DefineField { field_id, .. } => {
                 view.kind = ConflictKind::DefineField;
                 view.field = lookup_field(conn, queue, field_id)?;
@@ -606,6 +689,53 @@ pub fn resolve_conflict(
         // undoable for a moment (`undo_discard`): the entry is kept in memory, not in any file
         queue.remove_undoable(&[entry.id])?;
         return Ok(Resolution::Discarded);
+    }
+    if let Operation::AssignTeam {
+        entity_type,
+        entity_id,
+        team_key,
+        ..
+    } = &entry.operation
+    {
+        let Some(resolved) = resolve_record(conn, *entity_type, entity_id)? else {
+            return edit("the record does not exist any more");
+        };
+        let world = queue_world(conn, queue, queue.len())?;
+        let own = world.own(*entity_type, &resolved.id)?;
+        let decision = world.decide(
+            *entity_type,
+            &resolved.id,
+            team_key.as_deref(),
+            own.version,
+            queue.user(),
+            pending_team(queue),
+        )?;
+        match decision.status {
+            "noop" => {
+                queue.remove(&[entry.id])?;
+                return Ok(Resolution::AlreadyCurrent);
+            }
+            "applied" => {}
+            _ => return edit(decision.reason.unwrap_or_else(|| "cannot assign".into())),
+        }
+        let before = queue.entries().to_vec();
+        if let Some(target) = queue.entries_mut().iter_mut().find(|e| e.id == entry.id) {
+            target.operation = Operation::AssignTeam {
+                entity_type: *entity_type,
+                entity_id: resolved.id.clone(),
+                team_key: team_key.clone(),
+                base_version: own.version,
+            };
+            target.base_value = own.team_key.clone();
+            target.base_snapshot_seq = snapshot_seq;
+            target.state = EntryState::Queued;
+            target.queued_at = now();
+        }
+        if let Err(error) = queue.save() {
+            *queue.entries_mut() = before;
+            return Err(error);
+        }
+        return Ok(Resolution::Requeued);
     }
     let Operation::SetValue {
         entity_type,

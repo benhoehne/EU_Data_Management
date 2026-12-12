@@ -21,6 +21,7 @@ pub mod peer;
 pub mod pending;
 pub mod pi;
 pub mod query;
+pub mod record_team;
 pub mod reconcile;
 pub mod release;
 pub mod settings;
