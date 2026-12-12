@@ -802,7 +802,10 @@ columns **Contact e-mail / Contact name / Contact role**; projects show the cont
 proposal; published like other portal columns (visible to all app users). Display, search and filter
 only – not used for matching or PI autofill (that would be a G2 question). Migration `0012`, contract
 v1.7 (additive), backfill with `db rebuild-partners`. Backend + core first (B13-backend), UI labels
-after B12. Open check before the first publish: `sendContactAuthorized` is false on every entry.
+after B12. Checked by the owner 2026-12-12: `sendContactAuthorized` is a portal permission flag of the
+fetching account (may it contact the organisation), not a consent flag of the person; every app user
+can see the same contacts in the portal with their own account. Publishing within the university
+teams is approved.
 
 ### Step B14 – Assign proposals and projects to a team (owner 2026-12-12)
 
