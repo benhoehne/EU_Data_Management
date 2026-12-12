@@ -1,4 +1,4 @@
-# Handover – state on 2026-12-11, late evening (Mac session)
+# Handover – state on 2026-12-12 (Mac session)
 
 Coordinator notes for the next Claude Code session. Read after `CLAUDE.md`,
 `docs/entwicklungsplan_v2.md` and `progress.md` (plan v2 status table, the authoritative per-step
@@ -15,7 +15,10 @@ macOS in-place update). **v0.0.5** released and verified (tag on `b7373c8`: pers
 polish, resizable columns, copy / Filter by this value). The automatic in-place update 0.0.4 → 0.0.5
 worked on the Mac (replaced + restarted, no *Open Anyway*); Windows in-place update still to test.
 **v0.0.6** released and verified 2026-12-12 (tag on `2033835`): the version for the tester pilot
-(B8) the following week; one-page `docs/tester-sheet.md`. Next release: propose, do not tag without the owner.
+(B8) the following week; one-page `docs/tester-sheet.md`. **v0.0.7** (tag `v0.0.7` on `00f27e9`,
+owner approved 2026-12-12): D19/B10 peer overlay + held conflicts, B11 self-service teams. After it is
+verified, `min_app_version` goes to 0.0.7 in the owner's `sync/config.toml` (owner decision) and the
+next `cycle` republishes. Next release: propose, do not tag without the owner.
 
 **Done on 2026-12-11** (all in `progress.md`): Mac setup, Dependabot, release environment, G3 contract
 freeze (v1 → v1.3 additive since), G-D1 design approval, B1 Svelte shell, identity/query/ops/sync
@@ -24,21 +27,26 @@ owner's list fields (`add_choices`, `fields apply`, derived portal columns, carr
 localisation EN/DE/FR/ES, B7 packaging, macOS in-place update, G7 automated rehearsal, B8 user guide
 (+ refresh with screenshots), D18 teams (B9 backend + UI), G-D2 review + fixes, G2-prep analysis.
 
-**Running at handover time:** B9a backend (personal fields: contract v1.4, migration `0010`, owner
-guard; UI after merge), independent report-only G-D2 re-review (`agent/G-D2-independent`).
+**Done on 2026-12-12:** B9a personal fields (contract v1.4, `0010`), runbook audit, write guards on
+every master-writing command (`ops/write_guards.py`), UI polish 2 (column reorder, resizable
+inspector, call year), v0.0.6 + tester sheet, **D19 / B10** (contract v1.5, migration `0011`
+`held_operations`, peer overlay `explorer-core/src/peer.rs`, `portal-sync conflicts list/resolve`),
+**B11** (contract v1.6 `set_team`, no migration; Team choice + known names in Settings). Teams on
+the master: HRS (owner's 9 list fields), MedHD, MedMA in `sync/runtime/teams.toml` – owner applies.
+
+**Running at handover time:** nothing besides the v0.0.7 release run.
 
 ## 2. Next steps
 
-1. Owner installs 0.0.4 by hand once (last manual update).
-2. Merge B9a backend (test migration `0010` on a scratch copy, never on the real master), then the
-   **B9a UI** (personal fields in inspector, columns, add-field sheet, user guide section). Keep
-   other UI work serial with it.
-3. G-D2: merge the independent re-review; if it agrees, mark G-D2 passed except the on-device
-   checks (VoiceOver, NVDA, native menu Select All, WebView2 text scaling, forced colours).
-4. 0.0.5 released and verified; Mac in-place update confirmed by the owner. Open: in-place update and
-   copy (⌘C/Ctrl+C, inspector copy buttons) in the packaged app on Windows.
-5. Leftover polish from the G-D2 report: A5 (F6 pane cycle), C5 (View/Window/Help menu items), C6
-   (Discard undo), K4/K5/K7, P3–P5.
+1. Verify v0.0.7 after the owner approves (`verify_release.py`, as for 0.0.4–0.0.6); record it in
+   `progress.md`; then set `min_app_version = "0.0.7"` in `sync/config.toml` (owner runs `cycle`).
+2. Owner: `portal-sync teams apply runtime/teams.toml` (dry run first) + `cycle`; then everyone joins
+   a team in the app (B11). `teams apply` stays as built: the file does not re-add people who left in
+   the app; `--remove-missing` makes the file win (owner decision 2026-12-12).
+3. Tester pilot (B8) with 0.0.7. Open on Windows: in-place update, copy (Ctrl+C / inspector buttons),
+   Alt+←/→ column move, peer overlay through OneDrive between two machines.
+4. G-D2 on-device checks (VoiceOver, NVDA, native menu Select All, WebView2 text scaling, forced
+   colours); leftover polish C5 (View/Window/Help menu items), C6 (Discard undo), K4/K7, P3/P5.
 
 ## 3. Open owner decisions / questions
 
@@ -47,8 +55,6 @@ guard; UI after merge), independent report-only G-D2 re-review (`agent/G-D2-inde
   score and topic guard / C identity-report hint only. Strict `xfail` test documents the gap.
 - **D1 / G1:** weekly `cycle --fetch` on the Mac across a submission deadline, then
   `portal-sync identity-report` (counts only). `retain_raw_exports = true` is set.
-- **Teams file:** colleagues' names exactly as set in the app + team label →
-  `sync/runtime/teams.toml` (git-ignored), then `portal-sync teams apply`.
 - German texts: `matches.title` key now unused (heading removed in G-D2); "(eigener)" vs "(eigene)".
 - B9: "Show other teams' fields" toggle governs columns/filters only; inspector always lists other
   teams collapsed. Owner OK?
@@ -81,7 +87,7 @@ guard; UI after merge), independent report-only G-D2 re-review (`agent/G-D2-inde
 - **Agent worktree traps** (put into every brief): the root `.venv` editable install points at the
   main checkout → run Python with `PYTHONPATH=<worktree>/sync/src` and check `portal_sync.__file__`;
   run `git submodule update --init` in each worktree; only one agent may add an Alembic revision
-  (next: `0010`, taken by B9a; then `0011`); after merging, check `git status --ignored` in the worktree for files `.gitignore`
+  (next free: `0012`); after merging, check `git status --ignored` in the worktree for files `.gitignore`
   swallowed.
 - `pytest -q` sometimes prints no summary line; judge by exit code and `-rfE`.
 - The master database has exactly one writer: currently the **Mac** (operator role movable via
@@ -102,5 +108,5 @@ Working rules:
   Never print, read or commit key material (sync/runtime/keys/).
 - Stop at 🛑/◆ points in the plan and ask me.
 
-First: finish the release dry run check (handover §2.1), then start B5 (rust-ui).
+First: work through handover §2, then ask me the open questions in §3.
 ```
