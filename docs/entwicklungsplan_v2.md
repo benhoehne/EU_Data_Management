@@ -794,6 +794,27 @@ whose columns exist in that view and names the skipped ones. Save / apply / rena
 delete from the filter bar; export and import as a JSON file so the list can move between the owner's
 Mac and Windows machine. Agent: rust-ui. Done = unit + e2e tests, 4 languages, user guide section.
 
+### Step B13 – Contact person of a proposal (owner 2026-12-12)
+
+The portal's proposal payload carries our organisation's contact person (`proposalPartnerList[]
+.contactInfo`: e-mail, first/last name, contact role); it was never mapped. Owner decisions: three
+columns **Contact e-mail / Contact name / Contact role**; projects show the contact of their linked
+proposal; published like other portal columns (visible to all app users). Display, search and filter
+only – not used for matching or PI autofill (that would be a G2 question). Migration `0012`, contract
+v1.7 (additive), backfill with `db rebuild-partners`. Backend + core first (B13-backend), UI labels
+after B12. Open check before the first publish: `sendContactAuthorized` is false on every entry.
+
+### Step B14 – Assign proposals and projects to a team (owner 2026-12-12)
+
+Owner decisions: a record is assigned to **at most one team** (or none). **Anyone may claim an
+unassigned record for their team; once assigned, only members of that team (or the operator) may
+reassign or release it.** A project **inherits** its linked proposal's team until its own team is set.
+Visible and editable through: a **Team column with a coloured badge** (visible by default, both views),
+a **team picker in the inspector header**, **bulk assign** for selected rows, and **sidebar views
+"My team" and "Unassigned"** for proposals and projects. Sent as changesets like other edits (peer
+overlay and held conflicts as in D19). Built after B13-backend (both touch the contract, migrations
+and the query columns).
+
 ### ⛩ G6 – Core parity
 All parity tests (query, export) green on Windows and macOS.
 
