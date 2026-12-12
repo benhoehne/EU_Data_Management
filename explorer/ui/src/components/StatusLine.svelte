@@ -83,7 +83,8 @@
       {#if savedFilters.notice.kind === "info"}<CircleCheck size={14} aria-hidden="true" />{:else}<TriangleAlert size={14} aria-hidden="true" />{/if}
       {t(savedFilters.notice.key, savedFilters.notice.params)}
       <button type="button" class="link" onclick={() => savedFilters.dismissNotice()}>{t("common.dismiss")}</button>
-    {:else if savedFilters.deleted}
+    {/if}
+    {#if savedFilters.deleted}
       <CircleCheck size={14} aria-hidden="true" /> {t("saved.deleted", { name: savedFilters.deleted.filter.name })}
       <button type="button" class="link" data-testid="undo-saved-delete" aria-label={t("saved.undoAria", { name: savedFilters.deleted.filter.name })} onclick={() => savedFilters.undoDelete()}>{t("pending.undo")}</button>
     {/if}

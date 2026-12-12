@@ -77,9 +77,10 @@ test("save, switch view, apply with skipped conditions, rename, overwrite, delet
   await openPanel(page);
   await panel(page).getByRole("button", { name: "Rename Big projects" }).click();
   const rename = panel(page).getByRole("textbox", { name: "New name for Big projects" });
-  await expect(rename).toBeFocused().catch(() => rename.focus());
-  await rename.fill("Large");
+  await expect(rename).toBeFocused(); // focus moves into the new field
+  await page.keyboard.type("Large"); // the text was selected, so this replaces it
   await page.keyboard.press("Enter");
+  await expect(panel(page).getByRole("button", { name: "Rename Large" })).toBeFocused();
   await expect(panel(page).getByRole("button", { name: /^Large/ })).toBeVisible();
   await expect(page.getByTestId("saved-active")).toHaveText("Saved filter: Large");
 
@@ -87,31 +88,54 @@ test("save, switch view, apply with skipped conditions, rename, overwrite, delet
   expect(JSON.parse(await page.evaluate(() => localStorage.getItem("savedFilters:v1")!)).filters[0].sort).toBeNull();
 
   await panel(page).getByRole("button", { name: "Delete Large" }).click();
-  await expect(panel(page).getByText("No saved filters yet.")).toBeVisible();
+  // the row turns into "deleted - Undo" in place, and Undo has focus (keyboard users stay in the popover)
+  await expect(panel(page).getByText("Filter “Large” deleted.")).toBeVisible();
   await expect(status(page)).toContainText("Filter “Large” deleted.");
-  await page.getByTestId("undo-saved-delete").click(); // outside the popover: it closes
-  await openPanel(page);
+  await expect(panel(page).getByRole("button", { name: "Undo: delete of saved filter Large" })).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(panel(page).getByRole("button", { name: /^Large/ })).toBeVisible();
 });
 
-test("a same-name save asks before it replaces", async ({ page }) => {
+test("a same-name save asks before it replaces (keyboard only, focus never falls to the page)", async ({ page }) => {
   await ready(page);
   await setUpFilter(page);
-  await openPanel(page);
-  await saveAs(page, "Mine");
+  const inPanel = () => panel(page).evaluate((el) => el.contains(document.activeElement));
+  await trigger(page).focus();
+  await page.keyboard.press("Enter");
+  await panel(page).getByRole("button", { name: "Save current filter…" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(panel(page).getByRole("textbox", { name: "Name for the saved filter" })).toBeFocused();
+  await page.keyboard.type("Mine");
+  await page.keyboard.press("Enter");
+  await expect(panel(page).getByRole("button", { name: /^Mine/ })).toBeVisible();
+  await expect(panel(page).getByRole("button", { name: "Save current filter…" })).toBeFocused();
+
+  await page.keyboard.press("Escape");
   await page.getByRole("searchbox", { name: "Search" }).fill("zz");
   await page.getByRole("searchbox", { name: "Search" }).press("Enter");
-  await panel(page).getByRole("button", { name: "Save current filter…" }).click();
-  await panel(page).getByRole("textbox", { name: "Name for the saved filter" }).fill("mine");
+  await trigger(page).focus();
+  await page.keyboard.press("Enter");
+  await panel(page).getByRole("button", { name: "Save current filter…" }).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("mine");
   await page.keyboard.press("Enter");
   await expect(panel(page).getByText("A saved filter named “mine” exists. Replace it?")).toBeVisible();
-  await panel(page).getByRole("button", { name: "Keep existing" }).click();
+  await expect(panel(page).getByRole("button", { name: "Replace", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(panel(page).getByRole("button", { name: "Keep existing" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  expect(await inPanel()).toBe(true);
+  await expect(panel(page).getByRole("textbox", { name: "Name for the saved filter" })).toBeFocused();
   expect(JSON.parse(await page.evaluate(() => localStorage.getItem("savedFilters:v1")!)).filters[0].search).toBe("a");
-  await panel(page).getByRole("button", { name: "Save", exact: true }).click();
-  await panel(page).getByRole("button", { name: "Replace", exact: true }).click();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter"); // Replace has focus
   const filters = JSON.parse(await page.evaluate(() => localStorage.getItem("savedFilters:v1")!)).filters;
   expect(filters).toHaveLength(1);
   expect(filters[0]).toMatchObject({ name: "Mine", search: "zz" });
+  expect(await inPanel()).toBe(true);
+  await page.keyboard.press("Escape"); // still reaches the popover
+  await expect(panel(page)).toBeHidden();
+  await expect(trigger(page)).toBeFocused();
 });
 
 test("export writes the file through the dialog command; import merges, asks about same names, rejects bad files", async ({ page }) => {
@@ -130,6 +154,7 @@ test("export writes the file through the dialog command; import merges, asks abo
   await panel(page).getByRole("button", { name: "Import…" }).click();
   await expect(panel(page).getByText(/same names already exist: alpha/)).toBeVisible();
   await panel(page).getByRole("button", { name: "Replace", exact: true }).click();
+  await expect(panel(page).getByRole("button", { name: "Import…" })).toBeFocused();
   await expect(panel(page).getByRole("button", { name: /^alpha/ })).toBeVisible();
   await expect(panel(page).getByRole("button", { name: /^Beta/ })).toBeVisible();
 
@@ -156,13 +181,29 @@ test("keyboard: open with Enter, focus moves in, Escape closes and returns to th
   await expect(trigger(page)).toBeFocused();
 });
 
-test("axe: the popover with entries and confirmations, the active line and the notice", async ({ page }) => {
+test("axe: the popover with entries, an error and a replace prompt, the active line and the notice; the popover stays inside the window", async ({ page }) => {
   await ready(page);
   await setUpFilter(page);
   await openPanel(page);
   await saveAs(page, "A fairly long name for a saved filter that wraps in the popover");
   await panel(page).getByRole("button", { name: "Save current filter…" }).click();
-  await panel(page).getByRole("textbox", { name: "Name for the saved filter" }).fill("Second");
+  await panel(page).getByRole("textbox", { name: "Name for the saved filter" }).fill("   ");
+  await page.keyboard.press("Enter");
+  await expect(panel(page).getByText("Enter a name.")).toBeVisible();
+  await panel(page).getByRole("textbox", { name: "Name for the saved filter" }).fill("a fairly long name for a saved filter that wraps in the popover");
+  await page.keyboard.press("Enter");
+  await expect(panel(page).getByText(/Replace it\?/)).toBeVisible();
+  await page.evaluate(() => ((window as any).__mock.state.openJson = JSON.stringify({ version: 1, filters: [{ name: "A FAIRLY long name for a saved filter that wraps in the popover" }] })));
+  await panel(page).getByRole("button", { name: "Import…" }).click();
+  await expect(panel(page).getByText(/same names already exist/)).toBeVisible();
+  for (const width of [1280, 700, 500]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.waitForTimeout(100); // the resize handler re-measures
+    const box = (await panel(page).boundingBox())!;
+    expect(box.x, `popover left edge at ${width}px`).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, `popover right edge at ${width}px`).toBeLessThanOrEqual(width);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
   await expectNoSeriousViolationsEverywhere(page, "saved filters popover");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /^Projects/ }).click();
