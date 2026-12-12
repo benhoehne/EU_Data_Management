@@ -41,6 +41,9 @@ export function resetState() {
   browse.piMissing = false;
   browse.marks = {};
   browse.marked = [];
+  browse.teamMarks = {};
+  browse.teamPeerMarks = {};
+  browse.answerColumns = [];
   browse.total = 0;
   browse.unfilteredTotal = 0;
   browse.chips = [];
@@ -64,6 +67,7 @@ export function resetState() {
   ui.pendingOpen = false;
   ui.addFieldOpen = false;
   ui.piOpen = false;
+  ui.teamOpen = false;
   ui.matchWithOpen = false;
   ui.addChoiceFor = null;
   ui.matchKind = null;
